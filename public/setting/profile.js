@@ -1,4 +1,4 @@
-import { drawProfile, LIMITS } from './cardrender.js'
+import { drawProfile, LIMITS, PROFILE, frameRect, badgeRect } from './cardrender.js'
 import { $, h, esc, api, boot, toast, loadImage, prepareImage, pickFile, countdown } from './common.js'
 
 boot('Pengaturan Profil', (S) => {
@@ -11,8 +11,12 @@ boot('Pengaturan Profil', (S) => {
 
   const app = $('#app')
   app.append(h(`<header class="bar"><h1>Profil saya</h1><small id="exp"></small><span class="sp"></span><button class="btn pri" id="save">Simpan ke bot</button></header>`))
-  const wrap = h(`<div class="wrap"><div class="pv"><canvas id="cv" width="1280" height="720"></canvas>
-    <p class="hint">Preview. Bingkai / badge / banner animasi tampil diam di sini; di WhatsApp <b>.profile</b> dikirim sebagai GIF kalau ada yang beranimasi.</p></div>
+  // Preview berlapis seperti hasil di WhatsApp: banner animasi → kartu (canvas) → bingkai animasi → badge animasi → titik status.
+  // Bagian yang beranimasi ditampilkan sebagai <img> (GIF / APNG bergerak sendiri), sisanya digambar di canvas.
+  const wrap = h(`<div class="wrap"><div class="pv"><div class="pstage" id="ps">
+      <img class="lay" id="pb" alt="" draggable="false" hidden><canvas class="lay" id="cv" width="1280" height="720"></canvas>
+      <img class="lay" id="pf" alt="" draggable="false" hidden><div id="pbd"></div><canvas class="lay" id="ct" width="1280" height="720"></canvas></div>
+    <p class="hint" id="pvh">Preview — banner, bingkai dan badge animasi bergerak di sini sama seperti hasil <b>.profile</b> di WhatsApp.</p></div>
     <div class="panel" id="pn"></div></div>`)
   app.append(wrap)
   countdown($('#exp'), S.expires)
@@ -74,18 +78,36 @@ boot('Pengaturan Profil', (S) => {
     requestAnimationFrame(() => nav.forEach((f) => f()))
   }
 
-  const cv = $('#cv'), ctx = cv.getContext('2d')
+  const cv = $('#cv'), ctx = cv.getContext('2d'), ct = $('#ct'), tctx = ct.getContext('2d')
+  const pb = $('#pb'), pf = $('#pf'), pbd = $('#pbd')
+  const { W: PW_, H: PH_, BANNER_H } = PROFILE
+  const place = (el, r) => Object.assign(el.style, { left: r.x / PW_ * 100 + '%', top: r.y / PH_ * 100 + '%', width: r.w / PW_ * 100 + '%', height: r.h / PH_ * 100 + '%' })
+  // src hanya diganti kalau berbeda, supaya GIF tidak mulai dari awal tiap kali mengetik nama / bio
+  const setImg = (el, src) => { if (!src) { el.hidden = true; el.removeAttribute('src'); delete el.dataset.src; return } if (el.dataset.src !== src) { el.dataset.src = src; el.src = src } el.hidden = false }
   let avatar = null, busy = false, again = false
   async function draw() {
     if (busy) { again = true; return }
     busy = true
     do {
       again = false
-      const bannerImg = st.banner === 'custom' ? await loadImage(customURL) : st.banner ? await loadImage(url('banners', find('banners', st.banner) || { file: '' })) : null
-      const frame = st.frame && find('frames', st.frame) ? await loadImage(url('frames', find('frames', st.frame))) : null
-      const badges = await Promise.all(st.badges.map((id) => (find('badges', id) ? loadImage(url('badges', find('badges', id))) : null)))
-      ctx.clearRect(0, 0, 1280, 720)
-      drawProfile(ctx, { user: { ...S.card, nickname: st.nickname, bio: st.bio }, avatar, banner: bannerImg, frame, badges })
+      const bIt = st.banner && st.banner !== 'custom' ? find('banners', st.banner) : null
+      const bannerSrc = st.banner === 'custom' ? customURL : bIt ? url('banners', bIt) : ''
+      const fIt = st.frame ? find('frames', st.frame) : null
+      const gIts = st.badges.map((id) => find('badges', id) || null)
+      const [bannerImg, frame, ...badges] = await Promise.all([bannerSrc ? loadImage(bannerSrc) : null, fIt ? loadImage(url('frames', fIt)) : null, ...gIts.map((it) => (it ? loadImage(url('badges', it)) : null))])
+      // animasi dikenali dari katalog bot (isi file GIF / APNG); banner upload GIF dikenali dari jenisnya
+      const animBanner = !!bannerImg && (st.banner === 'custom' ? /^data:image\/gif/i.test(customURL) : !!bIt?.animated)
+      const skip = { banner: animBanner, frame: !!frame && !!fIt?.animated, badges: gIts.map((it, i) => !!it?.animated && !!badges[i]) }
+      ctx.clearRect(0, 0, PW_, PH_); tctx.clearRect(0, 0, PW_, PH_)
+      drawProfile(ctx, { user: { ...S.card, nickname: st.nickname, bio: st.bio }, avatar, banner: bannerImg, frame, badges, skip, top: skip.frame ? tctx : undefined })
+      setImg(pb, skip.banner ? bannerSrc : ''); if (skip.banner) place(pb, { x: 0, y: 0, w: PW_, h: BANNER_H })
+      setImg(pf, skip.frame ? url('frames', fIt) : ''); if (skip.frame) place(pf, frameRect())
+      const want = gIts.map((it, i) => (skip.badges[i] ? { i, src: url('badges', it) } : null)).filter(Boolean)
+      for (const el of [...pbd.children]) if (!want.some((w) => w.i === +el.dataset.slot && w.src === el.dataset.src)) el.remove()
+      for (const w of want) if (!pbd.querySelector(`[data-slot="${w.i}"]`)) { const el = h(`<img class="lay" alt="" draggable="false" data-slot="${w.i}" data-src="${w.src}">`); el.src = w.src; place(el, badgeRect(w.i)); pbd.append(el) }
+      $('#pvh').innerHTML = skip.banner || skip.frame || skip.badges.some(Boolean)
+        ? 'Preview beranimasi — <b>.profile</b> dikirim sebagai GIF di WhatsApp, gerakannya sama seperti ini.'
+        : 'Preview — hasilnya sama seperti <b>.profile</b> di WhatsApp.'
     } while (again)
     busy = false
   }
