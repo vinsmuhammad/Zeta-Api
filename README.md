@@ -23,12 +23,14 @@ Respons: `{ "ok": true, "id": "..." }`.
 ## 2. Website pengaturan
 Alur: bot `POST /api/session` (apikey) → website membalas link `/setting-profile/number=<terenkripsi>` → bot kirim link ke **chat pribadi** user → user buka, masukkan password akun (atau `nopassword` kalau belum punya) → edit → **Simpan** → bot mengecek hasilnya tiap ±8 detik dan menerapkannya.
 
-- **Profil** (`.setprofile` atau `.profile setting`): nama, bio, banner (pilih / upload, GIF boleh), bingkai, badge. Pilihannya diambil dari `media/profile/` bot.
-- **Welcome / Bye** (`.editwelcome`, `.editbye`, khusus admin grup): tambah blok (teks, balok, gambar, foto member, foto grup), ganti font, atur latar, geser / ubah ukuran / putar, urutan layer, bentuk foto lingkaran / kotak, undo/redo, caption.
+- **Profil** (`.setprofil`): nama, bio, banner (pilih / upload, GIF boleh), bingkai, badge. Pilihannya diambil dari `media/profile/` bot. Preview banner / bingkai / badge animasi **bergerak** sama seperti hasil `.profile` di WhatsApp (GIF).
+  Melihat profil: `.profile` (profilmu) · `.profile @tag` / reply / nomor (profil orang lain).
+- **Welcome / Bye** (`.setwelcome banner`, `.setbye banner`, khusus admin grup): tampil pertama kali = kartu bawaan bot, **semua bagiannya (bidang miring, garis, siku foto, bintang, bar "Member ke", cincin foto grup, teks, ikon) sudah jadi blok** yang bisa diedit / digeser / dihapus. Tambah blok (teks, balok, persegi, lingkaran, segitiga, bintang, garis, ikon, gambar, foto member, foto grup), tombol ⬤ Lingkaran / ■ Persegi / ⇔ 1:1, kunci rasio, ganti font, atur latar, geser / ubah ukuran / putar, daftar layer (sembunyikan / kunci), undo/redo, caption.
+  Warna & teks template ikut `cardColors` / `cardText` di `setting.js` bot.
 - Link berlaku 30 menit (`config.sessionMinutes`), 5x salah password = dikunci 10 menit.
 
 ### Menambah aset profil
-Taruh file di `media/profile/{banners,frames,badges}` **bot**, dan salin juga ke `public/media/profile/...` di sini supaya preview muncul (tanpa salinan tetap bisa dipilih, preview-nya hanya kotak nama).
+Taruh file di `media/profile/{banners,frames,badges}` **bot**, dan salin juga ke `public/media/profile/...` di sini (nama file sama) supaya preview — termasuk animasinya — muncul. Tanpa salinan tetap bisa dipilih, preview-nya hanya kotak nama.
 
 ### Catatan teknis
 - `public/setting/cardrender.js` = renderer yang sama dengan `Bot/lib/cardrender.js` (preview web = hasil di WhatsApp). Kalau diubah, salin ke keduanya.
