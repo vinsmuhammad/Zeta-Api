@@ -1,0 +1,119 @@
+// /api/editor?a=<aksi> — dipanggil BROWSER (halaman setting-profile / setting-welcome).
+//   info   POST {token}                 → info untuk layar login (tanpa data sensitif)
+//   login  POST {token, password}       → { auth }
+//   data   GET  (Bearer auth)           → isi editor
+//   image  GET  &id=imgN (Bearer)       → { mime, b64 }
+//   upload POST {b64}  (Bearer)         → { id }
+//   save   POST {data} (Bearer)         → { rev }
+import config from '../config.js'
+import * as store from '../lib/store.js'
+import { open, signAuth, verifyAuth, checkPassword } from '../lib/crypto.js'
+import { sanitizeDesign, designImages, LIMITS } from '../public/setting/cardrender.js'
+import { sniffImage } from './session.js'
+
+const mask = (n) => (n.length > 7 ? `+${n.slice(0, 3)}••••${n.slice(-3)}` : '••••')
+const str = (v, n) => [...String(v ?? '')].slice(0, n).join('').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+const oneLine = (v, n) => [...String(v ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('')
+
+async function sessionFromToken(token) {
+  const t = open(token)
+  if (!t || t.exp < Date.now()) return null
+  const sess = await store.get('s:' + t.sid)
+  return sess && sess.expires > Date.now() && sess.number === t.n ? sess : null
+}
+async function sessionFromAuth(req) {
+  const a = verifyAuth(String(req.headers.authorization || '').replace(/^Bearer /, ''))
+  if (!a) return null
+  const sess = await store.get('s:' + a.sid)
+  return sess && sess.expires > Date.now() ? sess : null
+}
+const ttlLeft = (sess) => Math.max(60, Math.ceil((sess.expires - Date.now()) / 1000) + 600)
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
+  const a = String(req.query?.a || '')
+  const b = req.body && typeof req.body === 'object' ? req.body : {}
+  try {
+    if (a === 'info' || a === 'login') {
+      if (req.method !== 'POST') return res.status(405).json({ ok: false })
+      const sess = await sessionFromToken(String(b.token || ''))
+      if (!sess) return res.status(404).json({ ok: false, error: 'Link tidak valid atau sudah kedaluwarsa. Minta link baru ke bot.' })
+      if (a === 'info') return res.status(200).json({ ok: true, type: sess.type, kind: sess.kind, number: mask(sess.number), group: sess.group?.name || '', hasPassword: !!sess.pass, minutes: Math.ceil((sess.expires - Date.now()) / 60000) })
+      if (sess.lockedUntil > Date.now()) return res.status(429).json({ ok: false, error: 'Terlalu banyak salah password. Coba lagi beberapa menit lagi.' })
+      const pw = String(b.password ?? '')
+      const ok = sess.pass ? checkPassword(pw, sess.pass) : pw.trim().toLowerCase() === 'nopassword'
+      if (!ok) {
+        sess.fails = (sess.fails || 0) + 1
+        if (sess.fails >= config.maxLoginTries) { sess.fails = 0; sess.lockedUntil = Date.now() + 10 * 60000 }
+        await store.set('s:' + sess.sid, sess, ttlLeft(sess))
+        return res.status(401).json({ ok: false, error: sess.pass ? 'Password salah.' : 'Akun ini belum memakai password. Ketik: nopassword' })
+      }
+      sess.fails = 0
+      await store.set('s:' + sess.sid, sess, ttlLeft(sess))
+      return res.status(200).json({ ok: true, auth: signAuth({ sid: sess.sid, exp: Math.min(sess.expires, Date.now() + 2 * 3600_000) }) })
+    }
+
+    const sess = await sessionFromAuth(req)
+    if (!sess) return res.status(401).json({ ok: false, error: 'Sesi habis. Buka ulang link dari bot.' })
+
+    if (a === 'data') {
+      const d = sess.draft || sess.data
+      return res.status(200).json({ ok: true, type: sess.type, kind: sess.kind, name: sess.name, group: sess.group?.name || '', data: d, card: sess.card, avatar: sess.avatar, catalog: sess.catalog, images: sess.images, rev: sess.rev, expires: sess.expires, limits: LIMITS })
+    }
+    if (a === 'image') {
+      const img = await store.get(`i:${sess.sid}:${str(req.query.id, 10)}`)
+      return img ? res.status(200).json({ ok: true, ...img }) : res.status(404).json({ ok: false })
+    }
+    if (a === 'upload' && req.method === 'POST') {
+      const bytes = Buffer.from(String(b.b64 || ''), 'base64')
+      const mime = sniffImage(bytes)
+      if (!mime) return res.status(400).json({ ok: false, error: 'File bukan gambar (png / jpg / webp / gif).' })
+      if (bytes.length > LIMITS.maxImageBytes) return res.status(413).json({ ok: false, error: `Gambar terlalu besar (maks ${Math.round(LIMITS.maxImageBytes / 1024)} KB).` })
+      const max = sess.type === 'profile' ? 1 : LIMITS.maxImages
+      let n = 1
+      while (sess.images.includes('img' + n)) n++
+      let id = 'img' + n
+      if (sess.images.length >= max) {
+        if (sess.type !== 'profile') return res.status(400).json({ ok: false, error: `Maksimal ${max} gambar.` })
+        id = sess.images[0] // profil: hanya 1 banner custom → ganti
+      }
+      await store.set(`i:${sess.sid}:${id}`, { mime, b64: bytes.toString('base64') }, ttlLeft(sess))
+      if (!sess.images.includes(id)) sess.images.push(id)
+      await store.set('s:' + sess.sid, sess, ttlLeft(sess))
+      return res.status(200).json({ ok: true, id, mime })
+    }
+    if (a === 'save' && req.method === 'POST') {
+      const d = b.data && typeof b.data === 'object' ? b.data : {}
+      let result
+      if (sess.type === 'profile') {
+        const cat = sess.catalog || {}
+        const has = (list, id) => (cat[list] || []).some((x) => x.id === id)
+        const banner = String(d.banner || '')
+        const custom = banner === 'custom' && sess.images.length ? sess.images[0] : ''
+        const clean = {
+          nickname: oneLine(d.nickname, LIMITS.maxName), bio: oneLine(d.bio, LIMITS.maxBio),
+          banner: custom ? 'custom' : has('banners', banner) ? banner : '', customImage: custom,
+          frame: has('frames', String(d.frame || '')) ? String(d.frame) : '',
+          badges: [...new Set((Array.isArray(d.badges) ? d.badges : []).map(String).filter((x) => has('badges', x)))].slice(0, LIMITS.maxBadges)
+        }
+        result = { data: clean }
+      } else if (d.reset) {
+        result = { reset: true }
+      } else {
+        const design = sanitizeDesign(d.design, sess.kind)
+        design.blocks = design.blocks.filter((x) => x.type !== 'image' || sess.images.includes(x.src))
+        if (design.bg.image && !sess.images.includes(design.bg.image)) design.bg.image = ''
+        result = { design, caption: str(d.caption, 1000), images: designImages(design) }
+      }
+      sess.rev += 1
+      sess.draft = result.data ? result.data : sess.type === 'welcome' && !result.reset ? { design: result.design, caption: result.caption } : { design: null, caption: sess.data?.caption || '' }
+      sess.result = { rev: sess.rev, savedAt: Date.now(), ...result }
+      await store.set('s:' + sess.sid, sess, ttlLeft(sess))
+      return res.status(200).json({ ok: true, rev: sess.rev })
+    }
+    return res.status(400).json({ ok: false, error: 'aksi tidak dikenal' })
+  } catch (e) {
+    console.error('[editor]', e.message)
+    return res.status(500).json({ ok: false, error: 'Server bermasalah: ' + e.message })
+  }
+}

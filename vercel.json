@@ -1,0 +1,13 @@
+{
+  "rewrites": [
+    { "source": "/setting-profile/:t", "destination": "/setting-profile.html" },
+    { "source": "/setting-welcome/:t", "destination": "/setting-welcome.html" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+      { "key": "X-Content-Type-Options", "value": "nosniff" }
+    ] }
+  ]
+}

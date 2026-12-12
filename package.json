@@ -1,0 +1,10 @@
+{
+  "name": "email-api",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Email API + website pengaturan profile & welcome untuk bot WhatsApp",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "nodemailer": "^6.9.16" },
+  "engines": { "node": ">=18" }
+}
