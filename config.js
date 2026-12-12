@@ -4,7 +4,7 @@ const env = (k, d = '') => (typeof process !== 'undefined' && process.env[k]) ||
 
 export default {
   // APIKEY: sama persis dengan `nodemailer_key` di setting.js bot. Boleh lebih dari satu.
-  apiKeys: [env('API_KEY', 'GANTI-DENGAN-APIKEY-PANJANG-DAN-ACAK')],
+  apiKeys: [env('API_KEY', 'IDZTA8876')],
 
   // Alamat website (tanpa / di akhir), mis. https://nama-project.vercel.app. Kosong = diambil otomatis dari request.
   baseUrl: env('BASE_URL', ''),
