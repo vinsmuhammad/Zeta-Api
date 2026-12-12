@@ -75,3 +75,15 @@ header.bar small { color: var(--mute) }
 .chk input { width: auto }
 @media (max-width: 1100px) { .ed { grid-template-columns: 1fr } .col { max-height: none } }
 @media (max-width: 860px) { .wrap { grid-template-columns: 1fr } .pv { position: static } }
+
+/* profil: baris pilihan bisa digeser (swipe / tombol panah) + kotak cari */
+.wrap .rowbox { position: relative }
+.wrap .grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 72px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; position: relative; padding: 2px }
+.wrap .grid.banners { grid-template-columns: none; grid-auto-columns: 150px }
+.wrap .grid::-webkit-scrollbar { display: none }
+.wrap .grid .tile { scroll-snap-align: start }
+.wrap .nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.5) }
+.wrap .nav.l { left: -6px } .wrap .nav.r { right: -6px }
+.wrap .nav.hide { display: none !important }
+.wrap .srch { margin: 0 0 8px }
+.wrap > *, .wrap .panel, .wrap .rowbox { min-width: 0 }

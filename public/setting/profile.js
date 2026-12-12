@@ -21,16 +21,37 @@ boot('Pengaturan Profil', (S) => {
   pn.append(h(`<div><h3>Nama tampilan</h3><input type="text" id="nick" maxlength="${LIMITS.maxName}" placeholder="${esc(S.card?.nama || 'Nama')}" value="${esc(st.nickname)}"><p class="hint">Kosongkan untuk memakai nama WhatsApp. Maks ${LIMITS.maxName} huruf.</p>
     <h3>Bio</h3><textarea id="bio" maxlength="${LIMITS.maxBio}" placeholder="Tulis bio kamu…">${esc(st.bio)}</textarea><p class="hint"><span id="bc">0</span>/${LIMITS.maxBio}</p></div>`))
   const gridOf = (id, cls = '') => { const g = h(`<div class="grid ${cls}" id="${id}"></div>`); return g }
-  pn.append(h('<h3>Banner</h3>')); const gB = gridOf('gB', 'banners'); pn.append(gB)
-  pn.append(h('<h3>Bingkai foto</h3>')); const gF = gridOf('gF'); pn.append(gF)
-  pn.append(h(`<h3>Badge <span style="text-transform:none;letter-spacing:0">(maks ${LIMITS.maxBadges}, urutan sesuai pilihan)</span></h3>`)); const gG = gridOf('gG'); pn.append(gG)
+  const q = { banners: '', frames: '', badges: '' } // kata kunci pencarian per bagian
+  const nav = [] // fungsi pembaruan tombol panah
+  // Baris yang bisa digeser: swipe di HP, tombol ‹ › di layar lebar
+  const rowbox = (g) => {
+    const b = h('<div class="rowbox"><button type="button" class="nav l hide" aria-label="Geser kiri">‹</button><button type="button" class="nav r hide" aria-label="Geser kanan">›</button></div>')
+    const [bl, br] = b.querySelectorAll('.nav')
+    b.prepend(g)
+    const upd = () => { bl.classList.toggle('hide', g.scrollLeft < 4); br.classList.toggle('hide', g.scrollLeft + g.clientWidth >= g.scrollWidth - 4) }
+    const step = (d) => g.scrollBy({ left: d * Math.max(120, g.clientWidth * 0.8), behavior: 'smooth' })
+    bl.onclick = () => step(-1); br.onclick = () => step(1)
+    g.addEventListener('scroll', upd, { passive: true }); nav.push(upd)
+    return b
+  }
+  const searchBox = (kind, label) => {
+    const i = h(`<input type="text" class="srch hide" placeholder="Cari ${label}…" aria-label="Cari ${label}" autocomplete="off">`)
+    i.oninput = () => { q[kind] = i.value.trim().toLowerCase(); renderGrids() }
+    return i
+  }
+  const match = (kind, it) => !q[kind] || it.id.toLowerCase().includes(q[kind]) || String(it.name).toLowerCase().includes(q[kind])
+  pn.append(h('<h3>Banner</h3>')); const sB = searchBox('banners', 'banner'); const gB = gridOf('gB', 'banners'); pn.append(sB, rowbox(gB))
+  pn.append(h('<h3>Bingkai foto</h3>')); const sF = searchBox('frames', 'bingkai'); const gF = gridOf('gF'); pn.append(sF, rowbox(gF))
+  pn.append(h(`<h3>Badge <span style="text-transform:none;letter-spacing:0">(maks ${LIMITS.maxBadges}, urutan sesuai pilihan)</span></h3>`)); const sG = searchBox('badges', 'badge'); const gG = gridOf('gG'); pn.append(sG, rowbox(gG))
 
   const tile = (inner, sel, wide, tag, no) => { const t = h(`<button class="tile ${wide ? 'wide' : ''} ${sel ? 'sel' : ''}" type="button">${inner}${tag ? '<span class="tag">GIF</span>' : ''}${no ? `<span class="no">${no}</span>` : ''}</button>`); return t }
   function renderGrids() {
+    const keep = [gB.scrollLeft, gF.scrollLeft, gG.scrollLeft]
     gB.innerHTML = ''; gF.innerHTML = ''; gG.innerHTML = ''
+    sB.classList.toggle('hide', (cat.banners || []).length <= 8); sF.classList.toggle('hide', (cat.frames || []).length <= 8); sG.classList.toggle('hide', (cat.badges || []).length <= 8)
     const none = (txt) => `<span>${txt}</span>`
     let t = tile(none('Putih polos'), st.banner === '', true); t.onclick = () => { st.banner = ''; sync() }; gB.append(t)
-    for (const it of cat.banners || []) { t = tile(`<img src="${url('banners', it)}" alt="${esc(it.name)}" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(it.name)}'))">`, st.banner === it.id, true, it.animated); t.title = it.name; t.onclick = () => { st.banner = it.id; sync() }; gB.append(t) }
+    for (const it of (cat.banners || []).filter((x) => match('banners', x))) { t = tile(`<img src="${url('banners', it)}" alt="${esc(it.name)}" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(it.name)}'))">`, st.banner === it.id, true, it.animated); t.title = it.name; t.onclick = () => { st.banner = it.id; sync() }; gB.append(t) }
     t = tile(customURL ? `<img src="${customURL}">` : none('+ Upload banner'), st.banner === 'custom', true); t.onclick = async () => {
       if (customURL && st.banner !== 'custom') { st.banner = 'custom'; return sync() }
       const f = await pickFile(); if (!f) return
@@ -41,14 +62,16 @@ boot('Pengaturan Profil', (S) => {
       } catch (e) { toast(e.message, true) }
     }; gB.append(t)
     t = tile(none('Tanpa'), st.frame === ''); t.onclick = () => { st.frame = ''; sync() }; gF.append(t)
-    for (const it of cat.frames || []) { t = tile(`<img src="${url('frames', it)}" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(it.name)}'))">`, st.frame === it.id, false, it.animated); t.title = it.name; t.onclick = () => { st.frame = it.id; sync() }; gF.append(t) }
-    for (const it of cat.badges || []) {
+    for (const it of (cat.frames || []).filter((x) => match('frames', x))) { t = tile(`<img src="${url('frames', it)}" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(it.name)}'))">`, st.frame === it.id, false, it.animated); t.title = it.name; t.onclick = () => { st.frame = it.id; sync() }; gF.append(t) }
+    for (const it of (cat.badges || []).filter((x) => match('badges', x))) {
       const i = st.badges.indexOf(it.id)
       t = tile(`<img src="${url('badges', it)}" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(it.name)}'))">`, i >= 0, false, it.animated, i >= 0 ? i + 1 : 0); t.title = it.name
       t.onclick = () => { if (i >= 0) st.badges.splice(i, 1); else if (st.badges.length < LIMITS.maxBadges) st.badges.push(it.id); else return toast(`Maksimal ${LIMITS.maxBadges} badge`, true); sync() }
       gG.append(t)
     }
     if (!(cat.badges || []).length) gG.append(h('<p class="hint">Belum ada badge di media/profile/badges bot.</p>'))
+    ;[gB, gF, gG].forEach((g, k) => { g.scrollLeft = keep[k] })
+    requestAnimationFrame(() => nav.forEach((f) => f()))
   }
 
   const cv = $('#cv'), ctx = cv.getContext('2d')
@@ -82,4 +105,7 @@ boot('Pengaturan Profil', (S) => {
     else st.banner = ''
   }
   sync()
+  for (const g of [gB, gF, gG]) { const el = g.querySelector('.sel'); if (el) g.scrollLeft = Math.max(0, el.offsetLeft - g.clientWidth / 2 + el.offsetWidth / 2) }
+  addEventListener('resize', () => nav.forEach((f) => f()))
+  requestAnimationFrame(() => nav.forEach((f) => f()))
 })
