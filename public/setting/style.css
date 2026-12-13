@@ -119,3 +119,18 @@ header.bar small { color: var(--mute) }
   header.bar .btn.pri { margin-left: auto }
   .ed > .mid { top: 0 !important }
 }
+
+/* ---- halaman verifikasi akun (/verify/<token>) ---- */
+.card.vcard { width: min(460px, 100%) }
+.vcard h1 { margin: 6px 0 4px }
+.vicon { font-size: 34px; line-height: 1 }
+.vcard.good .vicon, .vcard.bad .vicon { font-size: 44px }
+.vcard input[readonly] { opacity: .75; cursor: default }
+.pwrow { position: relative }
+.pwrow input { padding-right: 44px }
+.pwrow .eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none; border: 0; font-size: 17px; padding: 8px 10px; cursor: pointer; opacity: .7; color: inherit }
+.pwrow .eye:hover { opacity: 1 }
+.meter { height: 4px; border-radius: 4px; background: var(--line, #2a2b2e); margin-top: 8px; overflow: hidden }
+.meter i { display: block; height: 100%; width: 0; transition: width .2s, background .2s }
+.vnote { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line, #2a2b2e); border-radius: 12px; font-size: 13px; line-height: 1.55; opacity: .92 }
+.vnote ul { margin: 8px 0 0; padding-left: 18px } .vnote li { margin: 0 0 6px }

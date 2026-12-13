@@ -1,7 +1,8 @@
 {
   "rewrites": [
     { "source": "/setting-profile/:t", "destination": "/setting-profile.html" },
-    { "source": "/setting-welcome/:t", "destination": "/setting-welcome.html" }
+    { "source": "/setting-welcome/:t", "destination": "/setting-welcome.html" },
+    { "source": "/verify/:t", "destination": "/verify.html" }
   ],
   "headers": [
     { "source": "/(.*)", "headers": [

@@ -81,9 +81,9 @@ export async function boot(title, start) {
   const sub = info.type === 'welcome' ? `Grup: <b>${esc(info.group || '-')}</b> · ${info.kind === 'goodbye' ? 'Goodbye' : 'Welcome'}` : 'Profil bot'
   const box = h(`<div class="center"><form class="card"><h1>${esc(title)}</h1><p>${sub}</p>
     <div class="who"><span>Akun</span><b>${esc(info.number)}</b></div>
-    <label class="f">${info.hasPassword ? 'Password akun' : 'Akun ini belum punya password'}</label>
-    <input type="password" id="pw" autocomplete="current-password" placeholder="${info.hasPassword ? 'Password' : 'ketik: nopassword'}" autofocus>
-    ${info.hasPassword ? '' : '<p class="hint">Ketik <b>nopassword</b> lalu tekan Lanjut. Atur password dengan <b>.setpassword</b> di chat pribadi bot.</p>'}
+    <label class="f">Password akun</label>
+    <input type="password" id="pw" autocomplete="current-password" placeholder="Password yang dibuat saat verifikasi" autofocus>
+    <p class="hint">Password akun dibuat saat <b>.verify</b>. Lupa? Ketik <b>.verify &lt;email&gt;</b> di bot untuk membuat yang baru.</p>
     <div class="err" id="err"></div><button class="btn pri" style="width:100%;margin-top:10px">Lanjut</button>
     <p class="hint" style="text-align:center">Link berlaku ± ${info.minutes} menit.</p></form></div>`)
   app.append(box)

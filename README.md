@@ -35,3 +35,9 @@ Taruh file di `media/profile/{banners,frames,badges}` **bot**, dan salin juga ke
 ### Catatan teknis
 - `public/setting/cardrender.js` = renderer yang sama dengan `Bot/lib/cardrender.js` (preview web = hasil di WhatsApp). Kalau diubah, salin ke keduanya.
 - Font ada di `public/fonts` (sama dengan `Bot/media/fonts`).
+
+## 3. Verifikasi akun — `/api/verify`
+Dipakai perintah bot `.verify <email>`. Bot mengirim `create` (dengan SMTP dari `setting.js` bot), API mengirim email HTML berisi link sekali pakai ke `/verify/<token>`. Di halaman itu user mengisi Akun, Password, Ulangi password. Hash password (scrypt `s1$`) disimpan sementara, lalu bot mengambilnya lewat `result` dan `close`.
+- `config.js`: `verifyMinutes` (masa berlaku link, default 30), `requireVerified` (default true: editor web hanya untuk akun terverifikasi yang punya password).
+- Bot: isi `nodemailer_email`, `nodemailer_password` (Gmail App Password), `nodemailer_name` di `setting.js`.
+- Login `nopassword` sudah dihapus; password dibuat lewat `.verify`.

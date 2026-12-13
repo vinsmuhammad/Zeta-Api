@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const PUB = path.join(ROOT, 'public')
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf', '.png': 'image/png', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.json': 'application/json' }
-const API = { '/api/email': () => import('./api/email.js'), '/api/session': () => import('./api/session.js'), '/api/editor': () => import('./api/editor.js') }
+const API = { '/api/email': () => import('./api/email.js'), '/api/session': () => import('./api/session.js'), '/api/editor': () => import('./api/editor.js'), '/api/verify': () => import('./api/verify.js') }
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x')
@@ -22,6 +22,7 @@ http.createServer(async (req, res) => {
       return (await API[url.pathname]()).default(req, res)
     }
     let p = url.pathname
+    if (/^\/verify\//.test(p)) p = '/verify.html'
     if (/^\/setting-(profile|welcome)\//.test(p)) p = '/' + p.split('/')[1] + '.html'
     if (p === '/') { res.statusCode = 404; return res.end('email-api') }
     const f = path.join(PUB, path.normalize(decodeURIComponent(p)))

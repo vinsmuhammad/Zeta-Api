@@ -1,0 +1,56 @@
+// Halaman verifikasi akun: dibuka dari tombol di email (/verify/<token>). Membuat password akun, lalu bot menerapkannya.
+import { $, h, esc, TOKEN } from './common.js'
+
+const app = $('#app')
+const post = async (a, body) => {
+  const r = await fetch('/api/verify?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: TOKEN, ...body }) })
+  return { status: r.status, ...(await r.json().catch(() => ({ ok: false, error: 'Respons server tidak valid' }))) }
+}
+const screen = (icon, title, text, cls = '') => { app.innerHTML = ''; app.append(h(`<div class="center"><div class="card vcard ${cls}"><div class="vicon">${icon}</div><h1>${esc(title)}</h1><p>${text}</p></div></div>`)) }
+
+const NOTE = `<div class="vnote"><b>Kenapa verifikasi email?</b><ul>
+  <li>Verifikasi email ini <b>hanya</b> untuk memverifikasi akun dan menyimpan kemajuan akunmu (level, saldo, profil) supaya tidak terhapus.</li>
+  <li>Kami <b>tidak akan pernah meminta password akun Google / email-mu</b>. Yang kamu buat di sini hanya <b>password akun bot</b>, terpisah dari email.</li>
+  <li>Password akun ini dipakai untuk keamanan fitur ke depan, termasuk membuka <b>.setprofil</b> dan desain <b>welcome / bye</b>.</li></ul></div>`
+
+;(async () => {
+  let info
+  try { info = await post('info', {}) } catch { info = { ok: false, error: 'Tidak bisa menghubungi server.' } }
+  if (!info.ok) return screen(info.status === 410 ? '✅' : '⚠️', info.status === 410 ? 'Sudah diverifikasi' : 'Link tidak berlaku', esc(info.error), info.status === 410 ? 'good' : 'bad')
+
+  const form = h(`<div class="center"><form class="card vcard" autocomplete="on">
+    <div class="vicon">🔐</div><h1>Verifikasi akun</h1>
+    <p>Buat password untuk akun bot kamu. Email: <b>${esc(info.email)}</b></p>
+    <label class="f" for="acc">Akun (nomor WhatsApp)</label>
+    <input type="text" id="acc" name="username" value="+${esc(info.number)}" readonly autocomplete="username">
+    <label class="f" for="pw">Password</label>
+    <div class="pwrow"><input type="password" id="pw" name="new-password" autocomplete="new-password" minlength="${info.min}" maxlength="${info.max}" placeholder="${info.min}-${info.max} karakter, tanpa spasi" required><button type="button" class="eye" id="eye" aria-label="Tampilkan password">👁</button></div>
+    <div class="meter"><i id="mt"></i></div><div class="hint" id="mh">&nbsp;</div>
+    <label class="f" for="pw2">Ulangi password</label>
+    <input type="password" id="pw2" name="new-password" autocomplete="new-password" maxlength="${info.max}" placeholder="Ketik ulang password" required>
+    <div class="err" id="err"></div>
+    <button class="btn pri" id="go" style="width:100%;margin-top:12px">Verifikasi akun</button>
+    <p class="hint" style="text-align:center">Link berlaku ± ${info.minutes} menit lagi · hanya bisa dipakai sekali.</p>
+    ${NOTE}</form></div>`)
+  app.append(form)
+
+  const pw = $('#pw', form), pw2 = $('#pw2', form), err = $('#err', form), mt = $('#mt', form), mh = $('#mh', form)
+  $('#eye', form).onclick = () => { const t = pw.type === 'password' ? 'text' : 'password'; pw.type = t; pw2.type = t }
+  const score = (p) => { let n = 0; if (p.length >= info.min) n++; if (p.length >= 10) n++; if (/[a-z]/.test(p) && /[A-Z]/.test(p)) n++; if (/\d/.test(p)) n++; if (/[^\w]/.test(p)) n++; return Math.min(n, 4) }
+  pw.oninput = () => {
+    const sc = pw.value ? score(pw.value) : 0
+    mt.style.width = sc * 25 + '%'; mt.style.background = ['#555', '#e5484d', '#f0b232', '#4ade80', '#22c55e'][sc]
+    mh.textContent = pw.value ? ['Terlalu pendek', 'Lemah', 'Cukup', 'Kuat', 'Sangat kuat'][sc] : ' '
+  }
+  form.querySelector('form').onsubmit = async (e) => {
+    e.preventDefault(); err.textContent = ''
+    if (/\s/.test(pw.value)) return void (err.textContent = 'Password tidak boleh memakai spasi.')
+    if (pw.value !== pw2.value) return void (err.textContent = 'Ulangi password tidak sama.')
+    const btn = $('#go', form); btn.disabled = true; btn.textContent = 'Memproses…'
+    try {
+      const r = await post('submit', { password: pw.value, password2: pw2.value })
+      if (!r.ok) throw new Error(r.error || 'Gagal memverifikasi')
+      screen('✅', 'Akun terverifikasi!', 'Kembali ke WhatsApp. Bot akan mengabari dalam beberapa detik, lalu <b>.setprofil</b> dan <b>.setwelcome banner</b> bisa kamu pakai dengan password ini.<br><br>Halaman ini boleh ditutup.', 'good')
+    } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = 'Verifikasi akun' }
+  }
+})()

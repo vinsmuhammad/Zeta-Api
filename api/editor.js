@@ -41,12 +41,12 @@ export default async function handler(req, res) {
       if (a === 'info') return res.status(200).json({ ok: true, type: sess.type, kind: sess.kind, number: mask(sess.number), group: sess.group?.name || '', hasPassword: !!sess.pass, minutes: Math.ceil((sess.expires - Date.now()) / 60000) })
       if (sess.lockedUntil > Date.now()) return res.status(429).json({ ok: false, error: 'Terlalu banyak salah password. Coba lagi beberapa menit lagi.' })
       const pw = String(b.password ?? '')
-      const ok = sess.pass ? checkPassword(pw, sess.pass) : pw.trim().toLowerCase() === 'nopassword'
+      const ok = !!sess.pass && checkPassword(pw, sess.pass)
       if (!ok) {
         sess.fails = (sess.fails || 0) + 1
         if (sess.fails >= config.maxLoginTries) { sess.fails = 0; sess.lockedUntil = Date.now() + 10 * 60000 }
         await store.set('s:' + sess.sid, sess, ttlLeft(sess))
-        return res.status(401).json({ ok: false, error: sess.pass ? 'Password salah.' : 'Akun ini belum memakai password. Ketik: nopassword' })
+        return res.status(401).json({ ok: false, error: 'Password salah. Lupa password? Ketik .verify <email> di bot untuk membuat yang baru.' })
       }
       sess.fails = 0
       await store.set('s:' + sess.sid, sess, ttlLeft(sess))
