@@ -6,7 +6,7 @@
 //   close  : { sid }
 import config from '../config.js'
 import * as store from '../lib/store.js'
-import { validApiKey, seal, newId } from '../lib/crypto.js'
+import { validApiKey, newToken } from '../lib/crypto.js'
 import { sanitizeDesign, LIMITS } from '../public/setting/cardrender.js'
 
 const s = (v, n = 200) => [...String(v ?? '')].slice(0, n).join('')
@@ -56,7 +56,7 @@ async function create(req, res, b) {
   if (!type || number.length < 6) return res.status(400).json({ ok: false, error: 'type / number tidak valid' })
   if (config.requireVerified !== false && !(typeof b.pass === 'string' && b.pass.startsWith('s1$'))) return res.status(403).json({ ok: false, error: 'Akun belum terverifikasi / belum punya password. Verifikasi dulu dengan .verify <email>.' })
   const kind = b.kind === 'goodbye' ? 'goodbye' : 'welcome'
-  const sid = newId(16)
+  const sid = newToken()
   const ttl = config.sessionMinutes * 60
   const sess = {
     sid, type, kind, number, name: s(b.name, 60),
@@ -77,6 +77,5 @@ async function create(req, res, b) {
     sess.images.push(id)
   }
   await store.set('s:' + sid, sess, ttl + 600)
-  const token = seal({ sid, n: number, t: type, exp: sess.expires })
-  return res.status(200).json({ ok: true, sid, url: `${baseUrl(req)}/setting-${type}/number=${token}`, expires: sess.expires })
+  return res.status(200).json({ ok: true, sid, url: `${baseUrl(req)}/setting-${type}/${sid}`, expires: sess.expires })
 }

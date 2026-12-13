@@ -10,7 +10,7 @@
 import crypto from 'node:crypto'
 import config from '../config.js'
 import * as store from '../lib/store.js'
-import { validApiKey, seal, open, newId } from '../lib/crypto.js'
+import { validApiKey, open, newToken, isShortToken } from '../lib/crypto.js'
 import { EMAIL_RE, smtpConfig, sendMail } from '../lib/mailer.js'
 import { buildVerifyMail, maskEmail } from '../lib/verifymail.js'
 
@@ -74,14 +74,14 @@ async function create(req, res, b) {
   if (await store.get('vfc:' + number)) return res.status(429).json({ ok: false, error: 'Tunggu sebentar sebelum meminta link verifikasi lagi.' })
   await store.set('vfc:' + number, 1, 60)
 
-  const vid = newId(16), ttl = minutes() * 60
+  const vid = newToken(), ttl = minutes() * 60
   const rec = { vid, number, email: to, name: s(b.name, 60), status: 'pending', created: Date.now(), expires: Date.now() + ttl * 1000, pass: '' }
   const old = await store.get('vfn:' + number) // link lama untuk nomor ini dimatikan
   if (old) await store.del('vf:' + old)
   await store.set('vf:' + vid, rec, ttl + 600)
   await store.set('vfn:' + number, vid, ttl + 600)
 
-  const link = `${baseUrl(req)}/verify/${seal({ vid, n: number, t: 'verify', exp: rec.expires })}`
+  const link = `${baseUrl(req)}/verify/${vid}`
   const mail = buildVerifyMail({ link, number, name: rec.name, botName: s(b.botName || b.from, 40), minutes: minutes() })
   const r = await sendMail(c.smtp, { to, ...mail })
   if (!r.ok) { await clear(rec); return res.status(r.status).json({ ok: false, error: r.error, code: r.code }) }
@@ -89,6 +89,7 @@ async function create(req, res, b) {
 }
 
 async function recordFromToken(token) {
+  if (isShortToken(token)) { const r = await store.get('vf:' + token); return r || null }
   const t = open(String(token || ''))
   if (!t || t.t !== 'verify' || t.exp < Date.now()) return null
   const rec = await store.get('vf:' + t.vid)

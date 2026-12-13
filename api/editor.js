@@ -7,7 +7,7 @@
 //   save   POST {data} (Bearer)         → { rev }
 import config from '../config.js'
 import * as store from '../lib/store.js'
-import { open, signAuth, verifyAuth, checkPassword } from '../lib/crypto.js'
+import { open, isShortToken, signAuth, verifyAuth, checkPassword } from '../lib/crypto.js'
 import { sanitizeDesign, designImages, LIMITS } from '../public/setting/cardrender.js'
 import { sniffImage } from './session.js'
 
@@ -16,7 +16,11 @@ const str = (v, n) => [...String(v ?? '')].slice(0, n).join('').replace(/[\u0000
 const oneLine = (v, n) => [...String(v ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('')
 
 async function sessionFromToken(token) {
-  const t = open(token)
+  if (isShortToken(token)) { // link pendek: token = id sesi
+    const s = await store.get('s:' + token)
+    return s && s.expires > Date.now() ? s : null
+  }
+  const t = open(token) // link lama (terenkripsi) tetap diterima
   if (!t || t.exp < Date.now()) return null
   const sess = await store.get('s:' + t.sid)
   return sess && sess.expires > Date.now() && sess.number === t.n ? sess : null
