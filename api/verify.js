@@ -85,7 +85,7 @@ async function create(req, res, b) {
   const mail = buildVerifyMail({ link, number, name: rec.name, botName: s(b.botName || b.from, 40), minutes: minutes() })
   const r = await sendMail(c.smtp, { to, ...mail })
   if (!r.ok) { await clear(rec); return res.status(r.status).json({ ok: false, error: r.error, code: r.code }) }
-  return res.status(200).json({ ok: true, vid, expires: rec.expires })
+  return res.status(200).json({ ok: true, vid, expires: rec.expires, smtp: { from: c.smtp.email, to: r.accepted, response: r.response, id: r.id } })
 }
 
 async function recordFromToken(token) {
