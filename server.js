@@ -25,10 +25,12 @@ http.createServer(async (req, res) => {
     if (await limited(req, res, 'srv', 900, 60)) return
 
     if (API[url.pathname]) {
-      if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'Method not allowed' }) }
+      // /api/editor dipanggil browser dengan GET (a=data, a=image) dan POST (info, login, upload, save); endpoint lain hanya POST
+      const allowed = url.pathname === '/api/editor' ? ['GET', 'POST'] : ['POST']
+      if (!allowed.includes(req.method)) { res.setHeader('Allow', allowed.join(', ')); return res.status(405).json({ ok: false, error: 'Method not allowed' }) }
       const max = MAX_BODY[url.pathname]
       const chunks = []; let size = 0
-      for await (const c of req) { size += c.length; if (size > max) { res.statusCode = 413; return res.end() } chunks.push(c) }
+      if (req.method === 'POST') for await (const c of req) { size += c.length; if (size > max) { res.statusCode = 413; return res.end() } chunks.push(c) }
       try { req.body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {} } catch { req.body = {} }
       req.query = Object.fromEntries(url.searchParams)
       return (await API[url.pathname]()).default(req, res)
