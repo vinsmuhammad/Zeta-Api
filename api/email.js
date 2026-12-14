@@ -2,21 +2,24 @@
 // Body JSON:
 //  { apikey, email, password, name, to, subject, text?, html?, replyTo?, host?, port?, secure? }
 //   apikey   : apikey (config.js → apiKeys)
-//   email    : alamat email PENGIRIM (juga username SMTP)
-//   password : password SMTP / "App Password" akun pengirim
+//   email    : alamat email PENGIRIM (juga username SMTP) — boleh kosong kalau `smtp` sudah diisi di config.js
+//   password : password SMTP / "App Password" akun pengirim — boleh kosong kalau `smtp` sudah diisi di config.js
 //   name     : nama pengirim yang tampil di inbox
 //   to       : alamat tujuan   subject: judul   text / html: isi (salah satunya wajib)
 //   host/port/secure: opsional, otomatis dari domain email (gmail, outlook, yahoo, zoho, icloud)
 import { validApiKey } from '../lib/crypto.js'
+import { applyHeaders, limited } from '../lib/security.js'
 import { EMAIL_RE, smtpConfig, sendMail } from '../lib/mailer.js'
 
 const s = (v) => (v == null ? '' : String(v))
 
 export default async function handler(req, res) {
+  applyHeaders(res)
   res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'Method not allowed' }) }
   const b = req.body && typeof req.body === 'object' ? req.body : {}
-  if (!validApiKey(s(b.apikey))) return res.status(401).json({ ok: false, error: 'Apikey salah' })
+  if (await limited(req, res, 'em', 60, 60)) return
+  if (!validApiKey(s(b.apikey))) { await limited(req, res, 'em-bad', 10, 600); return res.status(401).json({ ok: false, error: 'Apikey salah' }) }
 
   const to = s(b.to).trim(), subject = s(b.subject).trim()
   const text = s(b.text), html = s(b.html)

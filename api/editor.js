@@ -8,7 +8,8 @@
 import config from '../config.js'
 import * as store from '../lib/store.js'
 import { open, isShortToken, signAuth, verifyAuth, checkPassword } from '../lib/crypto.js'
-import { sanitizeDesign, designImages, LIMITS } from '../public/setting/cardrender.js'
+import { sanitizeDesign, designImages, LIMITS } from '../src/setting/cardrender.js'
+import { applyHeaders, browserOnly, limited, fail } from '../lib/security.js'
 import { sniffImage } from './session.js'
 
 const mask = (n) => (n.length > 7 ? `+${n.slice(0, 3)}••••${n.slice(-3)}` : '••••')
@@ -33,16 +34,22 @@ async function sessionFromAuth(req) {
 }
 const ttlLeft = (sess) => Math.max(60, Math.ceil((sess.expires - Date.now()) / 1000) + 600)
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
 export default async function handler(req, res) {
+  applyHeaders(res)
   res.setHeader('Cache-Control', 'no-store')
+  if (browserOnly(req, res)) return // hanya dari halaman website ini (menolak curl / postman / skrip biasa)
   const a = String(req.query?.a || '')
   const b = req.body && typeof req.body === 'object' ? req.body : {}
   try {
+    if (await limited(req, res, 'ed', 240, 60)) return
+    if (a === 'login' && (await limited(req, res, 'edlogin', 15, 600))) return // tebak password: maks 15x / 10 menit per IP
     if (a === 'info' || a === 'login') {
       if (req.method !== 'POST') return res.status(405).json({ ok: false })
       const sess = await sessionFromToken(String(b.token || ''))
       if (!sess) return res.status(404).json({ ok: false, error: 'Link tidak valid atau sudah kedaluwarsa. Minta link baru ke bot.' })
-      if (a === 'info') return res.status(200).json({ ok: true, type: sess.type, kind: sess.kind, number: mask(sess.number), group: sess.group?.name || '', hasPassword: !!sess.pass, minutes: Math.ceil((sess.expires - Date.now()) / 60000) })
+      if (a === 'info') return res.status(200).json({ ok: true, botName: config.BotName || 'Bot', type: sess.type, kind: sess.kind, number: mask(sess.number), group: sess.group?.name || '', hasPassword: !!sess.pass, minutes: Math.ceil((sess.expires - Date.now()) / 60000) })
       if (sess.lockedUntil > Date.now()) return res.status(429).json({ ok: false, error: 'Terlalu banyak salah password. Coba lagi beberapa menit lagi.' })
       const pw = String(b.password ?? '')
       const ok = !!sess.pass && checkPassword(pw, sess.pass)
@@ -50,7 +57,8 @@ export default async function handler(req, res) {
         sess.fails = (sess.fails || 0) + 1
         if (sess.fails >= config.maxLoginTries) { sess.fails = 0; sess.lockedUntil = Date.now() + 10 * 60000 }
         await store.set('s:' + sess.sid, sess, ttlLeft(sess))
-        return res.status(401).json({ ok: false, error: 'Password salah. Lupa password? Ketik .verify <email> di bot untuk membuat yang baru.' })
+        await sleep(600) // perlambat tebakan beruntun
+        return res.status(401).json({ ok: false, error: 'Password salah. Lupa password? Ketik .changepassword di bot untuk membuat yang baru.' })
       }
       sess.fails = 0
       await store.set('s:' + sess.sid, sess, ttlLeft(sess))
@@ -117,7 +125,6 @@ export default async function handler(req, res) {
     }
     return res.status(400).json({ ok: false, error: 'aksi tidak dikenal' })
   } catch (e) {
-    console.error('[editor]', e.message)
-    return res.status(500).json({ ok: false, error: 'Server bermasalah: ' + e.message })
+    return fail(res, 'editor', e)
   }
 }

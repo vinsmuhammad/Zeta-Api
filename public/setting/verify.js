@@ -1,56 +1,21 @@
-// Halaman verifikasi akun: dibuka dari tombol di email (/verify/<token>). Membuat password akun, lalu bot menerapkannya.
-import { $, h, esc, TOKEN } from './common.js'
-
-const app = $('#app')
-const post = async (a, body) => {
-  const r = await fetch('/api/verify?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: TOKEN, ...body }) })
-  return { status: r.status, ...(await r.json().catch(() => ({ ok: false, error: 'Respons server tidak valid' }))) }
-}
-const screen = (icon, title, text, cls = '') => { app.innerHTML = ''; app.append(h(`<div class="center"><div class="card vcard ${cls}"><div class="vicon">${icon}</div><h1>${esc(title)}</h1><p>${text}</p></div></div>`)) }
-
-const NOTE = `<div class="vnote"><b>Kenapa verifikasi email?</b><ul>
+var S={W:1280,H:640,maxBlocks:60,maxImages:6,maxImageBytes:700*1024,maxName:24,maxBio:120,maxBadges:6};var v=[["rect","Kotak"],["rounded","Tumpul"],["circle","Bulat"],["triangle","Segitiga"],["rtriangle","Siku-siku"],["diamond","Belah ketupat"],["parallelogram","Jajar genjang"],["trapezoid","Trapesium"],["hexagon","Segi enam"],["star","Kilau"],["star5","Bintang"],["tab","Panel miring"],["corners","Siku sudut"]];var P=[...v.map(e=>e[0]),"poly"];var r=(e,a=document)=>a.querySelector(e),u=e=>{let a=document.createElement("template");return a.innerHTML=e.trim(),a.content.firstElementChild},l=e=>String(e??"").replace(/[&<>"']/g,a=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[a]),m=decodeURIComponent(location.pathname.split("/")[2]||"").replace(/^number=/,""),T="";try{T=sessionStorage.getItem("auth:"+m.slice(-24))||""}catch{}var c=r("#app"),g=async(e,a)=>{let o=await fetch("/api/verify?a="+e,{method:"POST",headers:{"Content-Type":"application/json","X-Zeta-Client":"1"},body:JSON.stringify({token:m,...a})});return{status:o.status,...await o.json().catch(()=>({ok:!1,error:"Respons server tidak valid"}))}},w=(e,a,o,i="",s="")=>{c.innerHTML="",c.append(u(`<div class="center"><div class="card vcard ${i}">${s?`<div class="brand">${l(s)}</div>`:""}<div class="vicon">${e}</div><h1>${l(a)}</h1><p>${o}</p></div></div>`))},k={verify:`<div class="vnote"><b>Kenapa verifikasi email?</b><ul>
   <li>Verifikasi email ini <b>hanya</b> untuk memverifikasi akun dan menyimpan kemajuan akunmu (level, saldo, profil) supaya tidak terhapus.</li>
   <li>Kami <b>tidak akan pernah meminta password akun Google / email-mu</b>. Yang kamu buat di sini hanya <b>password akun bot</b>, terpisah dari email.</li>
-  <li>Password akun ini dipakai untuk keamanan fitur ke depan, termasuk membuka <b>.setprofil</b> dan desain <b>welcome / bye</b>.</li></ul></div>`
-
-;(async () => {
-  let info
-  try { info = await post('info', {}) } catch { info = { ok: false, error: 'Tidak bisa menghubungi server.' } }
-  if (!info.ok) return screen(info.status === 410 ? '✅' : '⚠️', info.status === 410 ? 'Sudah diverifikasi' : 'Link tidak berlaku', esc(info.error), info.status === 410 ? 'good' : 'bad')
-
-  const form = h(`<div class="center"><form class="card vcard" autocomplete="on">
-    <div class="vicon">🔐</div><h1>Verifikasi akun</h1>
-    <p>Buat password untuk akun bot kamu. Email: <b>${esc(info.email)}</b></p>
+  <li>Password akun ini dipakai untuk keamanan fitur ke depan, termasuk membuka <b>.setprofil</b> dan desain <b>welcome / bye</b>.</li></ul></div>`,reset:`<div class="vnote"><b>Tips keamanan</b><ul>
+  <li>Jangan bagikan link ini ke siapa pun. Link hanya berlaku sekali dan sebentar.</li>
+  <li>Pakai password yang unik, <b>berbeda</b> dari password Google / email-mu.</li>
+  <li>Setelah berhasil, sesi pengaturan yang sedang terbuka di akunmu otomatis ditutup.</li></ul></div>`},p={verify:{icon:"\u{1F510}",title:"Verifikasi akun",lead:"Buat password untuk akun bot kamu.",btn:"Verifikasi akun",doneTitle:"Akun terverifikasi!",done:"Kembali ke WhatsApp. Bot akan mengabari dalam beberapa detik, lalu <b>.setprofil</b> dan <b>.setwelcome banner</b> bisa kamu pakai dengan password ini.<br><br>Halaman ini boleh ditutup.",ok:"Sudah diverifikasi"},reset:{icon:"\u{1F511}",title:"Ganti password",lead:"Buat password baru untuk akun bot kamu.",btn:"Simpan password baru",doneTitle:"Password diganti!",done:"Kembali ke WhatsApp. Bot akan mengabari dalam beberapa detik. Pakai password baru ini untuk membuka <b>.setprofil</b> dan <b>.setwelcome banner</b>.<br><br>Halaman ini boleh ditutup.",ok:"Password sudah diganti"}};(async()=>{let e;try{e=await g("info",{})}catch{e={ok:!1,error:"Tidak bisa menghubungi server."}}if(e.botName&&(document.title=`${e.botName} \xB7 ${(p[e.purpose]||p.verify).title}`),!e.ok)return w(e.status===410?"\u2705":"\u26A0\uFE0F",e.status===410?(p[e.purpose]||p.verify).ok:"Link tidak berlaku",l(e.error),e.status===410?"good":"bad");let a=p[e.purpose]||p.verify,o=u(`<div class="center"><form class="card vcard" autocomplete="on">
+    <div class="brand">${l(e.botName||"")}</div>
+    <div class="vicon">${a.icon}</div><h1>${a.title}</h1>
+    <p>${a.lead} Email: <b>${l(e.email)}</b></p>
     <label class="f" for="acc">Akun (nomor WhatsApp)</label>
-    <input type="text" id="acc" name="username" value="+${esc(info.number)}" readonly autocomplete="username">
-    <label class="f" for="pw">Password</label>
-    <div class="pwrow"><input type="password" id="pw" name="new-password" autocomplete="new-password" minlength="${info.min}" maxlength="${info.max}" placeholder="${info.min}-${info.max} karakter, tanpa spasi" required><button type="button" class="eye" id="eye" aria-label="Tampilkan password">👁</button></div>
+    <input type="text" id="acc" name="username" value="+${l(e.number)}" readonly autocomplete="username">
+    <label class="f" for="pw">${e.purpose==="reset"?"Password baru":"Password"}</label>
+    <div class="pwrow"><input type="password" id="pw" name="new-password" autocomplete="new-password" minlength="${e.min}" maxlength="${e.max}" placeholder="${e.min}-${e.max} karakter, tanpa spasi" required><button type="button" class="eye" id="eye" aria-label="Tampilkan password">\u{1F441}</button></div>
     <div class="meter"><i id="mt"></i></div><div class="hint" id="mh">&nbsp;</div>
     <label class="f" for="pw2">Ulangi password</label>
-    <input type="password" id="pw2" name="new-password" autocomplete="new-password" maxlength="${info.max}" placeholder="Ketik ulang password" required>
+    <input type="password" id="pw2" name="new-password" autocomplete="new-password" maxlength="${e.max}" placeholder="Ketik ulang password" required>
     <div class="err" id="err"></div>
-    <button class="btn pri" id="go" style="width:100%;margin-top:12px">Verifikasi akun</button>
-    <p class="hint" style="text-align:center">Link berlaku ± ${info.minutes} menit lagi · hanya bisa dipakai sekali.</p>
-    ${NOTE}</form></div>`)
-  app.append(form)
-
-  const pw = $('#pw', form), pw2 = $('#pw2', form), err = $('#err', form), mt = $('#mt', form), mh = $('#mh', form)
-  $('#eye', form).onclick = () => { const t = pw.type === 'password' ? 'text' : 'password'; pw.type = t; pw2.type = t }
-  const score = (p) => { let n = 0; if (p.length >= info.min) n++; if (p.length >= 10) n++; if (/[a-z]/.test(p) && /[A-Z]/.test(p)) n++; if (/\d/.test(p)) n++; if (/[^\w]/.test(p)) n++; return Math.min(n, 4) }
-  pw.oninput = () => {
-    const sc = pw.value ? score(pw.value) : 0
-    mt.style.width = sc * 25 + '%'; mt.style.background = ['#555', '#e5484d', '#f0b232', '#4ade80', '#22c55e'][sc]
-    mh.textContent = pw.value ? ['Terlalu pendek', 'Lemah', 'Cukup', 'Kuat', 'Sangat kuat'][sc] : ' '
-  }
-  form.querySelector('form').onsubmit = async (e) => {
-    e.preventDefault(); err.textContent = ''
-    if (/\s/.test(pw.value)) return void (err.textContent = 'Password tidak boleh memakai spasi.')
-    if (pw.value !== pw2.value) return void (err.textContent = 'Ulangi password tidak sama.')
-    const btn = $('#go', form); btn.disabled = true; btn.textContent = 'Memproses…'
-    try {
-      const r = await post('submit', { password: pw.value, password2: pw2.value })
-      if (!r.ok) throw new Error(r.error || 'Gagal memverifikasi')
-      screen('✅', 'Akun terverifikasi!', 'Kembali ke WhatsApp. Bot akan mengabari dalam beberapa detik, lalu <b>.setprofil</b> dan <b>.setwelcome banner</b> bisa kamu pakai dengan password ini.<br><br>Halaman ini boleh ditutup.', 'good')
-    } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = 'Verifikasi akun' }
-  }
-})()
+    <button class="btn pri" id="go" style="width:100%;margin-top:12px">${a.btn}</button>
+    <p class="hint" style="text-align:center">Link berlaku \xB1 ${e.minutes} menit lagi \xB7 hanya bisa dipakai sekali.</p>
+    ${k[e.purpose]||k.verify}</form></div>`);c.append(o);let i=r("#pw",o),s=r("#pw2",o),f=r("#err",o),h=r("#mt",o),b=r("#mh",o);r("#eye",o).onclick=()=>{let t=i.type==="password"?"text":"password";i.type=t,s.type=t};let y=t=>{let n=0;return t.length>=e.min&&n++,t.length>=12&&n++,/[a-z]/.test(t)&&/[A-Z]/.test(t)&&n++,/\d/.test(t)&&n++,/[^\w]/.test(t)&&n++,Math.min(n,4)};i.oninput=()=>{let t=i.value?y(i.value):0;h.style.width=t*25+"%",h.style.background=["#555","#e5484d","#f0b232","#4ade80","#22c55e"][t],b.textContent=i.value?["Terlalu pendek","Lemah","Cukup","Kuat","Sangat kuat"][t]:" "},o.querySelector("form").onsubmit=async t=>{if(t.preventDefault(),f.textContent="",/\s/.test(i.value))return void(f.textContent="Password tidak boleh memakai spasi.");if(i.value!==s.value)return void(f.textContent="Ulangi password tidak sama.");let n=r("#go",o);n.disabled=!0,n.textContent="Memproses\u2026";try{let d=await g("submit",{password:i.value,password2:s.value});if(!d.ok)throw new Error(d.error||"Gagal menyimpan password");i.value=s.value="",w("\u2705",a.doneTitle,a.done,"good",e.botName)}catch(d){f.textContent=d.message,n.disabled=!1,n.textContent=a.btn}}})();

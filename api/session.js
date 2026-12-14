@@ -7,7 +7,8 @@
 import config from '../config.js'
 import * as store from '../lib/store.js'
 import { validApiKey, newToken } from '../lib/crypto.js'
-import { sanitizeDesign, LIMITS } from '../public/setting/cardrender.js'
+import { sanitizeDesign, LIMITS } from '../src/setting/cardrender.js'
+import { applyHeaders, limited, fail } from '../lib/security.js'
 
 const s = (v, n = 200) => [...String(v ?? '')].slice(0, n).join('')
 const baseUrl = (req) => {
@@ -20,10 +21,12 @@ const SNIFF = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0
 export const sniffImage = SNIFF
 
 export default async function handler(req, res) {
+  applyHeaders(res)
   res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'Method not allowed' }) }
   const b = req.body && typeof req.body === 'object' ? req.body : {}
-  if (!validApiKey(String(b.apikey || ''))) return res.status(401).json({ ok: false, error: 'Apikey salah' })
+  if (await limited(req, res, 'sa', 300, 60)) return
+  if (!validApiKey(String(b.apikey || ''))) { await limited(req, res, 'sa-bad', 10, 600); return res.status(401).json({ ok: false, error: 'Apikey salah' }) }
   try {
     if (b.action === 'create') return await create(req, res, b)
     const sess = await store.get('s:' + s(b.sid, 40))
@@ -45,8 +48,7 @@ export default async function handler(req, res) {
     }
     return res.status(400).json({ ok: false, error: 'action tidak dikenal' })
   } catch (e) {
-    console.error('[session]', e.message)
-    return res.status(500).json({ ok: false, error: 'Penyimpanan sesi bermasalah: ' + e.message })
+    return fail(res, 'session', e)
   }
 }
 

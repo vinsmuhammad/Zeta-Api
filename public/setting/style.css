@@ -134,3 +134,5 @@ header.bar small { color: var(--mute) }
 .meter i { display: block; height: 100%; width: 0; transition: width .2s, background .2s }
 .vnote { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line, #2a2b2e); border-radius: 12px; font-size: 13px; line-height: 1.55; opacity: .92 }
 .vnote ul { margin: 8px 0 0; padding-left: 18px } .vnote li { margin: 0 0 6px }
+.brand { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--mute); font-weight: 700; margin: 0 0 8px }
+.brand:empty { display: none }

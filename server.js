@@ -3,32 +3,50 @@ import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { applyHeaders, auditConfig, limited, clientIp } from './lib/security.js'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const PUB = path.join(ROOT, 'public')
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf', '.png': 'image/png', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.json': 'application/json' }
+// hanya jenis file ini yang pernah dikirim ke browser (selain itu 404): tidak ada .map, .json, .env, dll
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf', '.png': 'image/png', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.webp': 'image/webp' }
 const API = { '/api/email': () => import('./api/email.js'), '/api/session': () => import('./api/session.js'), '/api/editor': () => import('./api/editor.js'), '/api/verify': () => import('./api/verify.js') }
+const HIDDEN = /^\/setting\/(common|cardrender)\.js$/ // sudah digabung ke bundel; salinan lama tidak boleh dilayani
+const MAX_BODY = { '/api/editor': 4.5 * 1048576, '/api/session': 4.5 * 1048576, '/api/email': 512 * 1024, '/api/verify': 64 * 1024 }
+
+auditConfig()
 
 http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x')
   res.status = (c) => { res.statusCode = c; return res }
-  res.json = (o) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(o)) }
+  res.json = (o) => { res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(o)) }
+  applyHeaders(res)
   try {
+    let url
+    try { url = new URL(req.url, 'http://x') } catch { return res.status(400).end() }
+    if (await limited(req, res, 'srv', 900, 60)) return
+
     if (API[url.pathname]) {
+      if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'Method not allowed' }) }
+      const max = MAX_BODY[url.pathname]
       const chunks = []; let size = 0
-      for await (const c of req) { size += c.length; if (size > 4.5 * 1048576) { res.statusCode = 413; return res.end() } chunks.push(c) }
+      for await (const c of req) { size += c.length; if (size > max) { res.statusCode = 413; return res.end() } chunks.push(c) }
       try { req.body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {} } catch { req.body = {} }
       req.query = Object.fromEntries(url.searchParams)
       return (await API[url.pathname]()).default(req, res)
     }
-    let p = url.pathname
+
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.setHeader('Allow', 'GET, HEAD'); return res.status(405).end() }
+    let p
+    try { p = decodeURIComponent(url.pathname) } catch { return res.status(400).end() }
     if (/^\/verify\//.test(p)) p = '/verify.html'
     if (/^\/setting-(profile|welcome)\//.test(p)) p = '/' + p.split('/')[1] + '.html'
-    if (p === '/') { res.statusCode = 404; return res.end('email-api') }
-    const f = path.join(PUB, path.normalize(decodeURIComponent(p)))
-    if (!f.startsWith(PUB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.statusCode = 404; return res.end('Not found') }
-    res.setHeader('Content-Type', MIME[path.extname(f)] || 'application/octet-stream')
-    res.setHeader('Referrer-Policy', 'no-referrer')
+    if (p === '/') { res.statusCode = 404; return res.end('Not found') }
+    if (p.includes('\0') || p.split('/').some((x) => x.startsWith('.')) || HIDDEN.test(p)) { res.statusCode = 404; return res.end('Not found') }
+    const f = path.join(PUB, path.normalize(p))
+    const type = MIME[path.extname(f).toLowerCase()]
+    if (!type || !f.startsWith(PUB + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.statusCode = 404; return res.end('Not found') }
+    res.setHeader('Content-Type', type)
+    res.setHeader('Cache-Control', type.startsWith('text/html') ? 'no-store' : 'public, max-age=3600')
+    if (req.method === 'HEAD') return res.end()
     fs.createReadStream(f).pipe(res)
-  } catch (e) { console.error(e); res.statusCode = 500; res.end('error') }
+  } catch (e) { console.error('[server]', clientIp(req), e?.message || e); res.statusCode = 500; res.end('error') }
 }).listen(Number(process.env.PORT) || 3000, () => console.log('email-api berjalan di port', process.env.PORT || 3000))

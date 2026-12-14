@@ -1,12 +1,43 @@
 # Email API + Website Pengaturan Profile & Welcome
 
-Satu project untuk bot WhatsApp: **kirim email** (`/api/email`) dan **website pengaturan** profile / welcome (`/setting-profile/...`, `/setting-welcome/...`).
+Satu project untuk bot WhatsApp: **kirim email** (`/api/email`), **verifikasi akun & ganti password** (`/api/verify`) dan **website pengaturan** profile / welcome.
 Semua pakai **satu APIKEY** dan **tanpa environment variable** — isi `config.js`.
+
+## ⚠️ Setelah menimpa file dari zip upgrade (v3)
+1. **Hapus** file lama ini (sudah digabung ke bundel, jangan dipublikasikan): `public/setting/common.js`, `public/setting/cardrender.js`, dan folder `data/` (isinya data uji + hash password, jangan ikut ke repo / hosting).
+2. `config.js` ikut tertimpa → isi lagi `apiKeys`, `secret` (acak ≥ 32 karakter), `store` (Upstash) dan `BotName`.
+3. Kosongkan `nodemailer_email` / `nodemailer_password` di `setting.js` bot kalau `smtp` sudah kamu isi di `config.js` (disarankan: password SMTP tidak lagi lewat jaringan).
+4. Password minimal sekarang **8 karakter** (password lama 6–7 karakter tetap bisa dipakai login sampai diganti lewat `.changepassword`).
+
+## Pengaturan penting di `config.js`
+- `BotName` — nama bot. Dipakai sebagai nama pengirim email, judul & isi email, serta judul / header halaman website. Mengalahkan nama yang dikirim bot.
+- `smtp` — (opsional) akun pengirim email di sisi server.
+- `resetMinutes` — masa berlaku link ganti password (bawaan 15 menit).
+- `security` — `rateLimit`, `browserOnlyPages`, `blockTools`, `antiInspect` (semua aktif).
+
+## Ganti password — `.changepassword`
+1. Di chat pribadi bot: `.changepassword` (alias `.gantipassword`, `.resetpassword`, `.lupapassword`). Hanya untuk akun yang sudah `.verify`.
+2. Bot meminta website mengirim link ke **email terdaftar akun** (tidak bisa diarahkan ke email lain). Link berlaku `resetMinutes`, sekali pakai.
+3. Buka link di email → halaman *Ganti password* → isi password baru 2x. Password **tidak pernah diketik di WhatsApp** dan tidak pernah dikirim bot; website hanya menyimpan hash (scrypt) sampai bot mengambilnya, lalu dihapus.
+4. Bot menyimpan hash baru, menutup sesi editor yang masih terbuka, dan memberi kabar di WhatsApp.
+- Password baru ditolak kalau sama dengan yang lama, terlalu umum, atau memuat nomor sendiri. Pembatas: 1 permintaan / 60 detik / nomor, 5 / jam / email, 12 / hari / nomor.
+- `.setpassword` dihentikan (password di chat bisa bocor); perintahnya kini mengarahkan ke `.changepassword`.
+
+## Keamanan — apa yang dilakukan & batasnya
+**Perlindungan sungguhan (di server):** password di-hash scrypt · semua data sesi / gambar dienkripsi AES-256-GCM sebelum disimpan (folder `data/` & Redis tidak terbaca tanpa `secret`) · pembatas laju per IP (login, verifikasi, API) + kunci login · pesan error umum (tidak membocorkan detail server) · header keamanan (CSP ketat, X-Frame-Options, HSTS, COOP/CORP, no-referrer, dst.) · hanya file `.html .js .css .ttf .png .gif .jpg .webp` di `public/` yang dilayani (tidak ada `.map`, `.env`, `data`, `lib`, `config.js`) · peringatan di log kalau apikey / secret masih bawaan.
+
+**Penghambat (di browser):** endpoint halaman (`/api/editor`, `/api/verify?a=info|submit`) menolak curl / postman / skrip HTTP biasa (User-Agent, `Sec-Fetch-Site`, `Origin`, penanda `X-Zeta-Client`) · `guard.js` memblokir klik kanan, F12, Ctrl+U/S/P, Ctrl+Shift+I/J/C, dan mengosongkan halaman + menghapus token saat DevTools terdeteksi (desktop) · JS website dibundel + diperkecil + nama variabel diacak, sumber aslinya ada di `src/` (tidak dipublikasikan).
+
+**Batas jujur:** apa pun yang dikirim ke browser bisa dilihat orang yang paham (view-source, proxy, DevTools lewat cara lain). Penghambat di atas hanya menyulitkan pemakai awam & alat otomatis sederhana; jangan menaruh rahasia apa pun di JS / HTML. Keamanan sebenarnya bertumpu pada password ter-hash, sesi terenkripsi, validasi di server, dan **repo yang PRIVATE** dengan `secret` + apikey acak panjang.
+
+## Mengubah tampilan website (JS)
+Edit di `src/setting/`, lalu `npm install && npm run build` → hasil ke `public/setting/`. (Hasil build sudah disertakan, deploy biasa tidak butuh build.)
 
 ## Deploy
 1. Upload ke repo GitHub **private** (apikey ada di `config.js`), lalu import di vercel.com (Framework: *Other*).
 2. Edit `config.js`:
-   - `apiKeys` → apikey acak panjang (sama dengan `nodemailer_key` di `setting.js` bot).
+   - `BotName` → nama bot-mu.
+   - `apiKeys` → apikey acak panjang (sama dengan `nodemailer_key` di `setting.js` bot). `secret` → acak panjang, jangan diganti-ganti.
    - `store` → di Vercel **wajib**: buat database Redis gratis di https://upstash.com, salin *REST URL* & *REST TOKEN*. (Fungsi serverless tidak punya disk tetap, jadi sesi editor disimpan di sini.)
 3. Di bot `setting.js`: `nodemailer_api` = alamat website (`https://nama.vercel.app`), `nodemailer_key` = apikey.
 
@@ -21,7 +52,7 @@ Tanpa Vercel (VPS/panel): `npm install && node server.js` (port dari `PORT`). `s
 Respons: `{ "ok": true, "id": "..." }`.
 
 ## 2. Website pengaturan
-Alur: bot `POST /api/session` (apikey) → website membalas link `/setting-profile/number=<terenkripsi>` → bot kirim link ke **chat pribadi** user → user buka, masukkan password akun (atau `nopassword` kalau belum punya) → edit → **Simpan** → bot mengecek hasilnya tiap ±8 detik dan menerapkannya.
+Alur: bot `POST /api/session` (apikey) → website membalas link `/setting-profile/number=<terenkripsi>` → bot kirim link ke **chat pribadi** user → user buka, masukkan password akun → edit → **Simpan** → bot mengecek hasilnya tiap ±8 detik dan menerapkannya.
 
 - **Profil** (`.setprofil`): nama, bio, banner (pilih / upload, GIF boleh), bingkai, badge. Pilihannya diambil dari `media/profile/` bot. Preview banner / bingkai / badge animasi **bergerak** sama seperti hasil `.profile` di WhatsApp (GIF).
   Melihat profil: `.profile` (profilmu) · `.profile @tag` / reply / nomor (profil orang lain).
@@ -33,11 +64,11 @@ Alur: bot `POST /api/session` (apikey) → website membalas link `/setting-profi
 Taruh file di `media/profile/{banners,frames,badges}` **bot**, dan salin juga ke `public/media/profile/...` di sini (nama file sama) supaya preview — termasuk animasinya — muncul. Tanpa salinan tetap bisa dipilih, preview-nya hanya kotak nama.
 
 ### Catatan teknis
-- `public/setting/cardrender.js` = renderer yang sama dengan `Bot/lib/cardrender.js` (preview web = hasil di WhatsApp). Kalau diubah, salin ke keduanya.
+- `src/setting/cardrender.js` = renderer yang sama dengan `Bot/lib/cardrender.js` (preview web = hasil di WhatsApp). Kalau diubah, salin ke keduanya, lalu `npm run build`.
 - Font ada di `public/fonts` (sama dengan `Bot/media/fonts`).
 
 ## 3. Verifikasi akun — `/api/verify`
-Dipakai perintah bot `.verify <email>`. Bot mengirim `create` (dengan SMTP dari `setting.js` bot), API mengirim email HTML berisi link sekali pakai ke `/verify/<token>`. Di halaman itu user mengisi Akun, Password, Ulangi password. Hash password (scrypt `s1$`) disimpan sementara, lalu bot mengambilnya lewat `result` dan `close`.
-- `config.js`: `verifyMinutes` (masa berlaku link, default 30), `requireVerified` (default true: editor web hanya untuk akun terverifikasi yang punya password).
-- Bot: isi `nodemailer_email`, `nodemailer_password` (Gmail App Password), `nodemailer_name` di `setting.js`.
+Dipakai perintah bot `.verify <email>` (purpose `verify`) dan `.changepassword` (purpose `reset`). Bot mengirim `create` (dengan SMTP dari `setting.js` bot), API mengirim email HTML berisi link sekali pakai ke `/verify/<token>`. Di halaman itu user mengisi Akun, Password, Ulangi password. Hash password (scrypt `s1$`) disimpan sementara, lalu bot mengambilnya lewat `result` dan `close`.
+- `config.js`: `verifyMinutes` (masa berlaku link verifikasi, default 30), `resetMinutes` (link ganti password, default 15), `requireVerified` (default true: editor web hanya untuk akun terverifikasi yang punya password).
+- Akun SMTP: isi `smtp` di `config.js` (disarankan), atau `nodemailer_email` / `nodemailer_password` (Gmail App Password) di `setting.js` bot. Nama pengirim = `BotName`.
 - Login `nopassword` sudah dihapus; password dibuat lewat `.verify`.
