@@ -84,7 +84,7 @@ export async function boot(title, start) {
     <div class="who"><span>Akun</span><b>${esc(info.number)}</b></div>
     <label class="f">Password akun</label>
     <input type="password" id="pw" autocomplete="current-password" placeholder="Password yang dibuat saat verifikasi" autofocus>
-    <p class="hint">Password akun dibuat saat <b>.verify</b>. Lupa? Ketik <b>.changepassword</b> di bot, lalu buat password baru lewat link yang dikirim ke emailmu.</p>
+    <p class="hint">Password akun dibuat saat <b>.daftar</b>. Lupa? Ketik <b>.changepassword</b> di bot, lalu buat password baru lewat link yang dikirim ke emailmu.</p>
     <div class="err" id="err"></div><button class="btn pri" style="width:100%;margin-top:10px">Lanjut</button>
     <p class="hint" style="text-align:center">Link berlaku ± ${info.minutes} menit.</p></form></div>`)
   app.append(box)

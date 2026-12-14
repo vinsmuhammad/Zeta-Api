@@ -14,7 +14,7 @@ h3 { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: v
 .who { background: var(--panel2); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; display: flex; justify-content: space-between; gap: 10px }
 .who b { font-weight: 700 }
 /* inputs */
-input[type=text], input[type=password], input[type=number], textarea, select { width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; outline: none }
+input[type=text], input[type=email], input[type=password], input[type=number], textarea, select { width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; outline: none }
 input:focus, textarea:focus, select:focus { border-color: #6b6c72 }
 textarea { resize: vertical; min-height: 70px }
 input[type=color] { width: 40px; height: 34px; padding: 2px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px }

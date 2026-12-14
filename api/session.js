@@ -56,7 +56,7 @@ async function create(req, res, b) {
   const type = b.type === 'welcome' ? 'welcome' : b.type === 'profile' ? 'profile' : null
   const number = String(b.number || '').replace(/\D/g, '')
   if (!type || number.length < 6) return res.status(400).json({ ok: false, error: 'type / number tidak valid' })
-  if (config.requireVerified !== false && !(typeof b.pass === 'string' && b.pass.startsWith('s1$'))) return res.status(403).json({ ok: false, error: 'Akun belum terverifikasi / belum punya password. Verifikasi dulu dengan .verify <email>.' })
+  if (config.requireVerified !== false && !(typeof b.pass === 'string' && b.pass.startsWith('s1$'))) return res.status(403).json({ ok: false, error: 'Akun belum terdaftar / belum punya password. Daftar dulu dengan .daftar <email>, atau .login kalau sudah punya akun.' })
   const kind = b.kind === 'goodbye' ? 'goodbye' : 'welcome'
   const sid = newToken()
   const ttl = config.sessionMinutes * 60

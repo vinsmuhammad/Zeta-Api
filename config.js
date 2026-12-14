@@ -30,8 +30,9 @@ export default {
   //  - Di VPS / panel / komputer sendiri (node server.js): boleh dikosongkan, sesi disimpan di folder data/ (terenkripsi).
   store: { url: env('UPSTASH_REDIS_REST_URL', ''), token: env('UPSTASH_REDIS_REST_TOKEN', '') },
 
-  requireVerified: true, // editor profil / welcome hanya untuk akun yang sudah verifikasi email & punya password (.verify)
-  verifyMinutes: 30,  // link verifikasi akun (email) berlaku sekian menit
+  requireVerified: true, // editor profil / welcome hanya untuk akun yang sudah terdaftar (email) & punya password (.daftar / .login)
+  verifyMinutes: 30,  // link pendaftaran akun (.daftar, dikirim lewat email) berlaku sekian menit
+  loginMinutes: 15,   // link halaman login (.login) berlaku sekian menit
   resetMinutes: 15,   // link ganti password (.changepassword) berlaku sekian menit
   sessionMinutes: 30, // link editor berlaku sekian menit sejak dibuat bot
   maxLoginTries: 5,   // salah password berturut-turut sebelum link dikunci 10 menit
