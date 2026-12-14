@@ -21,6 +21,13 @@ Semua pakai **satu APIKEY** dan **tanpa environment variable** — isi `config.j
 3. Buka link di email → halaman *Ganti password* → isi password baru 2x. Password **tidak pernah diketik di WhatsApp** dan tidak pernah dikirim bot; website hanya menyimpan hash (scrypt) sampai bot mengambilnya, lalu dihapus.
 4. Bot menyimpan hash baru, menutup sesi editor yang masih terbuka, dan memberi kabar di WhatsApp.
 - Password baru ditolak kalau sama dengan yang lama, terlalu umum, atau memuat nomor sendiri. Pembatas: 1 permintaan / 60 detik / nomor, 5 / jam / email, 12 / hari / nomor.
+## Ganti email — `.changeemail`
+1. Di chat pribadi bot: `.changeemail emailbaru@kamu.com` (alias `.gantiemail`, `.ubahemail`). Hanya untuk akun yang sudah `.verify` dan punya password.
+2. Link konfirmasi dikirim ke **email baru** (bukan email lama), berlaku `emailMinutes` (bawaan 15 menit) dan hanya sekali pakai.
+3. Di website, user wajib memasukkan **password akun saat ini**. Salah 5x (`maxLoginTries`) → link terkunci 10 menit.
+4. Setelah benar, bot menyimpan email baru. Password **tidak berubah**. Bot membatalkan kalau email / password akun berubah sebelum konfirmasi, atau email baru keburu dipakai akun lain.
+- `.verify` untuk akun yang sudah terverifikasi kini diarahkan ke `.changeemail` (supaya email tidak bisa diganti tanpa password).
+
 - `.setpassword` dihentikan (password di chat bisa bocor); perintahnya kini mengarahkan ke `.changepassword`.
 
 ## Keamanan — apa yang dilakukan & batasnya
@@ -68,7 +75,7 @@ Taruh file di `media/profile/{banners,frames,badges}` **bot**, dan salin juga ke
 - Font ada di `public/fonts` (sama dengan `Bot/media/fonts`).
 
 ## 3. Verifikasi akun — `/api/verify`
-Dipakai perintah bot `.verify <email>` (purpose `verify`) dan `.changepassword` (purpose `reset`). Bot mengirim `create` (dengan SMTP dari `setting.js` bot), API mengirim email HTML berisi link sekali pakai ke `/verify/<token>`. Di halaman itu user mengisi Akun, Password, Ulangi password. Hash password (scrypt `s1$`) disimpan sementara, lalu bot mengambilnya lewat `result` dan `close`.
-- `config.js`: `verifyMinutes` (masa berlaku link verifikasi, default 30), `resetMinutes` (link ganti password, default 15), `requireVerified` (default true: editor web hanya untuk akun terverifikasi yang punya password).
+Dipakai perintah bot `.verify <email>` (purpose `verify`), `.changepassword` (purpose `reset`) dan `.changeemail <email baru>` (purpose `email`; `pass` = hash password akun wajib, hasil `result` = `{ number, email baru, pass:'' }`). Bot mengirim `create` (dengan SMTP dari `setting.js` bot), API mengirim email HTML berisi link sekali pakai ke `/verify/<token>`. Di halaman itu user mengisi Akun, Password, Ulangi password. Hash password (scrypt `s1$`) disimpan sementara, lalu bot mengambilnya lewat `result` dan `close`.
+- `config.js`: `verifyMinutes` (masa berlaku link verifikasi, default 30), `resetMinutes` (link ganti password, default 15), `emailMinutes` (link ganti email, default 15), `requireVerified` (default true: editor web hanya untuk akun terverifikasi yang punya password).
 - Akun SMTP: isi `smtp` di `config.js` (disarankan), atau `nodemailer_email` / `nodemailer_password` (Gmail App Password) di `setting.js` bot. Nama pengirim = `BotName`.
 - Login `nopassword` sudah dihapus; password dibuat lewat `.verify`.
