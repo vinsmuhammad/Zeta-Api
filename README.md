@@ -31,7 +31,7 @@ Semua pakai **satu APIKEY** dan **tanpa environment variable** — isi `config.j
 **Batas jujur:** apa pun yang dikirim ke browser bisa dilihat orang yang paham (view-source, proxy, DevTools lewat cara lain). Penghambat di atas hanya menyulitkan pemakai awam & alat otomatis sederhana; jangan menaruh rahasia apa pun di JS / HTML. Keamanan sebenarnya bertumpu pada password ter-hash, sesi terenkripsi, validasi di server, dan **repo yang PRIVATE** dengan `secret` + apikey acak panjang.
 
 ## Mengubah tampilan website (JS)
-Edit di `src/setting/`, lalu `npm install && npm run build` → hasil ke `public/setting/`. (Hasil build sudah disertakan, deploy biasa tidak butuh build.)
+Edit di `src/setting/`, lalu `npm install && npm run bundle` → hasil ke `public/setting/`. (Hasil build sudah disertakan, deploy biasa tidak butuh build.)
 
 ## Deploy
 1. Upload ke repo GitHub **private** (apikey ada di `config.js`), lalu import di vercel.com (Framework: *Other*).
@@ -64,7 +64,7 @@ Alur: bot `POST /api/session` (apikey) → website membalas link `/setting-profi
 Taruh file di `media/profile/{banners,frames,badges}` **bot**, dan salin juga ke `public/media/profile/...` di sini (nama file sama) supaya preview — termasuk animasinya — muncul. Tanpa salinan tetap bisa dipilih, preview-nya hanya kotak nama.
 
 ### Catatan teknis
-- `src/setting/cardrender.js` = renderer yang sama dengan `Bot/lib/cardrender.js` (preview web = hasil di WhatsApp). Kalau diubah, salin ke keduanya, lalu `npm run build`.
+- `src/setting/cardrender.js` = renderer yang sama dengan `Bot/lib/cardrender.js` (preview web = hasil di WhatsApp). Kalau diubah, salin ke keduanya, lalu `npm run bundle`.
 - Font ada di `public/fonts` (sama dengan `Bot/media/fonts`).
 
 ## 3. Verifikasi akun — `/api/verify`
