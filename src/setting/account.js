@@ -33,7 +33,44 @@ export function loginCard({ brand = '', title = 'Masuk', lead = '', who = '', wh
     const r = await acct('login', { email: $('#lg-em', box).value, password: $('#lg-pw', box).value })
     if (!r.ok) { err.textContent = r.error || 'Gagal masuk'; btn.disabled = false; return }
     $('#lg-pw', box).value = ''
+    if (r.needCode) return codeStep(box, r, onDone) // akun sudah login di perangkat lain → minta kode dari email
     onDone(r.account)
   }
   return box
+}
+
+// Langkah kode email: muncul kalau akun ini sedang login di perangkat lain. Kode benar → perangkat lama otomatis keluar.
+function codeStep(box, first, onDone) {
+  let { ticket } = first
+  box.innerHTML = `<div class="brand"></div><h1>Verifikasi email</h1>
+    <p>Akun ini sedang login di <b>perangkat lain</b>. Kami mengirim kode 6 digit ke <b>${esc(first.email)}</b> (cek juga folder Spam). Kalau kode benar, perangkat lain otomatis keluar.</p>
+    <label class="f" for="lg-cd">Kode verifikasi</label>
+    <input type="text" id="lg-cd" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="letter-spacing:.35em;text-align:center;font-size:20px" autofocus>
+    <div class="err" id="lg-err" role="alert"></div>
+    <button class="btn pri" style="width:100%;margin-top:10px">Verifikasi &amp; masuk</button>
+    <div class="row" style="justify-content:space-between;margin-top:10px"><button type="button" class="btn sm" id="lg-rs">Kirim ulang kode</button><button type="button" class="btn sm" id="lg-bk">Kembali</button></div>
+    <p class="hint">Kode berlaku ± ${first.minutes || 10} menit. Bukan kamu yang login? Abaikan, lalu ketik <b>.changepassword</b> di bot.</p>`
+  const err = $('#lg-err', box), rs = $('#lg-rs', box)
+  let cool = 60
+  const tick = () => { if (cool > 0) { rs.disabled = true; rs.textContent = `Kirim ulang (${cool}s)`; cool--; setTimeout(tick, 1000) } else { rs.disabled = false; rs.textContent = 'Kirim ulang kode' } }
+  tick()
+  $('#lg-cd', box).oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6) }
+  $('#lg-bk', box).onclick = () => location.reload()
+  rs.onclick = async () => {
+    err.textContent = ''; rs.disabled = true
+    const r = await acct('resend', { ticket })
+    if (!r.ok) { err.textContent = r.error || 'Gagal mengirim ulang'; if (r.code === 'expired') return; rs.disabled = false; return }
+    err.textContent = ''; cool = 60; tick()
+  }
+  box.onsubmit = async (e) => {
+    e.preventDefault()
+    const btn = $('button', box); btn.disabled = true; err.textContent = ''
+    const r = await acct('verify', { ticket, code: $('#lg-cd', box).value })
+    if (!r.ok) {
+      err.textContent = r.error || 'Kode salah'; btn.disabled = false
+      if (r.code === 'expired') { btn.disabled = true; setTimeout(() => location.reload(), 2500) }
+      return
+    }
+    onDone(r.account)
+  }
 }
