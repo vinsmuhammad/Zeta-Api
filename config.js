@@ -7,7 +7,7 @@ export default {
   BotName: env('BOT_NAME', 'Zeta Bot'),
 
   // APIKEY: sama persis dengan `nodemailer_key` di setting.js bot. Boleh lebih dari satu. Pakai acak panjang (>= 32 karakter).
-  apiKeys: [env('API_KEY', 'IDNZETA')],
+  apiKeys: [env('API_KEY', 'abowyksiYagsboeksihwbisluiekwistvwjoeos')],
 
   // Alamat website (tanpa / di akhir), mis. https://nama-project.vercel.app. Kosong = diambil otomatis dari request.
   baseUrl: env('BASE_URL', ''),
