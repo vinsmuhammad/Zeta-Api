@@ -15,7 +15,7 @@ const MAX_BODY = { '/api/editor': 4.5 * 1048576, '/api/session': 4.5 * 1048576, 
 
 auditConfig()
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   res.status = (c) => { res.statusCode = c; return res }
   res.json = (o) => { res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(o)) }
   applyHeaders(res)
@@ -51,4 +51,8 @@ http.createServer(async (req, res) => {
     if (req.method === 'HEAD') return res.end()
     fs.createReadStream(f).pipe(res)
   } catch (e) { console.error('[server]', clientIp(req), e?.message || e); res.statusCode = 500; res.end('error') }
-}).listen(Number(process.env.PORT) || 3000, () => console.log('email-api berjalan di port', process.env.PORT || 3000))
+})
+server.requestTimeout = 30_000 // anti slowloris: seluruh request harus selesai dalam 30 dtk
+server.headersTimeout = 15_000
+server.maxHeadersCount = 60
+server.listen(Number(process.env.PORT) || 3000, () => console.log('email-api berjalan di port', process.env.PORT || 3000))

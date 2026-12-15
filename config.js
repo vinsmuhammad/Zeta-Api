@@ -28,7 +28,11 @@ export default {
   //  - Di Vercel WAJIB isi (karena fungsi serverless tidak punya disk tetap): buat database gratis di https://upstash.com (Redis),
   //    lalu salin "REST URL" dan "REST TOKEN" ke sini.
   //  - Di VPS / panel / komputer sendiri (node server.js): boleh dikosongkan, sesi disimpan di folder data/ (terenkripsi).
-  store: { url: env('UPSTASH_REDIS_REST_URL', 'https://aware-chipmunk-255344.upstash.io'), token: env('UPSTASH_REDIS_REST_TOKEN', 'gQAAAAAAA-VwAAIgcDIzYjgwNWFkMTdjOWQ0YTFmYjlhOTgzYTljNDBjZWI2YQ') },
+  store: { url: env('UPSTASH_REDIS_REST_URL', ''), token: env('UPSTASH_REDIS_REST_TOKEN', '') }, // isi lewat ENV (Vercel → Settings → Environment Variables), jangan ditulis di file ini
+
+  // Di belakang nginx / Cloudflare / proxy sendiri (bukan Vercel)? Isi true (nginx) atau 'cloudflare' supaya IP pengunjung asli dipakai untuk pembatas laju.
+  // Biarkan false kalau server dibuka langsung ke internet (header proxy bisa dipalsukan).
+  trustProxy: env('TRUST_PROXY', '') === 'cloudflare' ? 'cloudflare' : env('TRUST_PROXY', '') === '1',
 
   requireVerified: true, // editor profil / welcome hanya untuk akun yang sudah terdaftar (email) & punya password (.daftar / .login)
   verifyMinutes: 30,  // link pendaftaran akun (.daftar, dikirim lewat email) berlaku sekian menit
