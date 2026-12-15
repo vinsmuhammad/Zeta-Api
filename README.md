@@ -3,6 +3,20 @@
 Satu project untuk bot WhatsApp: **kirim email** (`/api/email`), **daftar / login akun, ganti password & email** (`/api/verify`) dan **website pengaturan** profile / welcome.
 Semua pakai **satu APIKEY** dan **tanpa environment variable** — isi `config.js`.
 
+## 🆕 v3.2 — Dashboard & login browser (cookie)
+- **Dashboard** di halaman utama (`https://alamat-websitemu/`). Alamat inilah yang dipakai menu bot: baris `Website: <link>` dan kartu link menu (tidak lagi `wa.me` ke owner). Login di dashboard **tidak wajib**. Teks & tombol tambahan diatur di `config.js` → `dashboard`.
+- **Login browser (cookie)** untuk `.setprofil`, `.setwelcome banner`, `.setbye banner`:
+  - Browser **belum login** → diminta login dulu (email + password akun bot).
+  - Browser **sudah login** → link dari bot langsung membuka editor, tanpa login lagi.
+  - Akun yang login **berbeda** dengan pemilik link → **ditolak** (ada tombol *Keluar & ganti akun*). Dicek di setiap permintaan, bukan hanya saat membuka halaman.
+  - **Keluar** tersedia di dashboard dan di header editor. Keluar hanya mengakhiri login di browser itu; akun WhatsApp tetap terikat ke nomornya (aturan `.login` / "tidak ada logout" di bot tidak berubah).
+- Cookie: `zeta_session`, `HttpOnly`, `SameSite=Strict`, `Secure` otomatis di HTTPS, berlaku `webSessionDays` hari (bawaan 14). Yang tersimpan di server hanya **hash** cookie.
+- Sesi login **otomatis gugur** kalau password diganti, email diganti, atau akun pindah nomor (`.login`).
+- **Registri akun:** website tidak punya database akun, jadi bot mengirim ringkasan akun (nomor, email, *hash* password) ke `POST /api/account` (apikey) saat bot menyala, saat daftar / ganti password / ganti email / pindah nomor, dan sebelum membuat link editor. Password asli tidak pernah dikirim ke bot. Pastikan **bot dan website di-update bersamaan**, lalu restart bot (sinkron penuh terjadi ±5 detik setelah bot menyala).
+- Login password-saja di halaman editor lama dihapus; hash password tidak lagi disimpan di sesi editor.
+- Endpoint baru `/api/account`: bot → `sync` / `remove`; browser → `me` / `login` / `logout`.
+- Update: timpa file, `npm run bundle` hanya kalau mengubah `src/setting/` (hasil build sudah disertakan), lalu redeploy. Isi `webSessionDays` & `dashboard` di `config.js` kalau mau mengubah bawaan (tidak wajib; nilai bawaan tetap jalan).
+
 ## 🛠 v3.1 — perbaikan "link kedaluwarsa / tidak valid padahal baru"
 Zip ini **tidak memuat `config.js`** (isi `apiKeys`, `secret`, `store`, `smtp` milikmu tetap aman). Cukup timpa file, lalu restart / redeploy.
 - **Penyimpanan file (VPS/panel):** tulis atomik + baca ulang. Dulu file yang sedang ditulis bisa terbaca setengah jadi → dianggap "link tidak ada".
@@ -70,13 +84,13 @@ Tanpa Vercel (VPS/panel): `npm install && node server.js` (port dari `PORT`). `s
 Respons: `{ "ok": true, "id": "..." }`.
 
 ## 2. Website pengaturan
-Alur: bot `POST /api/session` (apikey) → website membalas link `/setting-profile/number=<terenkripsi>` → bot kirim link ke **chat pribadi** user → user buka, masukkan password akun → edit → **Simpan** → bot mengecek hasilnya tiap ±8 detik dan menerapkannya.
+Alur: bot `POST /api/session` (apikey) → website membalas link `/setting-profile/<token>` → bot kirim link ke **chat pribadi** user → user buka (login dulu kalau browser belum login; akun harus sama dengan pemilik link) → edit → **Simpan** → bot mengecek hasilnya tiap ±8 detik dan menerapkannya.
 
 - **Profil** (`.setprofil`): nama, bio, banner (pilih / upload, GIF boleh), bingkai, badge. Pilihannya diambil dari `media/profile/` bot. Preview banner / bingkai / badge animasi **bergerak** sama seperti hasil `.profile` di WhatsApp (GIF).
   Melihat profil: `.profile` (profilmu) · `.profile @tag` / reply / nomor (profil orang lain).
 - **Welcome / Bye** (`.setwelcome banner`, `.setbye banner`, khusus admin grup): tampil pertama kali = kartu bawaan bot, **semua bagiannya (bidang miring, garis, siku foto, bintang, bar "Member ke", cincin foto grup, teks, ikon) sudah jadi blok** yang bisa diedit / digeser / dihapus. Tambah blok (teks, balok, persegi, lingkaran, segitiga, bintang, garis, ikon, gambar, foto member, foto grup), tombol ⬤ Lingkaran / ■ Persegi / ⇔ 1:1, kunci rasio, ganti font, atur latar, geser / ubah ukuran / putar, daftar layer (sembunyikan / kunci), undo/redo, caption.
   Warna & teks template ikut `cardColors` / `cardText` di `setting.js` bot.
-- Link berlaku 30 menit (`config.sessionMinutes`), 5x salah password = dikunci 10 menit.
+- Link berlaku 30 menit (`config.sessionMinutes`). Login browser: salah password berulang dibatasi per IP & per email (10 percobaan / 15 menit per email).
 
 ### Menambah aset profil
 Taruh file di `media/profile/{banners,frames,badges}` **bot**, dan salin juga ke `public/media/profile/...` di sini (nama file sama) supaya preview — termasuk animasinya — muncul. Tanpa salinan tetap bisa dipilih, preview-nya hanya kotak nama.

@@ -1,12 +1,9 @@
 import { FONTS } from './cardrender.js'
-
-export const $ = (s, r = document) => r.querySelector(s)
-export const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild }
-export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+import { $, h, esc, loginCard, logout } from './account.js'
+export { $, h, esc }
 
 export const TOKEN = ((p) => { try { p = decodeURIComponent(p) } catch {} return p.replace(/^.*number=/, '').replace(/[^A-Za-z0-9_-]/g, '') })(location.pathname.split('/')[2] || '') // buang tanda baca / karakter ikutan dari link yang tersalin
-let AUTH = ''
-try { AUTH = sessionStorage.getItem('auth:' + TOKEN.slice(-24)) || '' } catch {}
+let AUTH = '' // hanya di memori halaman; yang bertahan antar kunjungan adalah cookie login (HttpOnly, diatur server)
 
 export async function api(a, { body, method } = {}) {
   const r = await fetch('/api/editor?a=' + a, {
@@ -15,7 +12,11 @@ export async function api(a, { body, method } = {}) {
     body: body ? JSON.stringify(body) : undefined
   })
   const j = await r.json().catch(() => ({ ok: false, error: 'Respons server tidak valid' }))
-  if (!j.ok) { const e = new Error(j.error || 'Gagal'); e.status = r.status; throw e }
+  if (!j.ok) {
+    const e = new Error(j.error || 'Gagal'); e.status = r.status; e.code = j.code
+    if (j.code === 'login' || j.code === 'mismatch') { AUTH = ''; setTimeout(() => location.reload(), 1500) } // sesi login berakhir / beda akun → kembali ke layar login
+    throw e
+  }
   return j
 }
 
@@ -65,40 +66,54 @@ export const pickFile = () => new Promise((res) => {
   i.onchange = () => res(i.files[0] || null); i.click()
 })
 
-// layar login → panggil start(data) setelah berhasil
+// Layar masuk editor. Alurnya:
+//   1. browser belum login (tidak ada cookie)  → form login (email + password akun), lalu lanjut
+//   2. sudah login & akunnya = pemilik link    → langsung buka editor, tanpa login lagi
+//   3. sudah login tapi akunnya BEDA            → ditolak (ada tombol Keluar untuk ganti akun)
 export async function boot(title, start) {
   const app = $('#app')
-  let info
-  try { info = await fetch('/api/editor?a=info', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: JSON.stringify({ token: TOKEN }) }).then((r) => r.json()) } catch { info = { ok: false, error: 'Tidak bisa menghubungi server.' } }
-  if (info.botName) document.title = `${info.botName} · ${title}`
-  if (!info.ok) { app.append(h(`<div class="center"><div class="card"><h1>${esc(title)}</h1><p>${esc(info.error)}</p></div></div>`)); return }
-  const enter = async () => {
-    const data = await api('data')
-    app.innerHTML = ''
-    await loadFonts()
-    start(data)
-  }
-  if (AUTH) { try { return await enter() } catch { AUTH = '' } }
-  const sub = info.type === 'welcome' ? `Grup: <b>${esc(info.group || '-')}</b> · ${info.kind === 'goodbye' ? 'Goodbye' : 'Welcome'}` : 'Profil bot'
-  const box = h(`<div class="center"><form class="card"><div class="brand">${esc(info.botName || '')}</div><h1>${esc(title)}</h1><p>${sub}</p>
-    <div class="who"><span>Akun</span><b>${esc(info.number)}</b></div>
-    <label class="f">Password akun</label>
-    <input type="password" id="pw" autocomplete="current-password" placeholder="Password yang dibuat saat verifikasi" autofocus>
-    <p class="hint">Password akun dibuat saat <b>.daftar</b>. Lupa? Ketik <b>.changepassword</b> di bot, lalu buat password baru lewat link yang dikirim ke emailmu.</p>
-    <div class="err" id="err"></div><button class="btn pri" style="width:100%;margin-top:10px">Lanjut</button>
-    <p class="hint" style="text-align:center">Link berlaku ± ${info.minutes} menit.</p></form></div>`)
-  app.append(box)
-  box.querySelector('form').onsubmit = async (e) => {
-    e.preventDefault()
-    const err = $('#err', box), btn = $('button', box); btn.disabled = true; err.textContent = ''
+  const post = (a) => fetch('/api/editor?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: JSON.stringify({ token: TOKEN }) })
+    .then(async (r) => ({ http: r.status, ...(await r.json().catch(() => ({ ok: false, error: 'Respons server tidak valid' }))) }))
+  const screen = (html) => { app.innerHTML = ''; app.append(h(`<div class="center">${html}</div>`)) }
+  async function run() {
+    let info
+    try { info = await post('info') } catch { info = { ok: false, error: 'Tidak bisa menghubungi server.' } }
+    if (info.botName) document.title = `${info.botName} · ${title}`
+    if (!info.ok) return screen(`<div class="card"><h1>${esc(title)}</h1><p>${esc(info.error)}</p></div>`)
+    const sub = info.type === 'welcome' ? `Grup: <b>${esc(info.group || '-')}</b> · ${info.kind === 'goodbye' ? 'Goodbye' : 'Welcome'}` : 'Profil bot'
+
+    if (!info.account) { // belum login → wajib login dulu
+      app.innerHTML = ''
+      const box = loginCard({ brand: info.botName || '', title, lead: `Login dulu untuk melanjutkan.<br>${sub}`, who: info.number, whoLabel: 'Link untuk akun', onDone: run,
+        hint: `Hanya akun <b>${esc(info.number)}</b> yang bisa membuka link ini. Login sekali, lain kali langsung bisa mengedit. Link berlaku ± ${info.minutes} menit.` })
+      const wrap = h('<div class="center"></div>'); wrap.append(box); app.append(wrap)
+      return
+    }
+    if (!info.account.match) { // login sebagai akun lain → tolak
+      screen(`<div class="card"><div class="brand">${esc(info.botName || '')}</div><h1>Akses ditolak</h1>
+        <p>Link ini dibuat untuk akun <b>${esc(info.number)}</b>, sedangkan browser ini sedang login sebagai <b>${esc(info.account.number)}</b>. Beda akun, jadi tidak bisa dibuka.</p>
+        <button class="btn pri" id="sw" style="width:100%">Keluar &amp; ganti akun</button><p class="hint">Keluar hanya mengakhiri login di browser ini. Akun WhatsApp-mu tidak berubah.</p></div>`)
+      $('#sw', app).onclick = async (e) => { e.target.disabled = true; await logout(); run() }
+      return
+    }
+    // akun cocok → langsung edit
     try {
-      const r = await fetch('/api/editor?a=login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: JSON.stringify({ token: TOKEN, password: $('#pw', box).value }) }).then(async (x) => ({ ok: x.ok, ...(await x.json().catch(() => ({}))) }))
-      if (!r.ok) throw new Error(r.error || 'Gagal masuk')
-      AUTH = r.auth
-      try { sessionStorage.setItem('auth:' + TOKEN.slice(-24), AUTH) } catch {}
-      await enter()
-    } catch (x) { err.textContent = x.message; btn.disabled = false }
+      const o = await post('open')
+      if (!o.ok) throw new Error(o.error || 'Gagal membuka editor')
+      AUTH = o.auth
+      const data = await api('data')
+      app.innerHTML = ''
+      await loadFonts()
+      start(data)
+      const bar = $('header.bar', app)
+      if (bar) {
+        const out = h(`<button class="btn sm" type="button" title="Keluar dari akun ${esc(info.account.number)} di browser ini">Keluar</button>`)
+        out.onclick = async () => { out.disabled = true; await logout(); location.reload() }
+        bar.append(out)
+      }
+    } catch (x) { screen(`<div class="card"><h1>${esc(title)}</h1><p>${esc(x.message)}</p><button class="btn pri" id="rt" style="width:100%">Coba lagi</button></div>`); $('#rt', app).onclick = run }
   }
+  await run()
 }
 
 export function countdown(el, expires) {

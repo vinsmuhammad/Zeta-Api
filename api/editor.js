@@ -1,18 +1,19 @@
 // /api/editor?a=<aksi> — dipanggil BROWSER (halaman setting-profile / setting-welcome).
-//   info   POST {token}                 → info untuk layar login (tanpa data sensitif)
-//   login  POST {token, password}       → { auth }
-//   data   GET  (Bearer auth)           → isi editor
+//   info   POST {token}                 → info link + status login browser { account:null | { number, match } }  (tanpa data sensitif)
+//   open   POST {token}                 → { auth }   hanya kalau browser SUDAH login (cookie) & akunnya SAMA dengan pemilik link
+//   data   GET  (Bearer auth + cookie)  → isi editor
 //   image  GET  &id=imgN (Bearer)       → { mime, b64 }
 //   upload POST {b64}  (Bearer)         → { id }
 //   save   POST {data} (Bearer)         → { rev }
 import config from '../config.js'
 import * as store from '../lib/store.js'
-import { open, isShortToken, normToken, signAuth, verifyAuth, checkPassword } from '../lib/crypto.js'
+import { open, isShortToken, normToken, signAuth, verifyAuth } from '../lib/crypto.js'
+import { currentAccount, maskNumber } from '../lib/webauth.js'
 import { sanitizeDesign, designImages, LIMITS } from '../src/setting/cardrender.js'
 import { applyHeaders, browserOnly, limited, fail } from '../lib/security.js'
 import { sniffImage } from './session.js'
 
-const mask = (n) => (n.length > 7 ? `+${n.slice(0, 3)}••••${n.slice(-3)}` : '••••')
+const mask = maskNumber
 const str = (v, n) => [...String(v ?? '')].slice(0, n).join('').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 const oneLine = (v, n) => [...String(v ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('')
 
@@ -29,11 +30,17 @@ async function sessionFromToken(raw) {
   const sess = await store.get('s:' + t.sid)
   return !sess || sess.number !== t.n ? {} : sess.expires > Date.now() ? { sess } : { expired: true }
 }
+// editor hanya boleh dipakai kalau (1) Bearer dari `open` valid DAN (2) cookie login browser masih berlaku DAN akunnya = pemilik link.
+// Cek cookie dilakukan di SETIAP permintaan, jadi logout / ganti akun langsung memutus akses.
 async function sessionFromAuth(req) {
   const a = verifyAuth(String(req.headers.authorization || '').replace(/^Bearer /, ''))
-  if (!a) return null
+  if (!a) return { code: 'login' }
   const sess = await store.get('s:' + a.sid)
-  return sess && sess.expires > Date.now() ? sess : null
+  if (!sess || sess.expires <= Date.now()) return { code: 'login' }
+  const acc = await currentAccount(req)
+  if (!acc) return { code: 'login' }
+  if (acc.number !== sess.number) return { code: 'mismatch' }
+  return { sess }
 }
 const ttlLeft = (sess) => Math.max(60, Math.ceil((sess.expires - Date.now()) / 1000) + 600)
 
@@ -47,31 +54,22 @@ export default async function handler(req, res) {
   const b = req.body && typeof req.body === 'object' ? req.body : {}
   try {
     if (await limited(req, res, 'ed', 600, 60)) return
-    if (a === 'login' && (await limited(req, res, 'edlogin', 40, 600))) return // tebak password: maks 15x / 10 menit per IP
-    if (a === 'info' || a === 'login') {
+    if (a === 'info' || a === 'open') {
       if (req.method !== 'POST') return res.status(405).json({ ok: false })
       let found = await sessionFromToken(String(b.token || ''))
       if (!found.sess && !found.expired) { await sleep(350); found = await sessionFromToken(String(b.token || '')) } // jaga-jaga pembacaan sesaat gagal
       const sess = found.sess
       if (!sess) return res.status(404).json({ ok: false, code: found.expired ? 'expired' : 'missing', error: found.expired ? `Link sudah kedaluwarsa (berlaku ${config.sessionMinutes || 30} menit). Ketik perintahnya lagi di bot untuk meminta link baru.` : 'Link tidak ditemukan. Salin link secara utuh (jangan terpotong) atau ketik perintahnya lagi di bot untuk meminta link baru.' })
-      if (a === 'info') return res.status(200).json({ ok: true, botName: config.BotName || 'Bot', type: sess.type, kind: sess.kind, number: mask(sess.number), group: sess.group?.name || '', hasPassword: !!sess.pass, minutes: Math.ceil((sess.expires - Date.now()) / 60000) })
-      if (sess.lockedUntil > Date.now()) return res.status(429).json({ ok: false, error: 'Terlalu banyak salah password. Coba lagi beberapa menit lagi.' })
-      const pw = String(b.password ?? '')
-      const ok = !!sess.pass && checkPassword(pw, sess.pass)
-      if (!ok) {
-        sess.fails = (sess.fails || 0) + 1
-        if (sess.fails >= (config.maxLoginTries || 5)) { sess.fails = 0; sess.lockedUntil = Date.now() + 10 * 60000 }
-        await store.set('s:' + sess.sid, sess, ttlLeft(sess))
-        await sleep(600) // perlambat tebakan beruntun
-        return res.status(401).json({ ok: false, error: 'Password salah. Lupa password? Ketik .changepassword di bot untuk membuat yang baru.' })
-      }
-      sess.fails = 0
-      await store.set('s:' + sess.sid, sess, ttlLeft(sess))
+      const acc = await currentAccount(req)
+      const match = !!acc && acc.number === sess.number
+      if (a === 'info') return res.status(200).json({ ok: true, botName: config.BotName || 'Bot', type: sess.type, kind: sess.kind, number: mask(sess.number), group: match ? sess.group?.name || '' : '', minutes: Math.ceil((sess.expires - Date.now()) / 60000), account: acc ? { number: mask(acc.number), match } : null })
+      if (!acc) return res.status(401).json({ ok: false, code: 'login', error: 'Login dulu untuk membuka halaman ini.' })
+      if (!match) return res.status(403).json({ ok: false, code: 'mismatch', error: 'Akses ditolak: link ini milik akun lain.' })
       return res.status(200).json({ ok: true, auth: signAuth({ sid: sess.sid, exp: Math.min(sess.expires, Date.now() + 2 * 3600_000) }) })
     }
 
-    const sess = await sessionFromAuth(req)
-    if (!sess) return res.status(401).json({ ok: false, error: 'Sesi habis. Buka ulang link dari bot.' })
+    const { sess, code } = await sessionFromAuth(req)
+    if (!sess) return res.status(code === 'mismatch' ? 403 : 401).json({ ok: false, code, error: code === 'mismatch' ? 'Akses ditolak: akun yang login berbeda dengan pemilik link ini.' : 'Sesi login habis. Login lagi, lalu buka ulang link dari bot.' })
 
     if (a === 'data') {
       const d = sess.draft || sess.data

@@ -64,7 +64,7 @@ async function create(req, res, b) {
   const sess = {
     sid, type, kind, number, name: s(b.name, 60),
     group: type === 'welcome' ? { jid: s(b.group?.jid, 60), name: s(b.group?.name, 80) } : null,
-    pass: typeof b.pass === 'string' && b.pass.startsWith('s1$') ? b.pass.slice(0, 300) : '',
+    pass: '', // hash password tidak lagi disimpan di sesi; login memakai cookie + registri akun (lib/webauth.js)
     data: type === 'welcome' ? { design: b.data?.design ? sanitizeDesign(b.data.design, kind) : null, caption: s(b.data?.caption, 1000) } : b.data && typeof b.data === 'object' ? b.data : {},
     card: b.card && typeof b.card === 'object' ? b.card : {},
     avatar: typeof b.avatar === 'string' && b.avatar.startsWith('data:image/') && b.avatar.length < 400_000 ? b.avatar : '',
