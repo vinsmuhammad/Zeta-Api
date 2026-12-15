@@ -7,7 +7,7 @@
 //   save   POST {data} (Bearer)         → { rev }
 import config from '../config.js'
 import * as store from '../lib/store.js'
-import { open, isShortToken, signAuth, verifyAuth, checkPassword } from '../lib/crypto.js'
+import { open, isShortToken, normToken, signAuth, verifyAuth, checkPassword } from '../lib/crypto.js'
 import { sanitizeDesign, designImages, LIMITS } from '../src/setting/cardrender.js'
 import { applyHeaders, browserOnly, limited, fail } from '../lib/security.js'
 import { sniffImage } from './session.js'
@@ -16,15 +16,18 @@ const mask = (n) => (n.length > 7 ? `+${n.slice(0, 3)}••••${n.slice(-3)}
 const str = (v, n) => [...String(v ?? '')].slice(0, n).join('').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 const oneLine = (v, n) => [...String(v ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('')
 
-async function sessionFromToken(token) {
+// kembalikan { sess } kalau berlaku, { expired:true } kalau ada tapi sudah lewat waktu, {} kalau tidak ditemukan
+async function sessionFromToken(raw) {
+  const token = normToken(raw) // buang karakter ikutan (tanda baca / spasi / "number=") dari link yang tersalin
   if (isShortToken(token)) { // link pendek: token = id sesi
     const s = await store.get('s:' + token)
-    return s && s.expires > Date.now() ? s : null
+    return !s ? {} : s.expires > Date.now() ? { sess: s } : { expired: true }
   }
   const t = open(token) // link lama (terenkripsi) tetap diterima
-  if (!t || t.exp < Date.now()) return null
+  if (!t) return {}
+  if (t.exp < Date.now()) return { expired: true }
   const sess = await store.get('s:' + t.sid)
-  return sess && sess.expires > Date.now() && sess.number === t.n ? sess : null
+  return !sess || sess.number !== t.n ? {} : sess.expires > Date.now() ? { sess } : { expired: true }
 }
 async function sessionFromAuth(req) {
   const a = verifyAuth(String(req.headers.authorization || '').replace(/^Bearer /, ''))
@@ -43,19 +46,21 @@ export default async function handler(req, res) {
   const a = String(req.query?.a || '')
   const b = req.body && typeof req.body === 'object' ? req.body : {}
   try {
-    if (await limited(req, res, 'ed', 240, 60)) return
-    if (a === 'login' && (await limited(req, res, 'edlogin', 15, 600))) return // tebak password: maks 15x / 10 menit per IP
+    if (await limited(req, res, 'ed', 600, 60)) return
+    if (a === 'login' && (await limited(req, res, 'edlogin', 40, 600))) return // tebak password: maks 15x / 10 menit per IP
     if (a === 'info' || a === 'login') {
       if (req.method !== 'POST') return res.status(405).json({ ok: false })
-      const sess = await sessionFromToken(String(b.token || ''))
-      if (!sess) return res.status(404).json({ ok: false, error: 'Link tidak valid atau sudah kedaluwarsa. Minta link baru ke bot.' })
+      let found = await sessionFromToken(String(b.token || ''))
+      if (!found.sess && !found.expired) { await sleep(350); found = await sessionFromToken(String(b.token || '')) } // jaga-jaga pembacaan sesaat gagal
+      const sess = found.sess
+      if (!sess) return res.status(404).json({ ok: false, code: found.expired ? 'expired' : 'missing', error: found.expired ? `Link sudah kedaluwarsa (berlaku ${config.sessionMinutes || 30} menit). Ketik perintahnya lagi di bot untuk meminta link baru.` : 'Link tidak ditemukan. Salin link secara utuh (jangan terpotong) atau ketik perintahnya lagi di bot untuk meminta link baru.' })
       if (a === 'info') return res.status(200).json({ ok: true, botName: config.BotName || 'Bot', type: sess.type, kind: sess.kind, number: mask(sess.number), group: sess.group?.name || '', hasPassword: !!sess.pass, minutes: Math.ceil((sess.expires - Date.now()) / 60000) })
       if (sess.lockedUntil > Date.now()) return res.status(429).json({ ok: false, error: 'Terlalu banyak salah password. Coba lagi beberapa menit lagi.' })
       const pw = String(b.password ?? '')
       const ok = !!sess.pass && checkPassword(pw, sess.pass)
       if (!ok) {
         sess.fails = (sess.fails || 0) + 1
-        if (sess.fails >= config.maxLoginTries) { sess.fails = 0; sess.lockedUntil = Date.now() + 10 * 60000 }
+        if (sess.fails >= (config.maxLoginTries || 5)) { sess.fails = 0; sess.lockedUntil = Date.now() + 10 * 60000 }
         await store.set('s:' + sess.sid, sess, ttlLeft(sess))
         await sleep(600) // perlambat tebakan beruntun
         return res.status(401).json({ ok: false, error: 'Password salah. Lupa password? Ketik .changepassword di bot untuk membuat yang baru.' })

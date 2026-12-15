@@ -22,7 +22,7 @@ http.createServer(async (req, res) => {
   try {
     let url
     try { url = new URL(req.url, 'http://x') } catch { return res.status(400).end() }
-    if (await limited(req, res, 'srv', 900, 60)) return
+    if (await limited(req, res, 'srv', 2400, 60)) return
 
     if (API[url.pathname]) {
       // /api/editor dipanggil browser dengan GET (a=data, a=image) dan POST (info, login, upload, save); endpoint lain hanya POST

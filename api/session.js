@@ -6,7 +6,7 @@
 //   close  : { sid }
 import config from '../config.js'
 import * as store from '../lib/store.js'
-import { validApiKey, newToken } from '../lib/crypto.js'
+import { validApiKey, newToken, normToken } from '../lib/crypto.js'
 import { sanitizeDesign, LIMITS } from '../src/setting/cardrender.js'
 import { applyHeaders, limited, fail } from '../lib/security.js'
 
@@ -25,11 +25,11 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'Method not allowed' }) }
   const b = req.body && typeof req.body === 'object' ? req.body : {}
-  if (await limited(req, res, 'sa', 300, 60)) return
+  if (await limited(req, res, 'sa', 600, 60)) return
   if (!validApiKey(String(b.apikey || ''))) { await limited(req, res, 'sa-bad', 10, 600); return res.status(401).json({ ok: false, error: 'Apikey salah' }) }
   try {
     if (b.action === 'create') return await create(req, res, b)
-    const sess = await store.get('s:' + s(b.sid, 40))
+    const sess = await store.get('s:' + normToken(s(b.sid, 80)))
     if (!sess) return res.status(200).json({ ok: true, status: 'expired' })
     if (b.action === 'result') {
       const status = Date.now() > sess.expires ? 'expired' : 'open'
@@ -57,9 +57,10 @@ async function create(req, res, b) {
   const number = String(b.number || '').replace(/\D/g, '')
   if (!type || number.length < 6) return res.status(400).json({ ok: false, error: 'type / number tidak valid' })
   if (config.requireVerified !== false && !(typeof b.pass === 'string' && b.pass.startsWith('s1$'))) return res.status(403).json({ ok: false, error: 'Akun belum terdaftar / belum punya password. Daftar dulu dengan .daftar <email>, atau .login kalau sudah punya akun.' })
+  if (!store.isDurable()) return res.status(500).json({ ok: false, error: 'Penyimpanan belum diatur: di Vercel isi `store` (Upstash Redis) di config.js. Tanpa itu link buatan server tidak bisa dibuka (selalu "tidak valid").', code: 'NO_STORE' })
   const kind = b.kind === 'goodbye' ? 'goodbye' : 'welcome'
   const sid = newToken()
-  const ttl = config.sessionMinutes * 60
+  const ttl = (Number(config.sessionMinutes) || 30) * 60
   const sess = {
     sid, type, kind, number, name: s(b.name, 60),
     group: type === 'welcome' ? { jid: s(b.group?.jid, 60), name: s(b.group?.name, 80) } : null,

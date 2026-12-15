@@ -4,7 +4,7 @@
 const $ = (s, r = document) => r.querySelector(s)
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-const TOKEN = decodeURIComponent(location.pathname.split('/')[2] || '').replace(/^number=/, '')
+const TOKEN = ((p) => { try { p = decodeURIComponent(p) } catch {} return p.replace(/^.*number=/, '').replace(/[^A-Za-z0-9_-]/g, '') })(location.pathname.split('/')[2] || '') // buang tanda baca / karakter ikutan dari link yang tersalin
 
 const app = $('#app')
 const post = async (a, body) => {
@@ -43,10 +43,23 @@ const TXT = {
 
 ;(async () => {
   let info
-  try { info = await post('info', {}) } catch { info = { ok: false, error: 'Tidak bisa menghubungi server.' } }
+  // 404 / 410 = jawaban pasti dari server (link memang tidak ada / sudah dipakai). Selain itu (jaringan, 429, 5xx) bersifat sementara → coba lagi otomatis.
+  for (let i = 0; i < 3; i++) {
+    try { info = await post('info', {}) } catch { info = { ok: false, http: 0, error: 'Tidak bisa menghubungi server. Periksa koneksi internetmu.' } }
+    if (info.ok || info.http === 404 || info.http === 410) break
+    await wait(1200 * (i + 1))
+  }
   const T0 = TXT[info.purpose] || TXT.register
   if (info.botName) document.title = `${info.botName} · ${T0.title}`
-  if (!info.ok) { const done = info.http === 410 || info.status === 'done'; return screen(done ? '✅' : '⚠️', done ? T0.ok : 'Link tidak berlaku', esc(info.error), done ? 'good' : 'bad') }
+  if (!info.ok) {
+    const done = info.http === 410 || info.status === 'done'
+    if (done) return screen('✅', T0.ok, esc(info.error), 'good')
+    const hard = info.http === 404 // link memang tidak ada / kedaluwarsa; selain itu hanya gangguan sementara, bukan salah link
+    const title = hard ? (info.code === 'expired' ? 'Link kedaluwarsa' : 'Link tidak berlaku') : info.http === 429 ? 'Terlalu banyak permintaan' : 'Halaman belum bisa dimuat'
+    screen(hard ? '⚠️' : '⏳', title, esc(info.error) + (hard ? '' : '<br><br>Linkmu <b>belum tentu</b> bermasalah. <button class="btn pri" id="retry" style="width:100%;margin-top:12px">Coba lagi</button>'), 'bad')
+    const rb = $('#retry'); if (rb) rb.onclick = () => location.reload()
+    return
+  }
   const T = T0
 
   const isEmail = info.purpose === 'email'

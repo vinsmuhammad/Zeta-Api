@@ -19,7 +19,7 @@
 import crypto from 'node:crypto'
 import config from '../config.js'
 import * as store from '../lib/store.js'
-import { validApiKey, open, newToken, isShortToken, checkPassword } from '../lib/crypto.js'
+import { validApiKey, open, newToken, isShortToken, normToken, checkPassword } from '../lib/crypto.js'
 import { EMAIL_RE, smtpConfig, sendMail } from '../lib/mailer.js'
 import { buildVerifyMail, maskEmail } from '../lib/verifymail.js'
 import { applyHeaders, browserOnly, limited, fail } from '../lib/security.js'
@@ -64,15 +64,16 @@ export default async function handler(req, res) {
   try {
     if (a === 'info' || a === 'submit' || a === 'status') {
       if (browserOnly(req, res)) return
-      if (await limited(req, res, 'vb-' + a, a === 'submit' ? 12 : a === 'status' ? 400 : 60, 600)) return
+      if (await limited(req, res, 'vb-' + a, a === 'submit' ? 40 : a === 'status' ? 900 : 300, 600)) return
       return await browser(a, b, res)
     }
     if (await limited(req, res, 'va', 120, 60)) return
     if (!validApiKey(String(b.apikey || ''))) { await limited(req, res, 'va-bad', 10, 600); return res.status(401).json({ ok: false, error: 'Apikey salah' }) }
     if (b.action === 'create') return await create(req, res, b)
-    const rec = await store.get('vf:' + s(b.vid, 40))
+    const vid = normToken(s(b.vid, 80))
+    const rec = await store.get('vf:' + vid)
     if (b.action === 'result') {
-      if (!rec || (rec.status !== 'done' && Date.now() > rec.expires)) return res.status(200).json({ ok: true, status: 'expired' })
+      if (!rec || (rec.status !== 'done' && Date.now() > rec.expires)) return res.status(200).json({ ok: true, status: 'expired', reason: rec ? 'expired' : (await store.get('vfx:' + vid)) || 'missing' })
       const purpose = norm(rec.purpose)
       if (rec.status === 'done') return res.status(200).json({ ok: true, status: 'done', purpose, result: { number: rec.number, email: rec.email, pass: rec.pass } })
       if (rec.status === 'checking') return res.status(200).json({ ok: true, status: 'checking', purpose, result: { email: rec.cred?.email || '', attempt: rec.attempt || 0 } })
@@ -86,8 +87,12 @@ export default async function handler(req, res) {
   }
 }
 
-async function clear(rec) {
+// catatan kecil kenapa sebuah link sudah tidak ada ('replaced' = diganti link yang lebih baru, 'closed' = sudah selesai / dibatalkan bot).
+// Hanya dipakai untuk pesan yang jelas di halaman & field `reason`; tidak berisi data apa pun.
+const tomb = (vid, why) => store.set('vfx:' + vid, why, 24 * 3600).catch(() => {})
+async function clear(rec, why = 'closed') {
   await store.del('vf:' + rec.vid)
+  await tomb(rec.vid, why)
   if ((await store.get('vfn:' + rec.number)) === rec.vid) await store.del('vfn:' + rec.number)
 }
 
@@ -103,22 +108,31 @@ async function create(req, res, b) {
   let c = null
   if (!login) { c = smtpConfig({ ...b, name: b.from ?? b.botName }); if (c.error) return res.status(400).json({ ok: false, error: c.error }) }
   // cegah spam / email-bombing: 1 permintaan per nomor tiap 60 dtk, maks 5 per jam per email & 12 per hari per nomor (login tidak mengirim email, jadi tidak kena batas email)
-  if (await store.get(`vfc:${purpose}:${number}`)) return res.status(429).json({ ok: false, error: 'Tunggu sebentar sebelum meminta link lagi.' })
-  if ((!login && (await store.hit('mail:' + to, 3600)) > 5) || (await store.hit('num:' + number, 86400)) > 12) return res.status(429).json({ ok: false, error: 'Terlalu banyak permintaan untuk akun / email ini. Coba lagi nanti.' })
-  await store.set(`vfc:${purpose}:${number}`, 1, 60)
+  if (!store.isDurable()) return res.status(500).json({ ok: false, error: 'Penyimpanan belum diatur: di Vercel isi `store` (Upstash Redis) di config.js. Tanpa itu link buatan server tidak bisa dibuka (selalu "tidak valid").', code: 'NO_STORE' })
+  // jeda 60 dtk antar permintaan — dikunci ATOMIK (dulu cek-lalu-tulis: dua permintaan serentak sama-sama lolos & saling mematikan link)
+  const lockKey = `vfc:${purpose}:${number}`
+  if (!(await store.lock(lockKey, 60))) return res.status(429).json({ ok: false, error: 'Tunggu sebentar sebelum meminta link lagi.' })
+  if ((!login && (await store.hit('mail:' + to, 3600)) > 5) || (await store.hit('num:' + number, 86400)) > 12) { await store.unlock(lockKey); return res.status(429).json({ ok: false, error: 'Terlalu banyak permintaan untuk akun / email ini. Coba lagi nanti.' }) }
 
   const vid = newToken(), ttl = minutesFor(purpose) * 60
   const rec = { vid, purpose, number, email: to, name: s(b.name, 60), status: 'pending', created: Date.now(), expires: Date.now() + ttl * 1000, pass: '', oldPass, fails: 0, lockedUntil: 0 }
-  const old = await store.get('vfn:' + number) // link lama untuk nomor ini dimatikan
-  if (old) await store.del('vf:' + old)
+  const old = await store.get('vfn:' + number) // link lama untuk nomor ini baru dimatikan SETELAH link baru benar-benar jadi (lihat di bawah)
   await store.set('vf:' + vid, rec, ttl + 600)
   await store.set('vfn:' + number, vid, ttl + 600)
 
   const link = `${baseUrl(req)}/verify/${vid}`
-  if (login) return res.status(200).json({ ok: true, vid, purpose, expires: rec.expires, url: link })
+  const retire = async () => { if (old && old !== vid) { await store.del('vf:' + old); await tomb(old, 'replaced') } }
+  if (login) { await retire(); return res.status(200).json({ ok: true, vid, purpose, expires: rec.expires, url: link }) }
   const mail = buildVerifyMail({ link, number, name: rec.name, botName: botName(b), minutes: minutesFor(purpose), purpose })
   const r = await sendMail(c.smtp, { to, ...mail })
-  if (!r.ok) { await clear(rec); return res.status(r.status).json({ ok: false, error: r.error, code: r.code }) }
+  if (!r.ok) { // email gagal terkirim: link baru dibuang, link lama TETAP berlaku, dan user boleh langsung mencoba lagi
+    await store.del('vf:' + vid)
+    if (old) await store.set('vfn:' + number, old, ttl + 600) // dikembalikan
+    else await store.del('vfn:' + number)
+    await store.unlock(lockKey)
+    return res.status(r.status).json({ ok: false, error: r.error, code: r.code })
+  }
+  await retire()
   return res.status(200).json({ ok: true, vid, purpose, expires: rec.expires, smtp: { from: c.smtp.fromEmail, to: r.accepted, response: r.response, id: r.id } })
 }
 
@@ -148,19 +162,28 @@ async function verdict(rec, b, res) {
   return res.status(200).json({ ok: true, accepted: true })
 }
 
-async function recordFromToken(token) {
+async function recordFromToken(raw) {
+  const token = normToken(raw)
   if (isShortToken(token)) { const r = await store.get('vf:' + token); return r || null }
-  const t = open(String(token || ''))
+  const t = open(token)
   if (!t || t.t !== 'verify' || t.exp < Date.now()) return null
   const rec = await store.get('vf:' + t.vid)
   return rec && rec.number === t.n ? rec : null
 }
 
 async function browser(a, b, res) {
-  const rec = await recordFromToken(b.token)
+  let rec = await recordFromToken(b.token)
+  if (!rec) { await sleep(350); rec = await recordFromToken(b.token) } // jaga-jaga pembacaan sesaat gagal; hanya menunda kasus yang memang tidak ada
   const purpose = norm(rec?.purpose)
   const label = LABEL[purpose] || LABEL.register
-  if (!rec || Date.now() > rec.expires) return res.status(404).json({ ok: false, error: `Link tidak valid atau sudah kedaluwarsa. Ketik ${label} di bot untuk meminta link baru.` })
+  if (!rec) {
+    const why = isShortToken(normToken(b.token)) ? await store.get('vfx:' + normToken(b.token)).catch(() => null) : null
+    const msg = why === 'replaced' ? `Link ini sudah diganti dengan link yang lebih baru. Pakai link TERBARU dari bot / email (yang paling akhir), atau ketik perintahnya lagi untuk meminta link baru.`
+      : why === 'closed' ? 'Link ini sudah selesai dipakai atau dibatalkan. Kalau belum berhasil, minta link baru ke bot.'
+      : `Link tidak ditemukan. Salin link secara utuh (jangan terpotong), atau ketik perintahnya lagi di bot untuk meminta link baru.`
+    return res.status(404).json({ ok: false, code: why || 'missing', error: msg })
+  }
+  if (Date.now() > rec.expires) return res.status(404).json({ ok: false, code: 'expired', error: `Link sudah kedaluwarsa (berlaku ${minutesFor(purpose)} menit). Ketik ${label} di bot untuk meminta link baru.` })
   if (rec.status === 'done') return res.status(410).json({ ok: false, status: 'done', purpose, error: purpose === 'reset' ? 'Link ini sudah dipakai. Passwordmu sudah diganti.' : purpose === 'email' ? 'Link ini sudah dipakai. Emailmu sudah diganti.' : purpose === 'login' ? 'Link ini sudah dipakai. Login diterima, cek WhatsApp untuk hasilnya.' : 'Link ini sudah dipakai. Akunmu sudah terdaftar.' })
   if (a === 'info') return res.status(200).json({ ok: true, purpose, botName: botName(), number: rec.number, email: purpose === 'login' ? '' : maskEmail(rec.email), name: rec.name, minutes: Math.max(1, Math.ceil((rec.expires - Date.now()) / 60000)), min: MIN_PASSWORD, max: MAX_PASSWORD })
 
@@ -200,7 +223,12 @@ async function browser(a, b, res) {
 async function loginBrowser(a, rec, b, res) {
   const save = () => store.set('vf:' + rec.vid, rec, Math.max(60, Math.ceil((rec.expires - Date.now()) / 1000) + 600))
   const stale = rec.status === 'checking' && Date.now() - (rec.checkingAt || 0) > CHECK_TIMEOUT
-  if (stale) { rec.cred = null; rec.status = 'pending'; rec.lastError = 'Bot belum merespons. Coba lagi sebentar lagi.'; await save() } // password sementara dihapus
+  if (stale) { // password sementara dihapus — tapi baca ulang dulu: kalau bot sempat menjawab (done / ditolak), jangan ditimpa
+    const fresh = await store.get('vf:' + rec.vid)
+    if (fresh) Object.assign(rec, fresh)
+    if (rec.status === 'checking' && Date.now() - (rec.checkingAt || 0) > CHECK_TIMEOUT) { rec.cred = null; rec.status = 'pending'; rec.lastError = 'Bot belum merespons. Coba lagi sebentar lagi.'; await save() }
+    else if (rec.status === 'done') return res.status(410).json({ ok: false, status: 'done', error: 'Link ini sudah dipakai. Login diterima, cek WhatsApp untuk hasilnya.' })
+  }
   if (a === 'status') return res.status(200).json({ ok: true, status: rec.status, error: rec.status === 'pending' ? rec.lastError || '' : '' })
 
   if (rec.lockedUntil > Date.now()) return res.status(429).json({ ok: false, error: 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' })

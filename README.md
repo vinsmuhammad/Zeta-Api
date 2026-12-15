@@ -3,6 +3,17 @@
 Satu project untuk bot WhatsApp: **kirim email** (`/api/email`), **daftar / login akun, ganti password & email** (`/api/verify`) dan **website pengaturan** profile / welcome.
 Semua pakai **satu APIKEY** dan **tanpa environment variable** — isi `config.js`.
 
+## 🛠 v3.1 — perbaikan "link kedaluwarsa / tidak valid padahal baru"
+Zip ini **tidak memuat `config.js`** (isi `apiKeys`, `secret`, `store`, `smtp` milikmu tetap aman). Cukup timpa file, lalu restart / redeploy.
+- **Penyimpanan file (VPS/panel):** tulis atomik + baca ulang. Dulu file yang sedang ditulis bisa terbaca setengah jadi → dianggap "link tidak ada".
+- **Upstash:** timeout + ulang otomatis; penghitung pembatas laju atomik (dulu bisa tersangkut tanpa masa berlaku → IP / nomor / email ditolak terus).
+- **Vercel tanpa Upstash:** sekarang ditolak dengan pesan jelas (`NO_STORE`), karena link pasti sering "tidak valid" (tiap instance punya penyimpanan sendiri).
+- **Link lama baru dimatikan setelah link baru jadi** dan email terkirim. Kalau email gagal, link lama tetap hidup dan jeda 60 dtk dilepas. Jeda antar permintaan kini atomik (dua permintaan serentak tidak lagi saling mematikan).
+- **Token dibersihkan** (titik / kurung / spasi / karakter tak terlihat yang ikut tersalin tidak lagi membuat link "tidak valid").
+- **Pesan jelas:** "diganti link yang lebih baru" / "sudah selesai dipakai" / "kedaluwarsa" / "tidak ditemukan". Gangguan sementara (429, 5xx, jaringan) tidak lagi tampil sebagai "Link tidak berlaku" dan dicoba ulang otomatis + tombol *Coba lagi*.
+- Batas laju per IP dilonggarkan (IP seluler dipakai banyak orang). `vercel.json`: `maxDuration` 30 dtk supaya pengiriman email tidak terpotong.
+- Hapus folder `data/` lama di server (sesi uji + hash password, tidak perlu).
+
 ## ⚠️ Setelah menimpa file dari zip upgrade (v3)
 1. **Hapus** file lama ini (sudah digabung ke bundel, jangan dipublikasikan): `public/setting/common.js`, `public/setting/cardrender.js`, dan folder `data/` (isinya data uji + hash password, jangan ikut ke repo / hosting).
 2. `config.js` ikut tertimpa → isi lagi `apiKeys`, `secret` (acak ≥ 32 karakter), `store` (Upstash) dan `BotName`.

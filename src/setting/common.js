@@ -4,7 +4,7 @@ export const $ = (s, r = document) => r.querySelector(s)
 export const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild }
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
-export const TOKEN = decodeURIComponent(location.pathname.split('/')[2] || '').replace(/^number=/, '')
+export const TOKEN = ((p) => { try { p = decodeURIComponent(p) } catch {} return p.replace(/^.*number=/, '').replace(/[^A-Za-z0-9_-]/g, '') })(location.pathname.split('/')[2] || '') // buang tanda baca / karakter ikutan dari link yang tersalin
 let AUTH = ''
 try { AUTH = sessionStorage.getItem('auth:' + TOKEN.slice(-24)) || '' } catch {}
 
