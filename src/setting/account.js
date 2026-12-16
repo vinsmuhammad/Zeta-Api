@@ -96,7 +96,7 @@ export function loginCard({ brand = '', title = 'Masuk', lead = '', who = '', wh
   return box
 }
 
-// Langkah kode email: muncul kalau akun ini sedang login di perangkat lain. Kode benar → perangkat lama otomatis keluar.
+// Langkah kode email: muncul kalau akun ini sedang login di perangkat lain dan browser ini belum tepercaya. Kode benar → browser ini login; perangkat lain tetap login.
 function codeStep(box, first, onDone) {
   let { ticket } = first
   box.innerHTML = `<div class="brand"></div><h1>Verifikasi email</h1>

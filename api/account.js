@@ -6,8 +6,8 @@
 //  BROWSER (?a=..., header X-Zeta-Client):
 //   me     : → { ok, botName, dashboard, loggedIn, account?:{ number, email } (disamarkan) }
 //   login  : { email, password } → { ok, account }   (memasang cookie sesi)
-//            Kalau akun itu SUDAH login di perangkat lain → { ok, needCode:true, ticket, email } dan kode 6 digit dikirim ke email akun.
-//   verify : { ticket, code } → { ok, account, kicked:true }   kode benar → perangkat lama otomatis keluar, browser ini login
+//            Kalau akun itu SUDAH login di perangkat lain dan browser ini belum tepercaya → { ok, needCode:true, ticket, email } dan kode 6 digit dikirim ke email akun.
+//   verify : { ticket, code } → { ok, account }   kode benar → browser ini login & jadi perangkat tepercaya. Perangkat lain TETAP login.
 //   resend : { ticket } → { ok }                                kirim ulang kode (jeda 60 dtk)
 //   logout : → { ok }                                (menghapus sesi + cookie)
 import config from '../config.js'
@@ -15,7 +15,7 @@ import * as store from '../lib/store.js'
 import { validApiKey, checkPassword } from '../lib/crypto.js'
 import { EMAIL_RE } from '../lib/mailer.js'
 import { maskEmail } from '../lib/verifymail.js'
-import { upsertAccount, removeAccount, findAccountByEmail, startSession, endSession, currentAccount, maskNumber, HASH_RE, otherDeviceActive, endAllSessions, getAccount, hashCode, saveBotSmtp, loadBotSmtp } from '../lib/webauth.js'
+import { upsertAccount, removeAccount, findAccountByEmail, startSession, endSession, currentAccount, maskNumber, HASH_RE, needsDeviceCode, getAccount, hashCode, saveBotSmtp, loadBotSmtp } from '../lib/webauth.js'
 import { smtpConfig, sendMail } from '../lib/mailer.js'
 import { buildCodeMail, deviceLabel } from '../lib/codemail.js'
 import { newToken, safeEqual } from '../lib/crypto.js'
@@ -114,8 +114,8 @@ async function handler(req, res) {
         await sleep(600) // perlambat tebakan beruntun; pesan sama untuk "email tidak ada" dan "password salah" (tidak membocorkan email mana yang terdaftar)
         return res.status(401).json({ ok: false, error: 'Email atau password salah. Belum punya akun? Ketik .daftar email@kamu.com di bot. Lupa password? Ketik .changepassword.' })
       }
-      // akun ini sudah login di perangkat lain → wajib kode dari email dulu (perangkat lama keluar kalau kode benar)
-      if (await otherDeviceActive(req, acc)) {
+      // akun ini sudah login di perangkat lain → wajib kode dari email dulu (perangkat lain TETAP login setelah kode benar)
+      if (await needsDeviceCode(req, acc)) {
         const r = await sendCode(req, acc)
         if (!r.ticket) return res.status(r.status).json({ ok: false, error: r.error, code: r.code })
         return res.status(200).json({ ok: true, needCode: true, ticket: r.ticket, email: maskEmail(acc.email), minutes: CODE_MINUTES })
@@ -143,9 +143,8 @@ async function handler(req, res) {
         return res.status(401).json({ ok: false, error: `Kode salah. Sisa percobaan: ${MAX_CODE_TRIES - rec.tries}.` })
       }
       await store.del('wsv:' + ticket); await store.del('wsvn:' + acc.number)
-      await endAllSessions(acc.number) // perangkat lama otomatis keluar
       await startSession(req, res, acc)
-      return res.status(200).json({ ok: true, kicked: true, account: pub(acc) })
+      return res.status(200).json({ ok: true, account: pub(acc) })
     }
     return res.status(400).json({ ok: false, error: 'aksi tidak dikenal' })
   } catch (e) {
