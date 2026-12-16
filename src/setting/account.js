@@ -29,23 +29,9 @@ function clearReadableCookies() {
   for (const n of names) for (const pa of paths) for (const d of doms) document.cookie = `${n}=; Max-Age=0; Path=${pa}${d ? '; Domain=' + d : ''}`
   return names.length
 }
-// Di Vercel, POST yang membawa cookie SEKALIGUS body dibalas 431 sebelum kode jalan (terbukti lewat /diag.html).
-// Body kecil dipindah ke header X-Zeta-Body (base64url). Body besar (upload / simpan desain) tetap di body, tetapi TANPA cookie.
-const MAX_HEADER_BODY = 6000
-function bodyAman(init) {
-  if (init.method !== 'POST' || !init.body) return init
-  const bytes = new TextEncoder().encode(init.body)
-  if (bytes.length > MAX_HEADER_BODY) return { ...init, credentials: 'omit' }
-  let bin = ''
-  for (const b of bytes) bin += String.fromCharCode(b)
-  const x = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-  const { body, ...rest } = init
-  return { ...rest, headers: { ...init.headers, 'X-Zeta-Body': x } }
-}
 // HTTP 431 = header permintaan terlalu besar (cookie menumpuk). Ditolak platform SEBELUM sampai ke kode server, jadi harus dibereskan di browser:
 // hapus cookie yang bisa dijangkau JS lalu coba sekali lagi. (Cookie HttpOnly sesi login kecil & tidak ikut jadi masalah.)
 export async function request(url, init = {}, opt = {}) {
-  init = bodyAman(init)
   const r = await core(url, init, opt)
   if (r.http === 431 && clearReadableCookies() > 0) return core(url, init, opt)
   return r
@@ -55,7 +41,7 @@ async function core(url, init = {}, { timeout = 20000, retries = 0 } = {}) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout)
     let out
     try {
-      const r = await fetch(url, { credentials: 'same-origin', ...init, signal: ctl.signal, cache: 'no-store' })
+      const r = await fetch(url, { ...init, signal: ctl.signal, cache: 'no-store', credentials: 'same-origin' })
       const raw = await r.text()
       let j = null
       try { j = raw ? JSON.parse(raw) : null } catch {}

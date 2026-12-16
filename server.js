@@ -64,5 +64,4 @@ const server = http.createServer({ maxHeaderSize: (Number(config.maxHeaderKB) ||
 })
 server.requestTimeout = 30_000 // anti slowloris: seluruh request harus selesai dalam 30 dtk
 server.headersTimeout = 15_000
-server.maxHeadersCount = 60
 server.listen(Number(process.env.PORT) || 3000, () => console.log('email-api berjalan di port', process.env.PORT || 3000))

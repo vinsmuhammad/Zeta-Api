@@ -28,7 +28,7 @@
   ],
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -70,15 +70,6 @@
     },
     {
       "source": "/(verify|setting-profile|setting-welcome)(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-store"
-        }
-      ]
-    },
-    {
-      "source": "/api/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

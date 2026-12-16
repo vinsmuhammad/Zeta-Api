@@ -22,6 +22,6 @@ document.getElementById('go').onclick = async () => {
   await t('2. POST + cookie (sama dengan tombol Keluar)', '/api/account?a=diag', { method: 'POST', headers: J, body: '{}' })
   await t('3. POST TANPA cookie', '/api/account?a=diag', { method: 'POST', headers: J, body: '{}', credentials: 'omit' })
   await t('4. POST + cookie, tanpa body', '/api/account?a=diag', { method: 'POST', headers: J })
-  await t('6. POST + cookie, body lewat header (cara baru)', '/api/account?a=diag', { method: 'POST', headers: { ...J, 'X-Zeta-Body': 'e30' } })
+  await t('6. GET + cookie + 5 header tambahan (tes jumlah header)', '/api/account?a=diag', { headers: { ...J, 'X-T1': '1', 'X-T2': '1', 'X-T3': '1', 'X-T4': '1', 'X-T5': '1' } })
   await t('5. POST cek status login', '/api/account?a=me', { method: 'POST', headers: J, body: '{}' })
 }
