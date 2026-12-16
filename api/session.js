@@ -8,7 +8,7 @@ import config from '../config.js'
 import * as store from '../lib/store.js'
 import { validApiKey, newToken, normToken } from '../lib/crypto.js'
 import { sanitizeDesign, LIMITS } from '../src/setting/cardrender.js'
-import { applyHeaders, limited, fail } from '../lib/security.js'
+import { applyHeaders, limited, fail, guarded } from '../lib/security.js'
 
 const s = (v, n = 200) => [...String(v ?? '')].slice(0, n).join('')
 const baseUrl = (req) => {
@@ -20,7 +20,7 @@ const baseUrl = (req) => {
 const SNIFF = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0x47 && b[1] === 0x49 ? 'image/gif' : b[0] === 0x52 && b[8] === 0x57 ? 'image/webp' : null)
 export const sniffImage = SNIFF
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   applyHeaders(res)
   res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'Method not allowed' }) }
@@ -82,3 +82,5 @@ async function create(req, res, b) {
   await store.set('s:' + sid, sess, ttl + 600)
   return res.status(200).json({ ok: true, sid, url: `${baseUrl(req)}/setting-${type}/${sid}`, expires: sess.expires })
 }
+
+export default guarded('session', handler)

@@ -25,12 +25,12 @@ function accountCard() {
       <p class="hint" style="margin:0 0 12px">Kamu sedang login di browser ini, jadi link <b>.setprofil</b> / <b>.setwelcome</b> milik akun ini langsung terbuka tanpa login lagi. Link milik akun lain akan ditolak.</p>
       <button class="btn danger" id="lo" style="width:100%">Keluar</button>
       <p class="hint" style="margin:8px 0 0">Keluar hanya mengakhiri login di browser ini. Akun WhatsApp-mu tetap terikat ke nomormu.</p></div>`)
-    $('#lo', c).onclick = async (e) => { e.target.disabled = true; await logout(); await load() }
+    $('#lo', c).onclick = async (e) => { e.target.disabled = true; await logout(); reload() }
     return c
   }
   const c = loginCard({
     title: 'Masuk', cls: 'dcard', lead: 'Login di sini <b>tidak wajib</b>. Kalau belum, kamu akan diminta login saat membuka link pengaturan dari bot.',
-    onDone: () => load()
+    onDone: () => reload()
   })
   return c
 }
@@ -51,8 +51,16 @@ function render() {
 
 async function load() {
   const r = await acct('me')
-  if (!r.ok) throw new Error(r.error || 'gagal')
+  if (!r.ok) throw new Error(r.error || 'Gagal memuat data')
   me = r
   render()
 }
-load().catch(() => { app.append(h('<div class="center"><div class="card"><h1>Dashboard</h1><p>Tidak bisa menghubungi server. Muat ulang halaman.</p></div></div>')) })
+// Gagal memuat (jaringan / server) → tampilkan penyebabnya + tombol coba lagi. Jangan pernah biarkan halaman kosong.
+function fail(msg) {
+  app.innerHTML = ''
+  const c = h(`<div class="center"><div class="card"><h1>Dashboard</h1><p>${esc(msg || 'Tidak bisa menghubungi server.')}</p><button class="btn pri" id="rt" style="width:100%">Coba lagi</button></div></div>`)
+  $('#rt', c).onclick = (e) => { e.target.disabled = true; e.target.textContent = 'Memuat…'; reload() }
+  app.append(c)
+}
+const reload = () => load().catch((e) => fail(e.message))
+reload()

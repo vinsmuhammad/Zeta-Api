@@ -33,12 +33,21 @@
     document.documentElement.innerHTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Akses dibatasi</title><style>html,body{margin:0;height:100%;background:#0b0b0c;color:#ececef;font:500 15px/1.5 system-ui,sans-serif}body{display:grid;place-items:center;text-align:center;padding:24px}b{font-size:20px}</style></head><body><div><b>🔒 Halaman dikunci</b><p>Alat pengembang terdeteksi. Tutup DevTools lalu muat ulang halaman ini.</p></div></body>'
   }
   // `debugger` hanya berhenti saat DevTools terbuka → selisih waktu jadi besar. Pemakai biasa tidak terpengaruh.
+  // Perbaikan: sebelumnya SATU kali terlambat (>120 ms) langsung mengunci & mengosongkan halaman. Setelah kembali dari background / layar mati,
+  // browser atau OS sering menahan proses sesaat sehingga selisih waktu membesar padahal tidak ada DevTools → halaman tiba-tiba kosong.
+  // Sekarang: hanya dicek saat halaman terlihat & aktif, dan baru dikunci kalau terdeteksi 3x berturut-turut.
+  let hits = 0, resumedAt = Date.now()
+  document.addEventListener('visibilitychange', () => { resumedAt = Date.now(); hits = 0 })
+  addEventListener('focus', () => { resumedAt = Date.now(); hits = 0 })
   const probe = () => {
+    if (document.visibilityState !== 'visible' || !document.hasFocus() || Date.now() - resumedAt < 5000) { hits = 0; return }
     const t = performance.now()
     debugger
-    if (performance.now() - t > 120) lock()
+    if (performance.now() - t > 120) { if (++hits >= 3) lock() } else hits = 0
   }
-  if (!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) setInterval(probe, 1500) // desktop saja (di HP tidak ada DevTools bawaan)
+  // iPad (Safari mode desktop) memakai UA "Macintosh" tapi layar sentuh; DevTools tidak ada di HP / tablet
+  const touchMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1
+  if (!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) && !touchMac) setInterval(probe, 1500) // desktop saja
 
   // peringatan self-XSS di console
   try {

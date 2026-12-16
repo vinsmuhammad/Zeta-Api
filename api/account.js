@@ -20,11 +20,15 @@ import { smtpConfig, sendMail } from '../lib/mailer.js'
 import { buildCodeMail, deviceLabel } from '../lib/codemail.js'
 import { newToken, safeEqual } from '../lib/crypto.js'
 import { randomInt } from 'node:crypto'
-import { applyHeaders, browserOnly, limited, fail, clientIp } from '../lib/security.js'
+import { applyHeaders, browserOnly, limited, fail, clientIp, guarded } from '../lib/security.js'
 import { createHash } from 'node:crypto'
 
 const MAX_PASSWORD = 64
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+// Batas waktu keras. Kalau SMTP lambat, fungsi serverless bisa dimatikan platform di tengah jalan dan browser menerima teks biasa (bukan JSON).
+// Dengan batas ini server selalu sempat membalas JSON yang jelas.
+const withTimeout = (p, ms, fallback) => { let t; return Promise.race([p, new Promise((r) => { t = setTimeout(() => r(fallback), ms) })]).finally(() => clearTimeout(t)) }
+const MAIL_TIMEOUT_MS = 12_000
 const pub = (a) => ({ number: maskNumber(a.number), email: maskEmail(a.email) })
 
 // pengaturan tampilan dashboard (config.js → dashboard). Hanya link http(s) yang diterima.
@@ -53,18 +57,18 @@ async function sendCode(req, acc, ticket = '') {
   await store.set('wsv:' + id, { number: acc.number, email: acc.email, ch: hashCode(id, code), tries: 0, exp: Date.now() + ttl * 1000 }, ttl + 60)
   await store.set('wsvn:' + acc.number, id, ttl + 60)
   const mail = buildCodeMail({ code, botName: config.BotName || 'Bot', minutes: CODE_MINUTES, device: deviceLabel(req.headers['user-agent']), ip: clientIp(req), maskedNumber: maskNumber(acc.number) })
-  const r = await sendMail(c.smtp, { to: acc.email, ...mail })
+  const r = await withTimeout(sendMail(c.smtp, { to: acc.email, ...mail }), MAIL_TIMEOUT_MS, { ok: false, status: 504, code: 'ETIMEDOUT' })
   if (!r.ok) {
     await store.unlock(lock)
     if (!ticket) await store.del('wsv:' + id)
     if (old && !ticket) await store.set('wsvn:' + acc.number, old, ttl + 60); else if (!ticket) await store.del('wsvn:' + acc.number)
-    return { status: r.status || 502, error: 'Kode verifikasi gagal dikirim ke email. Coba lagi sebentar lagi.', code: r.code }
+    return { status: r.status || 502, error: r.code === 'ETIMEDOUT' ? 'Server email terlalu lama merespons, kode belum terkirim. Coba lagi sebentar lagi.' : 'Kode verifikasi gagal dikirim ke email. Coba lagi sebentar lagi.', code: r.code }
   }
   if (old && old !== id) await store.del('wsv:' + old) // kode lama dimatikan
   return { ticket: id }
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   applyHeaders(res)
   res.setHeader('Cache-Control', 'no-store')
   const a = String(req.query?.a || '')
@@ -148,3 +152,5 @@ export default async function handler(req, res) {
     return fail(res, 'account', e)
   }
 }
+
+export default guarded('account', handler)

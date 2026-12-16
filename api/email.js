@@ -8,12 +8,12 @@
 //   to       : alamat tujuan   subject: judul   text / html: isi (salah satunya wajib)
 //   host/port/secure: opsional, otomatis dari domain email (gmail, outlook, yahoo, zoho, icloud)
 import { validApiKey } from '../lib/crypto.js'
-import { applyHeaders, limited } from '../lib/security.js'
+import { applyHeaders, limited, guarded } from '../lib/security.js'
 import { EMAIL_RE, smtpConfig, sendMail } from '../lib/mailer.js'
 
 const s = (v) => (v == null ? '' : String(v))
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   applyHeaders(res)
   res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'Method not allowed' }) }
@@ -34,3 +34,5 @@ export default async function handler(req, res) {
   if (r.ok) return res.status(200).json({ ok: true, id: r.id })
   return res.status(r.status).json({ ok: false, error: r.error, code: r.code })
 }
+
+export default guarded('email', handler)

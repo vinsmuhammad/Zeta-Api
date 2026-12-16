@@ -50,7 +50,13 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', type.startsWith('text/html') ? 'no-store' : 'public, max-age=3600')
     if (req.method === 'HEAD') return res.end()
     fs.createReadStream(f).pipe(res)
-  } catch (e) { console.error('[server]', clientIp(req), e?.message || e); res.statusCode = 500; res.end('error') }
+  } catch (e) {
+    console.error('[server]', clientIp(req), e?.message || e)
+    if (res.headersSent) return void res.end()
+    // API → JSON (browser membaca JSON); halaman biasa → teks
+    if (String(req.url || '').startsWith('/api/')) { res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.statusCode = 500; return res.end(JSON.stringify({ ok: false, code: 'SERVER', error: 'Server sedang bermasalah. Coba lagi nanti.' })) }
+    res.statusCode = 500; res.end('error')
+  }
 })
 server.requestTimeout = 30_000 // anti slowloris: seluruh request harus selesai dalam 30 dtk
 server.headersTimeout = 15_000

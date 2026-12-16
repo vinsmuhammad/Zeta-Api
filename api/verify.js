@@ -22,7 +22,7 @@ import * as store from '../lib/store.js'
 import { validApiKey, open, newToken, isShortToken, normToken, checkPassword } from '../lib/crypto.js'
 import { EMAIL_RE, smtpConfig, sendMail } from '../lib/mailer.js'
 import { buildVerifyMail, maskEmail } from '../lib/verifymail.js'
-import { applyHeaders, browserOnly, limited, fail } from '../lib/security.js'
+import { applyHeaders, browserOnly, limited, fail, guarded } from '../lib/security.js'
 
 export const MIN_PASSWORD = 8
 export const MAX_PASSWORD = 64
@@ -55,7 +55,7 @@ export function checkNewPassword(pw, pw2, number, oldHash = '') {
   return ''
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   applyHeaders(res)
   res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'Method not allowed' }) }
@@ -243,3 +243,5 @@ async function loginBrowser(a, rec, b, res) {
   await save()
   return res.status(200).json({ ok: true, purpose: 'login', status: 'checking' })
 }
+
+export default guarded('verify', handler)

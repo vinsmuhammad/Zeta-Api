@@ -1,19 +1,20 @@
 import { FONTS } from './cardrender.js'
-import { $, h, esc, loginCard, logout } from './account.js'
-export { $, h, esc }
+import { $, h, esc, loginCard, logout, request, isTransient } from './account.js'
+export { $, h, esc, request }
 
 export const TOKEN = ((p) => { try { p = decodeURIComponent(p) } catch {} return p.replace(/^.*number=/, '').replace(/[^A-Za-z0-9_-]/g, '') })(location.pathname.split('/')[2] || '') // buang tanda baca / karakter ikutan dari link yang tersalin
 let AUTH = '' // hanya di memori halaman; yang bertahan antar kunjungan adalah cookie login (HttpOnly, diatur server)
 
 export async function api(a, { body, method } = {}) {
-  const r = await fetch('/api/editor?a=' + a, {
-    method: method || (body ? 'POST' : 'GET'),
+  const m = method || (body ? 'POST' : 'GET')
+  const payload = body ? JSON.stringify(body) : undefined
+  const j = await request('/api/editor?a=' + a, {
+    method: m,
     headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1', ...(AUTH ? { Authorization: 'Bearer ' + AUTH } : {}) },
-    body: body ? JSON.stringify(body) : undefined
-  })
-  const j = await r.json().catch(() => ({ ok: false, error: 'Respons server tidak valid' }))
+    body: payload
+  }, { retries: m === 'GET' ? 2 : 0, timeout: payload && payload.length > 200_000 ? 60000 : 25000 }) // unggah gambar besar di jaringan HP butuh waktu lebih
   if (!j.ok) {
-    const e = new Error(j.error || 'Gagal'); e.status = r.status; e.code = j.code
+    const e = new Error(j.error || 'Gagal'); e.status = j.http; e.code = j.code
     if (j.code === 'login' || j.code === 'mismatch') { AUTH = ''; setTimeout(() => location.reload(), 1500) } // sesi login berakhir / beda akun → kembali ke layar login
     throw e
   }
@@ -72,14 +73,19 @@ export const pickFile = () => new Promise((res) => {
 //   3. sudah login tapi akunnya BEDA            → ditolak (ada tombol Keluar untuk ganti akun)
 export async function boot(title, start) {
   const app = $('#app')
-  const post = (a) => fetch('/api/editor?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: JSON.stringify({ token: TOKEN }) })
-    .then(async (r) => ({ http: r.status, ...(await r.json().catch(() => ({ ok: false, error: 'Respons server tidak valid' }))) }))
+  // info & open aman diulang (tidak mengubah apa pun), jadi gangguan jaringan sesaat dicoba lagi otomatis
+  const post = (a) => request('/api/editor?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: JSON.stringify({ token: TOKEN }) }, { retries: 2 })
   const screen = (html) => { app.innerHTML = ''; app.append(h(`<div class="center">${html}</div>`)) }
   async function run() {
     let info
     try { info = await post('info') } catch { info = { ok: false, error: 'Tidak bisa menghubungi server.' } }
     if (info.botName) document.title = `${info.botName} · ${title}`
-    if (!info.ok) return screen(`<div class="card"><h1>${esc(title)}</h1><p>${esc(info.error)}</p></div>`)
+    if (!info.ok) {
+      const retry = isTransient(info) // gangguan sementara (jaringan / timeout / server sibuk) → beri tombol coba lagi; link kedaluwarsa / tidak ditemukan tidak perlu
+      screen(`<div class="card"><h1>${esc(title)}</h1><p>${esc(info.error)}</p>${retry ? '<button class="btn pri" id="rt0" style="width:100%">Coba lagi</button>' : ''}</div>`)
+      if (retry) $('#rt0', app).onclick = run
+      return
+    }
     const sub = info.type === 'welcome' ? `Grup: <b>${esc(info.group || '-')}</b> · ${info.kind === 'goodbye' ? 'Goodbye' : 'Welcome'}` : 'Profil bot'
 
     if (!info.account) { // belum login → wajib login dulu

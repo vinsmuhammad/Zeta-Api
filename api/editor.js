@@ -10,7 +10,7 @@ import * as store from '../lib/store.js'
 import { open, isShortToken, normToken, signAuth, verifyAuth } from '../lib/crypto.js'
 import { currentAccount, maskNumber } from '../lib/webauth.js'
 import { sanitizeDesign, designImages, LIMITS } from '../src/setting/cardrender.js'
-import { applyHeaders, browserOnly, limited, fail } from '../lib/security.js'
+import { applyHeaders, browserOnly, limited, fail, guarded } from '../lib/security.js'
 import { sniffImage } from './session.js'
 
 const mask = maskNumber
@@ -46,7 +46,7 @@ const ttlLeft = (sess) => Math.max(60, Math.ceil((sess.expires - Date.now()) / 1
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   applyHeaders(res)
   res.setHeader('Cache-Control', 'no-store')
   if (browserOnly(req, res)) return // hanya dari halaman website ini (menolak curl / postman / skrip biasa)
@@ -131,3 +131,5 @@ export default async function handler(req, res) {
     return fail(res, 'editor', e)
   }
 }
+
+export default guarded('editor', handler)

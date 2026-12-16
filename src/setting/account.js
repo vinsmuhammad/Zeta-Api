@@ -3,15 +3,50 @@ export const $ = (s, r = document) => r.querySelector(s)
 export const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild }
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const HTTP_ERR = {
+  403: 'Akses ditolak server (mungkin diblokir firewall / proteksi hosting).', 404: 'Alamat API tidak ditemukan di server.', 413: 'Data terlalu besar.',
+  429: 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.', 500: 'Server sedang bermasalah.', 502: 'Server sedang sibuk.', 503: 'Server sedang tidak tersedia.', 504: 'Server terlalu lama merespons (timeout).'
+}
+/** pesan untuk balasan yang BUKAN JSON (mis. halaman error platform). Menyertakan kode HTTP supaya penyebabnya bisa dilacak, bukan sekadar "tidak valid". */
+export const httpMessage = (status) => `${HTTP_ERR[status] || 'Server membalas dengan data yang tidak terbaca.'} (HTTP ${status}) Coba lagi sebentar lagi.`
+/** balasan sementara (jaringan / timeout / 5xx non-JSON) yang layak dicoba ulang */
+export const isTransient = (r) => !!r && !r.ok && (r.code === 'NETWORK' || r.code === 'TIMEOUT' || r.code === 'BAD_RESPONSE' || r.http >= 500)
+
+/**
+ * fetch + baca JSON yang tidak pernah melempar error. Selalu mengembalikan { http, ok, ...isi }.
+ *  - timeout (bawaan 20 dtk): fetch yang menggantung (mis. setelah browser kembali dari background) tidak membuat halaman macet selamanya
+ *  - jaringan putus / timeout / balasan bukan JSON → { ok:false, code:'NETWORK'|'TIMEOUT'|'BAD_RESPONSE', error } dengan pesan yang jelas
+ *  - retries: ulangi otomatis HANYA untuk permintaan yang aman diulang (GET / info). Login & kirim data tidak diulang otomatis.
+ */
+export async function request(url, init = {}, { timeout = 20000, retries = 0 } = {}) {
+  for (let i = 0; ; i++) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout)
+    let out
+    try {
+      const r = await fetch(url, { ...init, signal: ctl.signal, cache: 'no-store', credentials: 'same-origin' })
+      const raw = await r.text()
+      let j = null
+      try { j = raw ? JSON.parse(raw) : null } catch {}
+      out = j && typeof j === 'object' && !Array.isArray(j) ? { http: r.status, ...j } : { http: r.status, ok: false, code: 'BAD_RESPONSE', error: httpMessage(r.status) }
+    } catch (e) {
+      out = e?.name === 'AbortError'
+        ? { http: 0, ok: false, code: 'TIMEOUT', error: 'Server terlalu lama merespons. Periksa koneksi lalu coba lagi.' }
+        : { http: 0, ok: false, code: 'NETWORK', error: 'Tidak bisa terhubung ke server. Periksa koneksi internet lalu coba lagi.' }
+    } finally { clearTimeout(timer) }
+    if (out.ok || i >= retries || !isTransient(out)) return out
+    await wait(500 * (i + 1))
+  }
+}
+
 /** panggil /api/account?a=<aksi>. Cookie sesi ikut otomatis (HttpOnly, diatur server). */
-export async function acct(a, body) {
-  const r = await fetch('/api/account?a=' + a, {
-    method: body || a === 'logout' ? 'POST' : 'GET',
+export function acct(a, body) {
+  const post = !!body || a === 'logout'
+  return request('/api/account?a=' + a, {
+    method: post ? 'POST' : 'GET',
     headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' },
     body: body ? JSON.stringify(body) : a === 'logout' ? '{}' : undefined
-  })
-  const j = await r.json().catch(() => ({ ok: false, error: 'Respons server tidak valid' }))
-  return { http: r.status, ...j }
+  }, { retries: post ? 0 : 2, timeout: a === 'login' || a === 'resend' ? 30000 : 20000 }) // login dari perangkat kedua mengirim email dulu: butuh waktu lebih
 }
 export const logout = () => acct('logout')
 
@@ -29,11 +64,16 @@ export function loginCard({ brand = '', title = 'Masuk', lead = '', who = '', wh
   box.onsubmit = async (e) => {
     e.preventDefault()
     const err = $('#lg-err', box), btn = $('button', box)
-    btn.disabled = true; err.textContent = ''
-    const r = await acct('login', { email: $('#lg-em', box).value, password: $('#lg-pw', box).value })
+    if (btn.disabled) return
+    const label = btn.textContent
+    btn.disabled = true; btn.textContent = 'Memproses…'; err.textContent = ''
+    let r
+    try { r = await acct('login', { email: $('#lg-em', box).value, password: $('#lg-pw', box).value }) } catch { r = { ok: false, error: 'Terjadi kesalahan di browser. Muat ulang halaman lalu coba lagi.' } }
+    btn.textContent = label
     if (!r.ok) { err.textContent = r.error || 'Gagal masuk'; btn.disabled = false; return }
     $('#lg-pw', box).value = ''
     if (r.needCode) return codeStep(box, r, onDone) // akun sudah login di perangkat lain → minta kode dari email
+    btn.disabled = false
     onDone(r.account)
   }
   return box

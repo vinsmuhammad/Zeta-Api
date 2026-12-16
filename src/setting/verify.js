@@ -1,12 +1,9 @@
 // Halaman akun: dibuka dari link (/verify/<token>). Satu halaman untuk daftar akun (.daftar, dari tombol di email), login (.login), ganti password & ganti email.
 // Daftar / ganti password / ganti email: membuat atau memasukkan password, lalu bot menerapkannya. Login: isi email + password → website memeriksa bersama bot → bot memindahkan akun.
-import { $, h, esc, TOKEN } from './common.js'
+import { $, h, esc, TOKEN, request } from './common.js'
 
 const app = $('#app')
-const post = async (a, body) => {
-  const r = await fetch('/api/verify?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: JSON.stringify({ token: TOKEN, ...body }) })
-  return { http: r.status, ...(await r.json().catch(() => ({ ok: false, error: 'Respons server tidak valid' }))) }
-}
+const post = (a, body) => request('/api/verify?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: JSON.stringify({ token: TOKEN, ...body }) }, { timeout: 30000, retries: a === 'info' || a === 'status' ? 2 : 0 })
 const screen = (icon, title, text, cls = '', brand = '') => { app.innerHTML = ''; app.append(h(`<div class="center"><div class="card vcard ${cls}">${brand ? `<div class="brand">${esc(brand)}</div>` : ''}<div class="vicon">${icon}</div><h1>${esc(title)}</h1><p>${text}</p></div></div>`)) }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
