@@ -4,6 +4,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { applyHeaders, auditConfig, limited, clientIp } from './lib/security.js'
+import { trimCookies } from './lib/webauth.js'
+import config from './config.js'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const PUB = path.join(ROOT, 'public')
@@ -15,10 +17,12 @@ const MAX_BODY = { '/api/editor': 4.5 * 1048576, '/api/session': 4.5 * 1048576, 
 
 auditConfig()
 
-const server = http.createServer(async (req, res) => {
+// batas header Node bawaan 16 KB (di atasnya langsung 431 sebelum kode jalan). Dinaikkan supaya cookie menumpuk tetap sampai ke trimCookies() dan dibersihkan.
+const server = http.createServer({ maxHeaderSize: (Number(config.maxHeaderKB) || 64) * 1024 }, async (req, res) => {
   res.status = (c) => { res.statusCode = c; return res }
   res.json = (o) => { res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(o)) }
   applyHeaders(res)
+  trimCookies(req, res) // cookie menumpuk (penyebab HTTP 431) dibersihkan di sini
   try {
     let url
     try { url = new URL(req.url, 'http://x') } catch { return res.status(400).end() }

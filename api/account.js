@@ -97,7 +97,7 @@ async function handler(req, res) {
     if (browserOnly(req, res)) return
     if (await limited(req, res, 'ab', 600, 60)) return
     if (a === 'me') {
-      const acc = await currentAccount(req)
+      const acc = await currentAccount(req, res)
       return res.status(200).json({ ok: true, botName: config.BotName || 'Bot', dashboard: dashboardConfig(), loggedIn: !!acc, ...(acc ? { account: pub(acc) } : {}) })
     }
     if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' })

@@ -32,12 +32,12 @@ async function sessionFromToken(raw) {
 }
 // editor hanya boleh dipakai kalau (1) Bearer dari `open` valid DAN (2) cookie login browser masih berlaku DAN akunnya = pemilik link.
 // Cek cookie dilakukan di SETIAP permintaan, jadi logout / ganti akun langsung memutus akses.
-async function sessionFromAuth(req) {
+async function sessionFromAuth(req, res) {
   const a = verifyAuth(String(req.headers.authorization || '').replace(/^Bearer /, ''))
   if (!a) return { code: 'login' }
   const sess = await store.get('s:' + a.sid)
   if (!sess || sess.expires <= Date.now()) return { code: 'login' }
-  const acc = await currentAccount(req)
+  const acc = await currentAccount(req, res)
   if (!acc) return { code: 'login' }
   if (acc.number !== sess.number) return { code: 'mismatch' }
   return { sess }
@@ -60,7 +60,7 @@ async function handler(req, res) {
       if (!found.sess && !found.expired) { await sleep(350); found = await sessionFromToken(String(b.token || '')) } // jaga-jaga pembacaan sesaat gagal
       const sess = found.sess
       if (!sess) return res.status(404).json({ ok: false, code: found.expired ? 'expired' : 'missing', error: found.expired ? `Link sudah kedaluwarsa (berlaku ${config.sessionMinutes || 30} menit). Ketik perintahnya lagi di bot untuk meminta link baru.` : 'Link tidak ditemukan. Salin link secara utuh (jangan terpotong) atau ketik perintahnya lagi di bot untuk meminta link baru.' })
-      const acc = await currentAccount(req)
+      const acc = await currentAccount(req, res)
       const match = !!acc && acc.number === sess.number
       if (a === 'info') return res.status(200).json({ ok: true, botName: config.BotName || 'Bot', type: sess.type, kind: sess.kind, number: mask(sess.number), group: match ? sess.group?.name || '' : '', minutes: Math.ceil((sess.expires - Date.now()) / 60000), account: acc ? { number: mask(acc.number), match } : null })
       if (!acc) return res.status(401).json({ ok: false, code: 'login', error: 'Login dulu untuk membuka halaman ini.' })
@@ -68,7 +68,7 @@ async function handler(req, res) {
       return res.status(200).json({ ok: true, auth: signAuth({ sid: sess.sid, exp: Math.min(sess.expires, Date.now() + 2 * 3600_000) }) })
     }
 
-    const { sess, code } = await sessionFromAuth(req)
+    const { sess, code } = await sessionFromAuth(req, res)
     if (!sess) return res.status(code === 'mismatch' ? 403 : 401).json({ ok: false, code, error: code === 'mismatch' ? 'Akses ditolak: akun yang login berbeda dengan pemilik link ini.' : 'Sesi login habis. Login lagi, lalu buka ulang link dari bot.' })
 
     if (a === 'data') {
