@@ -20,7 +20,7 @@ import { smtpConfig, sendMail } from '../lib/mailer.js'
 import { buildCodeMail, deviceLabel } from '../lib/codemail.js'
 import { newToken, safeEqual } from '../lib/crypto.js'
 import { randomInt } from 'node:crypto'
-import { applyHeaders, browserOnly, limited, fail, clientIp, guarded } from '../lib/security.js'
+import { applyHeaders, browserOnly, limited, fail, clientIp, guarded, diagInfo } from '../lib/security.js'
 import { createHash } from 'node:crypto'
 
 const MAX_PASSWORD = 64
@@ -91,6 +91,12 @@ async function handler(req, res) {
       }
       if (b.action === 'remove') { await removeAccount(b.number); return res.status(200).json({ ok: true }) }
       return res.status(400).json({ ok: false, error: 'action tidak dikenal' })
+    }
+
+    // ---------- DIAGNOSA (GET / POST ?a=diag): hanya nama & ukuran header permintaan, tanpa isi ----------
+    if (a === 'diag') {
+      if (await limited(req, res, 'adiag', 60, 60)) return
+      return res.status(200).json(diagInfo(req))
     }
 
     // ---------- BROWSER ----------
