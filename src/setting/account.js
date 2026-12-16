@@ -5,6 +5,7 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const HTTP_ERR = {
+  431: 'Data cookie browser untuk situs ini terlalu besar sehingga ditolak server. Hapus cookie situs ini (Chrome: ikon di kiri address bar → Setelan situs → Hapus data), lalu muat ulang halaman.',
   403: 'Akses ditolak server (mungkin diblokir firewall / proteksi hosting).', 404: 'Alamat API tidak ditemukan di server.', 413: 'Data terlalu besar.',
   429: 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.', 500: 'Server sedang bermasalah.', 502: 'Server sedang sibuk.', 503: 'Server sedang tidak tersedia.', 504: 'Server terlalu lama merespons (timeout).'
 }
@@ -19,7 +20,23 @@ export const isTransient = (r) => !!r && !r.ok && (r.code === 'NETWORK' || r.cod
  *  - jaringan putus / timeout / balasan bukan JSON → { ok:false, code:'NETWORK'|'TIMEOUT'|'BAD_RESPONSE', error } dengan pesan yang jelas
  *  - retries: ulangi otomatis HANYA untuk permintaan yang aman diulang (GET / info). Login & kirim data tidak diulang otomatis.
  */
-export async function request(url, init = {}, { timeout = 20000, retries = 0 } = {}) {
+/** hapus semua cookie yang terbaca JavaScript untuk situs ini (semua path & domain). Mengembalikan jumlah nama cookie yang dicoba dihapus. */
+function clearReadableCookies() {
+  const names = document.cookie.split(';').map((c) => c.split('=')[0].trim()).filter(Boolean)
+  const parts = location.pathname.split('/').filter(Boolean)
+  const paths = ['/', ...parts.map((_, i) => '/' + parts.slice(0, i + 1).join('/'))]
+  const host = location.hostname, doms = ['', host, '.' + host]
+  for (const n of names) for (const pa of paths) for (const d of doms) document.cookie = `${n}=; Max-Age=0; Path=${pa}${d ? '; Domain=' + d : ''}`
+  return names.length
+}
+// HTTP 431 = header permintaan terlalu besar (cookie menumpuk). Ditolak platform SEBELUM sampai ke kode server, jadi harus dibereskan di browser:
+// hapus cookie yang bisa dijangkau JS lalu coba sekali lagi. (Cookie HttpOnly sesi login kecil & tidak ikut jadi masalah.)
+export async function request(url, init = {}, opt = {}) {
+  const r = await core(url, init, opt)
+  if (r.http === 431 && clearReadableCookies() > 0) return core(url, init, opt)
+  return r
+}
+async function core(url, init = {}, { timeout = 20000, retries = 0 } = {}) {
   for (let i = 0; ; i++) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout)
     let out
