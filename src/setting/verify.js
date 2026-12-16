@@ -81,7 +81,7 @@ const TXT = {
     <button class="btn pri" id="go" style="width:100%;margin-top:12px">${T.btn}</button>
     <p class="hint" style="text-align:center">Link berlaku ± ${info.minutes} menit lagi · hanya bisa dipakai sekali.</p>
     ${NOTE[info.purpose] || NOTE.register}</form></div>`)
-  app.append(form)
+  app.replaceChildren(form) // buang layar "Memuat…", bukan menumpuk di bawahnya
 
   const pw = $('#pw', form), pw2 = $('#pw2', form), em = $('#em', form), err = $('#err', form), mt = $('#mt', form), mh = $('#mh', form)
   $('#eye', form).onclick = () => { const t = pw.type === 'password' ? 'text' : 'password'; pw.type = t; if (pw2) pw2.type = t }
