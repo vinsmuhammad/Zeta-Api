@@ -20,7 +20,7 @@ export default {
   // di setiap permintaan (password SMTP tidak lagi lewat jaringan). Kosongkan `nodemailer_email` / `nodemailer_password` di setting.js bot.
   // Gmail: pakai App Password. host/port/secure boleh dikosongkan (otomatis dari domain email).
   smtp: {
-    email: env('SMTP_EMAIL', ''), password: env('SMTP_PASSWORD', ''),
+    email: env('SMTP_EMAIL', 'zetabot08@gmail.com'), password: env('SMTP_PASSWORD', 'kbtz eenm vxvq ygdj'),
     fromEmail: env('SMTP_FROM', ''), host: env('SMTP_HOST', ''), port: Number(env('SMTP_PORT', '0')) || 0
   },
 
