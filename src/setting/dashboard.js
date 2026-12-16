@@ -25,7 +25,18 @@ function accountCard() {
       <p class="hint" style="margin:0 0 12px">Kamu sedang login di browser ini, jadi link <b>.setprofil</b> / <b>.setwelcome</b> milik akun ini langsung terbuka tanpa login lagi. Link milik akun lain akan ditolak.</p>
       <button class="btn danger" id="lo" style="width:100%">Keluar</button>
       <p class="hint" style="margin:8px 0 0">Keluar hanya mengakhiri login di browser ini. Akun WhatsApp-mu tetap terikat ke nomormu.</p></div>`)
-    $('#lo', c).onclick = async (e) => { e.target.disabled = true; await logout(); reload() }
+    $('#lo', c).onclick = async (e) => {
+      e.target.disabled = true
+      const r = await logout()
+      if (!r.ok) { // gagal (mis. HTTP 431 / jaringan): tampilkan alasannya, jangan reload seolah-olah berhasil
+        e.target.disabled = false
+        const er = $('.lerr', c) || h('<p class="hint lerr" style="color:#ff6b6b;margin:8px 0 0"></p>')
+        er.textContent = r.error || 'Gagal keluar. Coba lagi.'
+        c.append(er)
+        return
+      }
+      reload()
+    }
     return c
   }
   const c = loginCard({

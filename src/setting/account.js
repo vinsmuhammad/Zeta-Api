@@ -100,7 +100,7 @@ export function loginCard({ brand = '', title = 'Masuk', lead = '', who = '', wh
 function codeStep(box, first, onDone) {
   let { ticket } = first
   box.innerHTML = `<div class="brand"></div><h1>Verifikasi email</h1>
-    <p>Akun ini sedang login di <b>perangkat lain</b>. Kami mengirim kode 6 digit ke <b>${esc(first.email)}</b> (cek juga folder Spam). Kalau kode benar, perangkat lain otomatis keluar.</p>
+    <p>Akun ini sedang login di <b>perangkat lain</b>. Kami mengirim kode 6 digit ke <b>${esc(first.email)}</b> (cek juga folder Spam). Kalau kode benar, browser ini ikut login dan perangkat lain tetap login.</p>
     <label class="f" for="lg-cd">Kode verifikasi</label>
     <input type="text" id="lg-cd" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="letter-spacing:.35em;text-align:center;font-size:20px" autofocus>
     <div class="err" id="lg-err" role="alert"></div>

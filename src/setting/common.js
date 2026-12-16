@@ -99,7 +99,12 @@ export async function boot(title, start) {
       screen(`<div class="card"><div class="brand">${esc(info.botName || '')}</div><h1>Akses ditolak</h1>
         <p>Link ini dibuat untuk akun <b>${esc(info.number)}</b>, sedangkan browser ini sedang login sebagai <b>${esc(info.account.number)}</b>. Beda akun, jadi tidak bisa dibuka.</p>
         <button class="btn pri" id="sw" style="width:100%">Keluar &amp; ganti akun</button><p class="hint">Keluar hanya mengakhiri login di browser ini. Akun WhatsApp-mu tidak berubah.</p></div>`)
-      $('#sw', app).onclick = async (e) => { e.target.disabled = true; await logout(); run() }
+      $('#sw', app).onclick = async (e) => {
+        e.target.disabled = true
+        const r = await logout()
+        if (!r.ok) { e.target.disabled = false; toast(r.error || 'Gagal keluar. Coba lagi.', true); return }
+        run()
+      }
       return
     }
     // akun cocok → langsung edit
@@ -114,7 +119,12 @@ export async function boot(title, start) {
       const bar = $('header.bar', app)
       if (bar) {
         const out = h(`<button class="btn sm" type="button" title="Keluar dari akun ${esc(info.account.number)} di browser ini">Keluar</button>`)
-        out.onclick = async () => { out.disabled = true; await logout(); location.reload() }
+        out.onclick = async () => {
+          out.disabled = true
+          const r = await logout()
+          if (!r.ok) { out.disabled = false; toast(r.error || 'Gagal keluar. Coba lagi.', true); return }
+          location.reload()
+        }
         bar.append(out)
       }
     } catch (x) { screen(`<div class="card"><h1>${esc(title)}</h1><p>${esc(x.message)}</p><button class="btn pri" id="rt" style="width:100%">Coba lagi</button></div>`); $('#rt', app).onclick = run }
