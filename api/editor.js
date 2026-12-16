@@ -8,7 +8,7 @@
 import config from '../config.js'
 import * as store from '../lib/store.js'
 import { open, isShortToken, normToken, signAuth, verifyAuth } from '../lib/crypto.js'
-import { currentAccount, maskNumber } from '../lib/webauth.js'
+import { currentAccount, maskNumber, sessionHash, accountBySession } from '../lib/webauth.js'
 import { sanitizeDesign, designImages, LIMITS } from '../src/setting/cardrender.js'
 import { applyHeaders, browserOnly, limited, fail, guarded } from '../lib/security.js'
 import { sniffImage } from './session.js'
@@ -37,7 +37,7 @@ async function sessionFromAuth(req, res) {
   if (!a) return { code: 'login' }
   const sess = await store.get('s:' + a.sid)
   if (!sess || sess.expires <= Date.now()) return { code: 'login' }
-  const acc = await currentAccount(req, res)
+  const acc = (await currentAccount(req, res)) || (req.method === 'POST' ? await accountBySession(a.w) : null)
   if (!acc) return { code: 'login' }
   if (acc.number !== sess.number) return { code: 'mismatch' }
   return { sess }
@@ -65,7 +65,7 @@ async function handler(req, res) {
       if (a === 'info') return res.status(200).json({ ok: true, botName: config.BotName || 'Bot', type: sess.type, kind: sess.kind, number: mask(sess.number), group: match ? sess.group?.name || '' : '', minutes: Math.ceil((sess.expires - Date.now()) / 60000), account: acc ? { number: mask(acc.number), match } : null })
       if (!acc) return res.status(401).json({ ok: false, code: 'login', error: 'Login dulu untuk membuka halaman ini.' })
       if (!match) return res.status(403).json({ ok: false, code: 'mismatch', error: 'Akses ditolak: link ini milik akun lain.' })
-      return res.status(200).json({ ok: true, auth: signAuth({ sid: sess.sid, exp: Math.min(sess.expires, Date.now() + 2 * 3600_000) }) })
+      return res.status(200).json({ ok: true, auth: signAuth({ sid: sess.sid, w: sessionHash(req), exp: Math.min(sess.expires, Date.now() + 2 * 3600_000) }) })
     }
 
     const { sess, code } = await sessionFromAuth(req, res)
