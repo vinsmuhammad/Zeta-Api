@@ -6,7 +6,12 @@
   'use strict'
   const box = () => document.querySelector('[data-boot]')
   const KEY = 'zeta_rl'
-  const tries = () => { try { return Number(sessionStorage.getItem(KEY) || 0) } catch { return 9 } }
+  // Hanya aset MILIK situs ini yang diperhatikan. Ekstensi browser (mode gelap, password manager, dll.) menyisipkan stylesheet / skrip
+  // dari origin lain yang bisa gagal atau tidak terbaca; itu bukan urusan kita dan TIDAK boleh memicu muat ulang.
+  const own = (u) => { try { return new URL(u, location.href).origin === location.origin } catch { return false } }
+  // penghitung muat-ulang-otomatis: maks 2x dalam 2 menit (tidak di-reset begitu halaman tampil, supaya tidak mungkin berulang tanpa akhir)
+  const read = () => { try { const o = JSON.parse(sessionStorage.getItem(KEY) || 'null'); return o && Date.now() - o.t < 120000 ? o : { n: 0, t: Date.now() } } catch { return { n: 9, t: Date.now() } } }
+  const tries = () => read().n
   const say = (msg, button) => {
     const b = box(); if (!b) return false
     const p = b.querySelector('p'), sp = b.querySelector('.spin'), btn = b.querySelector('button')
@@ -18,7 +23,7 @@
   // muat ulang otomatis maksimal 2x per sesi (cegah loop kalau server memang mati)
   const autoReload = () => {
     const n = tries(); if (n >= 2) return false
-    try { sessionStorage.setItem(KEY, String(n + 1)) } catch { return false }
+    try { sessionStorage.setItem(KEY, JSON.stringify({ n: n + 1, t: read().t })) } catch { return false }
     say('Koneksi terganggu, memuat ulang…')
     setTimeout(() => location.reload(), 1200 * (n + 1)); return true
   }
@@ -26,13 +31,16 @@
   // CSS / JS gagal dimuat (error resource tidak bubbling → pakai capture)
   addEventListener('error', (e) => {
     const t = e.target
-    if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) { if (!autoReload()) say('Sebagian halaman gagal dimuat. Periksa koneksi internetmu.', true) }
+    if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+      if (!own(t.src || t.href)) return
+      if (!autoReload()) say('Sebagian halaman gagal dimuat. Periksa koneksi internetmu.', true)
+    }
     else if (box()) say('Terjadi kesalahan saat memuat halaman' + (e.message ? ` (${String(e.message).slice(0, 80)})` : '') + '.', true)
   }, true)
   // <link> CSS di <head> bisa gagal SEBELUM skrip ini terpasang (eventnya terlewat). Setelah semua aset selesai dimuat, stylesheet yang gagal
   // terdeteksi dari cssRules yang tidak terbaca (file satu asal, jadi stylesheet normal selalu terbaca).
   addEventListener('load', () => {
-    try { for (const s of document.styleSheets) if (s.href) { try { void s.cssRules } catch { if (!autoReload()) say('Tampilan halaman gagal dimuat. Periksa koneksi internetmu.', true); break } } } catch {}
+    try { for (const s of document.styleSheets) if (s.href && own(s.href)) { try { void s.cssRules } catch { if (!autoReload()) say('Tampilan halaman gagal dimuat. Periksa koneksi internetmu.', true); break } } } catch {}
   })
   addEventListener('unhandledrejection', () => { if (box()) say('Terjadi kesalahan saat memuat halaman.', true) })
 
@@ -42,7 +50,4 @@
   // jam pengaman: aplikasi belum menggantikan layar "Memuat…"
   setTimeout(() => { say('Masih memuat… koneksi sepertinya lambat.') }, 8000)
   setTimeout(() => { say('Halaman belum bisa dimuat. Periksa koneksi internetmu lalu muat ulang.', true) }, 25000)
-  // aplikasi berhasil tampil → reset penghitung muat-ulang-otomatis
-  const ok = setInterval(() => { if (!box()) { clearInterval(ok); try { sessionStorage.removeItem(KEY) } catch {} } }, 500)
-  setTimeout(() => clearInterval(ok), 60000)
 })()
