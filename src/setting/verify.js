@@ -3,7 +3,7 @@
 import { $, h, esc, TOKEN, request } from './common.js'
 
 const app = $('#app')
-const post = (a, body) => request('/api/verify?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: JSON.stringify({ token: TOKEN, ...body }) }, { timeout: 30000, retries: a === 'info' || a === 'status' ? 2 : 0 })
+const post = (a, body) => request('/api/verify?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: JSON.stringify({ token: TOKEN, ...body }) }, a === 'info' || a === 'status' ? { timeout: 8000, retries: 2 } : { timeout: 30000 })
 const screen = (icon, title, text, cls = '', brand = '') => { app.innerHTML = ''; app.append(h(`<div class="center"><div class="card vcard ${cls}">${brand ? `<div class="brand">${esc(brand)}</div>` : ''}<div class="vicon">${icon}</div><h1>${esc(title)}</h1><p>${text}</p></div></div>`)) }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -37,11 +37,8 @@ const TXT = {
 ;(async () => {
   let info
   // 404 / 410 = jawaban pasti dari server (link memang tidak ada / sudah dipakai). Selain itu (jaringan, 429, 5xx) bersifat sementara → coba lagi otomatis.
-  for (let i = 0; i < 3; i++) {
-    try { info = await post('info', {}) } catch { info = { ok: false, http: 0, error: 'Tidak bisa menghubungi server. Periksa koneksi internetmu.' } }
-    if (info.ok || info.http === 404 || info.http === 410) break
-    await wait(1200 * (i + 1))
-  }
+  // request yang menggantung diputus tiap 8 dtk lalu diulang (maks 3x, ± 26 dtk)
+  try { info = await post('info', {}) } catch { info = { ok: false, http: 0, error: 'Tidak bisa menghubungi server. Periksa koneksi internetmu.' } }
   const T0 = TXT[info.purpose] || TXT.register
   if (info.botName) document.title = `${info.botName} · ${T0.title}`
   if (!info.ok) {
