@@ -28,7 +28,7 @@ window.UTBoard = (() => {
     stops.forEach(([offset, color]) => svg('stop', { offset, 'stop-color': color }, g))
   }
   function drawTiles() {
-    const tints = ['#efe2bf', '#d9bd85', '#b9bf95', '#dca987']
+    const tints = ['#f4ead0', '#dcc58e', '#efe0b8', '#d3b47c']
     for (let n = 1; n <= 100; n++) {
       const [x, y] = xy(n)
       svg('rect', { x: x - 5, y: y - 5, width: 10, height: 10, fill: tints[(n + Math.floor((n - 1) / 10) * 2) % 4], stroke: '#6b5132', 'stroke-width': .22 }, root)
@@ -36,23 +36,22 @@ window.UTBoard = (() => {
       svg('path', { d: `M${x - 4.4 + w(3)} ${y - 4.4 + w(5)}L${x + 4.4 + w(7)} ${y - 4.4 + w(2)}L${x + 4.4 + w(11)} ${y + 4.4 + w(13)}L${x - 4.4 + w(17)} ${y + 4.4 + w(19)}Z`, fill: 'none', stroke: '#6b5132', 'stroke-opacity': .35, 'stroke-width': .18 }, root)
       svg('text', { x: x - 4, y: y - 1.8, 'font-size': 2.8, 'font-family': 'Klub, Georgia, serif', fill: '#4a3620' }, root).textContent = n
     }
-    svg('text', { x: xy(100)[0], y: xy(100)[1] + 3.6, 'font-size': 2.3, 'font-weight': 800, 'text-anchor': 'middle', fill: '#c0392b' }, root).textContent = 'FINIS'
+    svg('text', { x: xy(100)[0], y: xy(100)[1] + 3.6, 'font-size': 3.6, 'font-weight': 800, 'text-anchor': 'middle', fill: '#c0392b' }, root).textContent = 'FINIS'
   }
   function drawLadder(from, to) {
     const a = xy(from), b = xy(to), dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy)
     const px = (-dy / len) * 1.9, py = (dx / len) * 1.9
     const g = svg('g', { 'stroke-linecap': 'round' }, root)
     const line = (x1, y1, x2, y2, stroke, w, extra) => svg('line', { x1, y1, x2, y2, stroke, 'stroke-width': w, ...extra }, g)
-    for (const s of [1, -1]) line(a[0] + px * s + .8, a[1] + py * s + 1, b[0] + px * s + .8, b[1] + py * s + 1, '#000', 1.3, { 'stroke-opacity': .22 })
-    for (let d = 2; d < len - 1; d += 3) {
-      const x = a[0] + (dx * d) / len, y = a[1] + (dy * d) / len
-      line(x + px, y + py, x - px, y - py, '#8a5418', 1)
-      line(x + px, y + py - .25, x - px, y - py - .25, '#e0a458', .35)
+    const j = (k) => Math.sin(k * 12.9 + from * 4.7) * .32
+    const rail = (side, o, stroke, w, extra) => svg('path', { d: `M${a[0] + px * side + o} ${a[1] + py * side + o}Q${(a[0] + b[0]) / 2 + px * (side + j(side + 2)) + o} ${(a[1] + b[1]) / 2 + py * (side + j(side + 2)) + o} ${b[0] + px * side * .9 + o} ${b[1] + py * side * .9 + o}`, fill: 'none', stroke, 'stroke-width': w, ...extra }, g)
+    for (const side of [1, -1]) rail(side, .9, '#000', 1.3, { 'stroke-opacity': .2 })
+    for (let d = 2, n = 0; d < len - 1; d += 3.1 + j(n), n++) {
+      const x = a[0] + (dx * d) / len, y = a[1] + (dy * d) / len, t = j(n * 3) * .9, ux = (dx / len) * t, uy = (dy / len) * t
+      line(x + px * 1.2 + ux, y + py * 1.2 + uy, x - px * 1.2 - ux, y - py * 1.2 - uy, '#4e2d10', 1.15)
+      line(x + px + ux, y + py + uy, x - px - ux, y - py - uy, n % 3 ? '#b5793a' : '#99602b', .7)
     }
-    for (const s of [1, -1]) {
-      line(a[0] + px * s, a[1] + py * s, b[0] + px * s, b[1] + py * s, '#6e3f10', 1.4)
-      line(a[0] + px * s - .2, a[1] + py * s - .2, b[0] + px * s - .2, b[1] + py * s - .2, '#c98a3c', .55)
-    }
+    for (const side of [1, -1]) { rail(side, 0, '#4e2d10', 1.6); rail(side, -.1, '#a86c31', .9); rail(side, -.25, '#d9a866', .2, { 'stroke-dasharray': '5 2 9 3' }) }
     ladders.set(from, { a, b, len })
   }
   const SKINS = [['#66753b', '#333d1c', '#cdb45f'], ['#a4512f', '#552514', '#e0b57a'], ['#6f4a5c', '#372230', '#c9a3a8'], ['#46706a', '#1f3834', '#b9c9a4']]
@@ -60,17 +59,30 @@ window.UTBoard = (() => {
     const a = xy(from), b = xy(to), dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy)
     const nx = -dy / len, ny = dx / len, wave = Math.min(5.5, len * .2)
     const [main, dark, spot] = SKINS[i % SKINS.length]
-    const at = (k) => { const s = Math.sin(k * Math.PI * (len > 30 ? 3 : 2)) * wave * Math.sin(k * Math.PI) ** .5; return [a[0] + dx * k + nx * s, a[1] + dy * k + ny * s] }
-    const g = svg('g', {}, root), count = Math.round(len * 1.7), segs = []
-    for (let n = count; n >= 0; n--) { // dari ekor ke kepala supaya sisik menumpuk
-      const k = n / count, [x, y] = at(k), r = 1.9 * (1 - k * .78)
-      const seg = svg('g', { transform: `translate(${x} ${y})` }, g)
-      svg('circle', { r: r + .28, fill: dark }, seg)
-      svg('circle', { r, fill: main }, seg)
-      svg('circle', { cx: -r * .25, cy: -r * .3, r: r * .4, fill: '#fff', opacity: .16 }, seg)
-      if (n % 5 === 2) svg('circle', { r: r * .62, fill: spot, stroke: dark, 'stroke-width': .25 }, seg)
-      segs[n] = { seg, x, y, k }
+    const freq = [2.6, 1.7, 3.3, 2.1][i % 4], bend = [1, -1.25, .8, -1][i % 4]
+    const at = (k) => { const s = (Math.sin(k * Math.PI * freq) * wave * bend + Math.sin(k * 11 + i * 2) * .5) * Math.sin(k * Math.PI) ** .6; return [a[0] + dx * k + nx * s, a[1] + dy * k + ny * s] }
+    const g = svg('g', { 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, root), N = 70
+    const pts = Array.from({ length: N + 1 }, (_, n) => { const k = n / N, p = at(k), q = at(Math.min(1, k + .004)), o = at(Math.max(0, k - .004)), l = Math.hypot(q[0] - o[0], q[1] - o[1]); return { k, x: p[0], y: p[1], ux: -(q[1] - o[1]) / l, uy: (q[0] - o[0]) / l } })
+    const shade = svg('path', { fill: '#2a1a0a', opacity: .22, transform: 'translate(.7 1)' }, g)
+    const skin = svg('path', { fill: main, stroke: dark, 'stroke-width': .45 }, g)
+    const belly = svg('path', { fill: 'none', stroke: spot, 'stroke-width': .5, opacity: .7 }, g)
+    const marks = svg('path', { fill: i % 2 ? spot : dark, stroke: dark, 'stroke-width': .2 }, g)
+    const scales = svg('path', { fill: 'none', stroke: dark, 'stroke-width': .16, opacity: .6 }, g)
+    const bulge = (c) => {
+      const R = (p) => (2.1 * (1 - p.k) ** .65 + .15) * (1 + 1.1 * Math.max(0, 1 - Math.abs(p.k - c) / .09))
+      const P = (p, m) => `${(p.x + p.ux * R(p) * m).toFixed(2)} ${(p.y + p.uy * R(p) * m).toFixed(2)}`
+      const d = 'M' + pts.map((p) => P(p, 1)).concat(pts.map((p) => P(p, -1)).reverse()).join('L') + 'Z'
+      skin.setAttribute('d', d); shade.setAttribute('d', d)
+      belly.setAttribute('d', 'M' + pts.slice(3, -6).map((p) => P(p, -.55)).join('L'))
+      let m = '', sc = ''
+      for (let n = 4; n < N - 6; n++) {
+        const p = pts[n]
+        if (n % (5 + (i % 2)) === 0) m += `M${P(pts[n - 2], .1)}L${P(p, .8)}L${P(pts[n + 2], .1)}L${P(p, -.3)}Z`
+        else if (n % 2) sc += `M${P(p, .75)}Q${P(pts[n + 1], .35)} ${P(p, 0)}`
+      }
+      marks.setAttribute('d', m); scales.setAttribute('d', sc)
     }
+    bulge(9)
     const [hx, hy] = at(0), [ix, iy] = at(.06)
     const angle = (Math.atan2(hy - iy, hx - ix) * 180) / Math.PI
     const head = svg('g', { transform: `translate(${hx} ${hy}) rotate(${angle})` }, root)
@@ -94,7 +106,7 @@ window.UTBoard = (() => {
       inner.setAttribute('transform', `scale(${1 + k * .7})`)
       tongue.style.opacity = k > .1 ? 0 : ''
     }
-    snakes.set(from, { segs, open, at, head: [hx, hy], tail: at(1), color: main })
+    snakes.set(from, { bulge, open, at, head: [hx, hy], tail: at(1), color: main })
   }
   function makePawn(i) {
     const g = svg('g', { class: 'hide' }, root), shadow = svg('ellipse', { rx: 2.8, ry: .9, fill: '#000', opacity: .3 }, g)
@@ -173,9 +185,8 @@ window.UTBoard = (() => {
     burst(hx, hy, s.color, 16, 8)
     root.classList.add('quake'); setTimeout(() => root.classList.remove('quake'), 350)
     for (let n = 0; n < 4; n++) S.gulp(n * .35)
-    const bulge = (c) => s.segs.forEach((q) => q.seg.setAttribute('transform', `translate(${q.x} ${q.y}) scale(${1 + 1.1 * Math.max(0, 1 - Math.abs(q.k - c) / .09)})`))
-    await tween(1400, (k) => bulge(k * 1.08)) // benjolan turun di badan ular
-    bulge(9)
+    await tween(1400, (k) => s.bulge(k * 1.08)) // benjolan turun di badan ular
+    s.bulge(9)
     p.pos = to
     const [tx, ty] = s.tail, [ex, ey] = spot(i, to)
     p.g.classList.remove('hide')

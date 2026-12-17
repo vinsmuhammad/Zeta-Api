@@ -152,3 +152,22 @@ button:not(#board button):active { translate: 0 2px; box-shadow: none }
 .endcard p { color: #6f6148 } .win h2 { color: #7d5a17 }
 #promo button { border-color: #c9a45c; box-shadow: 0 3px 0 #0006 }
 @keyframes float { 50% { translate: 0 -8px } }
+
+/* ===== rombak: buku turnamen (halaman terang, papan hijau-krem) ===== */
+body { background: #eee8d8; color: #22251f }
+header { border-bottom: 4px solid #22251f }
+h1 { font-size: 34px }
+#board { box-shadow: 0 0 0 3px #eee8d8, 0 0 0 6px #22251f, 8px 8px 0 6px #22251f33 }
+#board button { background: #f3ecd2 }
+#board button.d { background: #5f7a55 }
+#board button::before, #board button[data-file]:not(.to)::after { color: #3f5538 }
+#board button.d::before, #board button.d[data-file]:not(.to)::after { color: #f3ecd2 }
+.pc.w svg { fill: #fffaf0; stroke: #1d1d1a; stroke-width: 1.9 }
+.pc.b svg { fill: #2a2b27; stroke: #0c0c0a; stroke-width: 1.9 }
+.pc.b .ln { stroke: #e8e2cc } .pc svg { filter: drop-shadow(1px 2px 0 #0004) }
+.name { background: none; color: inherit; border: 0; border-bottom: 2px solid #22251f55; border-radius: 0; font-size: 20px }
+.name.turn { border-color: #a63a2b; box-shadow: none; color: #a63a2b }
+.card { background: none; border: 0; border-top: 2px solid #22251f; border-radius: 0; box-shadow: none; padding: 10px 0; color: #22251f }
+button, input, .card input, .card button { background: #fffaf0; color: #22251f; border: 2px solid #22251f; border-radius: 2px }
+.pri, .card .pri { background: #a63a2b; color: #fffaf0; border-color: #22251f }
+small, #role, .card small { color: #5c6054 }
