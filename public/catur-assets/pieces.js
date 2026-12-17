@@ -15,7 +15,7 @@ window.CaturPieces = (() => {
   const defs = document.createElementNS(NS, 'svg')
   defs.setAttribute('width', '0'); defs.setAttribute('height', '0'); defs.setAttribute('class', 'defs'); defs.setAttribute('aria-hidden', 'true')
   const grad = (id, a, b, c) => `<linearGradient id="${id}" x1="0" x2="1" y1="0" y2=".35"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`
-  defs.innerHTML = '<defs>' + grad('cw', '#fffdf4', '#f1dfb8', '#a8895a') + grad('cb', '#6d6f7a', '#2b2c33', '#0b0b0e') + '</defs>'
+  defs.innerHTML = '<defs>' + grad('cw', '#f8edcf', '#e6cf9c', '#b39460') + grad('cb', '#6a4a37', '#3a2619', '#1c100a') + '</defs>'
   document.body.append(defs)
   return { svg: (k) => `<svg viewBox="0 0 45 45">${SHAPE[k]}${base}</svg>` }
 })()

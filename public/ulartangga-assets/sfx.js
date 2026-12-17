@@ -29,7 +29,7 @@ window.UTSfx = (() => {
   function tone(f, f2, dur, t = 0, type = 'sine', vol = .3) {
     if (!ready()) return
     const o = ac.createOscillator(), at = ac.currentTime + t
-    o.type = type
+    o.type = type === 'sine' ? 'sine' : 'triangle'
     o.frequency.setValueAtTime(f, at)
     o.frequency.exponentialRampToValueAtTime(f2, at + dur)
     env(o, at, dur, vol); o.start(at); o.stop(at + dur + .02)
@@ -47,9 +47,9 @@ window.UTSfx = (() => {
     get muted() { return muted },
     toggle() { muted = !muted; try { localStorage.setItem('ut-mute', muted ? '1' : '0') } catch {} return muted },
     shake() { for (let i = 0; i < 7; i++) noise(2600 - i * 90, 1500, .045, i * .06, .35, 3) },
-    clack(power = 1) { noise(1900, 700, .07, 0, .5 * power, 2); tone(220, 90, .09, 0, 'triangle', .35 * power) },
-    hop(n = 0) { tone(330 + n * 30, 620 + n * 30, .11, 0, 'triangle', .2); noise(500, 200, .06, .17, .2) },
-    rung(n = 0) { tone(440 * 2 ** (n / 12), 470 * 2 ** (n / 12), .12, 0, 'square', .12); noise(1200, 800, .04, 0, .15, 4) },
+    clack(power = 1) { const j = .9 + Math.random() * .2; noise(2400 * j, 1100, .025, 0, .6 * power, 2); tone(420 * j, 380 * j, .07, 0, 'sine', .3 * power); tone(1150 * j, 1100 * j, .03, 0, 'sine', .12 * power) },
+    hop(n = 0) { const f = 300 + n * 28; tone(f, f * .96, .1, .17, 'sine', .3); tone(f * 3.9, f * 3.8, .03, .17, 'sine', .1); noise(2200, 900, .02, .17, .35, 2) },
+    rung(n = 0) { const f = 392 * 2 ** (n / 12); tone(f, f, .16, 0, 'sine', .28); tone(f * 3.93, f * 3.93, .04, 0, 'sine', .09); noise(1800, 1000, .018, 0, .2, 3) },
     top() { [660, 880, 1320].forEach((f, i) => tone(f, f, .22, i * .08, 'triangle', .22)) },
     hiss() { noise(5200, 7500, .8, 0, .28, 1.5) },
     chomp() { noise(900, 200, .16, 0, .7); tone(150, 50, .22, 0, 'sawtooth', .35) },

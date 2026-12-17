@@ -123,3 +123,32 @@ body { background: radial-gradient(circle at 50% 0, #2a2017, #0b0b0c 60%) fixed 
 .name.side-w::before { background: linear-gradient(135deg, #fff, #cbb083) }
 .name.side-b::before { background: linear-gradient(135deg, #6d6f7a, #0b0b0e); box-shadow: 0 0 0 1px #888 }
 .name.turn { border-color: #ffd45e; box-shadow: 0 0 12px #ffb02066 }
+
+/* ===== tema meja klub: kayu, kertas, tinta, kuningan (dipakai juga oleh ular tangga) ===== */
+@font-face { font-family: Klub; src: url(/fonts/CrimsonText-Bold.ttf); font-display: swap }
+body { background: #1f2a24 repeating-linear-gradient(45deg, #ffffff05 0 1px, #0000 1px 3px) fixed; color: #ece3cf }
+h1, .name, .card b, .endcard h2, .endcard strong, .chip { font-family: Klub, Georgia, serif; letter-spacing: .01em }
+h1 { font-size: 26px }
+header { border-bottom: 3px double #b8975a80; padding-bottom: 8px }
+.card { background: #efe6d0; color: #2c2318; border: 1px solid #b9a67c; border-radius: 4px 6px 5px 3px; box-shadow: 2px 3px 0 #0005 }
+.card small, .card #moves, #chat .sys { color: #6f6148 }
+#moves { font-family: Klub, Georgia, serif; font-size: 15px }
+button, input { background: #2b382f; border: 1px solid #7d6b45; border-radius: 5px }
+.card input, .card button { background: #fbf6e8; color: #2c2318 }
+button:not(#board button) { box-shadow: 0 2px 0 #0006 }
+button:not(#board button):active { translate: 0 2px; box-shadow: none }
+:focus-visible { outline: 2px solid #e3bd6f; outline-offset: 2px }
+.pri, .card .pri { background: #c9a45c; color: #20180c; border-color: #e6cb8f }
+#board { box-shadow: 0 0 0 1px #1a0f07, 0 0 0 9px #5a371f, 0 0 0 10px #b8975a, 0 0 0 11px #2a180c, 0 14px 24px 9px #0007 }
+#board button { background: #e4d0a6 repeating-linear-gradient(92deg, #7a50200d 0 2px, #0000 2px 7px) }
+#board button.d { background: #8c6141 repeating-linear-gradient(88deg, #2a150826 0 2px, #0000 2px 6px) }
+#board button::before, #board button[data-file]:not(.to)::after { font-family: Klub, Georgia, serif }
+.pc.w svg { stroke: #4a3618 } .pc.b svg { stroke: #120b07 } .pc.b .ln { stroke: #a8957c }
+.pc.sel.t-q i, .pc.sel.t-k i { filter: drop-shadow(0 6px 3px #0008) }
+.name { background: #18211c; border-color: #5d5033; border-radius: 5px; font-size: 16px }
+.name.turn { border-color: #e3bd6f; box-shadow: inset 4px 0 0 #e3bd6f }
+.end.win, .end.lose, .end { background: #101712ee }
+.endcard, .win .endcard { background: #efe6d0; color: #2c2318; border: 6px double #9b7b40; border-radius: 6px; box-shadow: 0 20px 40px #0008 }
+.endcard p { color: #6f6148 } .win h2 { color: #7d5a17 }
+#promo button { border-color: #c9a45c; box-shadow: 0 3px 0 #0006 }
+@keyframes float { 50% { translate: 0 -8px } }

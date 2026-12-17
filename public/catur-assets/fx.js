@@ -21,7 +21,7 @@ window.CaturFX = (() => {
     raf = list.length || aura ? requestAnimationFrame(frame) : 0
   }
   const add = (ms, delay, draw) => { list.push({ t0: performance.now() + delay, ms, draw }); raf ||= requestAnimationFrame(frame) }
-  const glow = (color, blur = .25) => { c.shadowColor = color; c.shadowBlur = blur * S }
+  const glow = (color, blur = .25) => { c.shadowColor = '#1a0f0799'; c.shadowBlur = blur * S * .3; c.shadowOffsetY = 2 }
   const disc = (x, y, r, fill) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, TAU); c.fillStyle = fill; c.fill() }
   const soft = (x, y, r, color) => { const g = c.createRadialGradient(x, y, 0, x, y, Math.max(1, r)); g.addColorStop(0, color); g.addColorStop(1, 'transparent'); disc(x, y, r, g) }
   const star = (x, y, r, color) => { c.beginPath(); c.moveTo(x, y - r); for (const [u, v] of [[r, 0], [0, r], [-r, 0], [0, -r]]) c.quadraticCurveTo(x, y, x + u, y + v); c.fillStyle = color; c.fill() }
@@ -30,7 +30,7 @@ window.CaturFX = (() => {
     c.globalAlpha = 1 - t; c.strokeStyle = color; c.lineWidth = S * .14 * (1 - t) + 1; glow(color)
     c.beginPath(); c.ellipse(x * S, y * S, S * size * out(t), S * size * out(t) * .6, 0, 0, TAU); c.stroke()
   })
-  const flash = (x, y, color, delay = 0, size = 1.3) => add(320, delay, (t) => { c.globalAlpha = 1 - t; c.globalCompositeOperation = 'lighter'; soft(x * S, y * S, S * size * (.4 + out(t)), color) })
+  const flash = (x, y, color, delay = 0, size = 1.3) => add(320, delay, (t) => { c.globalAlpha = 1 - t; soft(x * S, y * S, S * size * (.4 + out(t)), color) })
   function dust(x, y, delay = 0, n = 10) {
     const p = Array.from({ length: n }, () => [rnd(-.8, .8), rnd(-.3, .05), rnd(.08, .2)])
     add(650, delay, (t) => { c.globalAlpha = .65 * (1 - t); for (const [dx, dy, r] of p) soft((x + dx * out(t)) * S, (y + .32 + dy * out(t)) * S, r * S * (1 + t), '#e8d3ac') })
@@ -76,7 +76,7 @@ window.CaturFX = (() => {
   }
   function bolts(x, y, delay) {
     add(420, delay, () => {
-      c.strokeStyle = '#f3dcff'; c.lineWidth = S * .035; glow('#b44bff', .3); c.globalAlpha = rnd(.4, 1)
+      c.strokeStyle = '#f1e3d6'; c.lineWidth = S * .035; glow('#7d5670', .3); c.globalAlpha = rnd(.4, 1)
       for (let i = 0; i < 6; i++) {
         const a = i * TAU / 6 + rnd(-.3, .3)
         c.beginPath(); c.moveTo(x * S, y * S)
@@ -99,17 +99,17 @@ window.CaturFX = (() => {
   function crown(x, y, delay) {
     add(1150, delay, (t) => {
       const drop = out(Math.min(1, t / .35)), s = S * (1.4 - .65 * drop)
-      c.translate(x * S, (y - 1.8 + 1.35 * drop) * S); c.globalAlpha = t < .8 ? Math.min(1, t * 6) : (1 - t) / .2; glow('#ffb020', .4)
+      c.translate(x * S, (y - 1.8 + 1.35 * drop) * S); c.globalAlpha = t < .8 ? Math.min(1, t * 6) : (1 - t) / .2; glow('#a8802f', .4)
       const g = c.createLinearGradient(0, -s / 2, 0, s / 2); g.addColorStop(0, '#fff3b0'); g.addColorStop(1, '#d99000')
       c.beginPath();[[-.5, .3], [-.55, -.25], [-.25, .02], [0, -.45], [.25, .02], [.55, -.25], [.5, .3]].forEach(([u, v], i) => c[i ? 'lineTo' : 'moveTo'](u * s, v * s)); c.closePath()
       c.fillStyle = g; c.fill(); c.strokeStyle = '#7a4d00'; c.lineWidth = s * .03; c.stroke()
       for (const [u, v] of [[-.55, -.25], [0, -.45], [.55, -.25]]) disc(u * s, v * s, s * .07, '#fff3b0')
-      for (const u of [-.25, 0, .25]) disc(u * s, s * .18, s * .055, u ? '#3aa0ff' : '#e5383b')
+      for (const u of [-.25, 0, .25]) disc(u * s, s * .18, s * .055, u ? '#3f6377' : '#9c3328')
     })
     add(900, delay + 350, (t) => { // segel emas berputar
-      c.translate(x * S, y * S); c.scale(1, .6); c.rotate(t * 3); c.globalAlpha = 1 - t * t; c.strokeStyle = '#ffd45e'; glow('#ffb020'); c.lineWidth = S * .05
+      c.translate(x * S, y * S); c.scale(1, .6); c.rotate(t * 3); c.globalAlpha = 1 - t * t; c.strokeStyle = '#d9b56a'; glow('#a8802f'); c.lineWidth = S * .05
       for (const r of [.55, .9]) { c.beginPath(); c.arc(0, 0, r * S * out(Math.min(1, t * 2.5)), 0, TAU); c.stroke() }
-      for (let i = 0; i < 12; i++) { c.rotate(TAU / 12); c.fillStyle = '#ffd45e'; c.fillRect(S * .65 * out(Math.min(1, t * 2.5)), -S * .025, S * .18, S * .05) }
+      for (let i = 0; i < 12; i++) { c.rotate(TAU / 12); c.fillStyle = '#d9b56a'; c.fillRect(S * .65 * out(Math.min(1, t * 2.5)), -S * .025, S * .18, S * .05) }
     })
   }
   // ----- aura bidak yang dipilih -----
@@ -121,7 +121,7 @@ window.CaturFX = (() => {
       if (p >= .7) { const k = (p - .7) / .3; c.globalAlpha = .8 * (1 - k); for (const d of [-1, -.55, .55, 1]) soft(X + d * S * (.2 + .35 * out(k)), Y + S * .34, S * .1 * (1 + k), '#f1ddb8') }
       return
     }
-    const color = { n: '#7dffb0', b: '#8fd3ff', q: '#d57bff', k: '#ffd45e' }[kind]
+    const color = { n: '#9db38a', b: '#a9bfc4', q: '#b08a9e', k: '#d9b56a' }[kind]
     c.globalAlpha = .55; soft(X, Y + S * .15, S * .6, color); c.globalAlpha = 1; glow(color, .2)
     for (let i = 0; i < 6; i++) {
       const a = t * (kind === 'q' ? 3.2 : 1.5) + i * TAU / 6
@@ -165,7 +165,7 @@ window.CaturFX = (() => {
     el.classList.add('moving')
     setTimeout(() => el.classList.remove('moving'), ms)
     // jejak cahaya mengikuti jalur asli
-    const color = { p: '#fff1cf', n: '#7dffb0', b: '#8fd3ff', r: '#ffb066', q: '#d57bff', k: '#ffd45e' }[kind]
+    const color = { p: '#fff1cf', n: '#9db38a', b: '#a9bfc4', r: '#c58b5c', q: '#b08a9e', k: '#d9b56a' }[kind]
     add(ms + 250, 0, (t) => {
       const head = t * (ms + 250) / ms
       c.strokeStyle = color; c.lineCap = 'round'; glow(color, .2)
@@ -189,10 +189,10 @@ window.CaturFX = (() => {
     const g = el.firstChild, x = pos[0] + .5, y = pos[1] + .5
     const die = (frames, duration) => g.animate(frames, { duration, delay: hit, fill: 'forwards', easing: 'cubic-bezier(.4,0,.8,.6)' })
     el.classList.add('dying')
-    flash(x, y, { p: '#ff8a80', n: '#fff', b: '#ffe9a8', r: '#ffb347', q: '#d57bff', k: '#ffd45e' }[kind], hit)
+    flash(x, y, { p: '#d69a8c', n: '#fff', b: '#ffe9a8', r: '#cf9a58', q: '#b08a9e', k: '#d9b56a' }[kind], hit)
     if (kind === 'p') { // tebasan silang
-      slash(x, y, hit - 90, -.75, '#ff3b3b'); slash(x, y, hit + 70, .75, '#ff3b3b')
-      sparks(x, y, '#ff6b5e', 18, hit + 70)
+      slash(x, y, hit - 90, -.75, '#a8352a'); slash(x, y, hit + 70, .75, '#a8352a')
+      sparks(x, y, '#c4685a', 18, hit + 70)
       die([{ transform: 'none' }, { transform: 'translate(18%,0) rotate(20deg)', offset: .3 }, { transform: 'translate(-20%,55%) rotate(-95deg) scale(.5)', opacity: 0 }], 650)
     } else if (kind === 'n') { // injakan
       cracks(x, y, hit); ring(x, y, '#fff', hit, 1.6); dust(x, y, hit, 18); shake(hit, 7)
@@ -201,13 +201,13 @@ window.CaturFX = (() => {
       beam(x, y, hit - 150); ring(x, y, '#ffe9a8', hit)
       die([{ transform: 'none' }, { transform: 'translateY(-35%)', filter: 'brightness(3)' }, { transform: 'translateY(-170%) scale(.2,1.8)', opacity: 0, filter: 'brightness(5)' }], 800)
     } else if (kind === 'r') { // hantaman
-      cracks(x, y, hit); ring(x, y, '#ff9d3c', hit, 1.8); shards(x, y, ['#8b5a2b', '#c98d52', '#ffd9a0'], 22, hit); sparks(x, y, '#ffb347', 20, hit, 2); shake(hit, 11)
+      cracks(x, y, hit); ring(x, y, '#b9773f', hit, 1.8); shards(x, y, ['#8b5a2b', '#c98d52', '#ffd9a0'], 22, hit); sparks(x, y, '#cf9a58', 20, hit, 2); shake(hit, 11)
       die([{ transform: 'none' }, { transform: 'translate(110%,-170%) rotate(420deg) scale(1.3)', offset: .6 }, { transform: 'translate(250%,-110%) rotate(820deg) scale(.2)', opacity: 0 }], 800)
     } else if (kind === 'q') { // nova petir
-      bolts(x, y, hit - 60); ring(x, y, '#d57bff', hit, 1.8); ring(x, y, '#fff', hit + 120, 1.3); shards(x, y, ['#e9a8ff', '#8b3bd1', '#fff'], 24, hit + 120); sparks(x, y, '#e9a8ff', 24, hit + 120, 2); shake(hit, 8)
+      bolts(x, y, hit - 60); ring(x, y, '#b08a9e', hit, 1.8); ring(x, y, '#fff', hit + 120, 1.3); shards(x, y, ['#d3b0c0', '#6e4a63', '#fff'], 24, hit + 120); sparks(x, y, '#d3b0c0', 24, hit + 120, 2); shake(hit, 8)
       die([{ transform: 'none' }, { transform: 'scale(1.6) rotate(-10deg)', filter: 'brightness(3)', offset: .5 }, { transform: 'scale(0) rotate(200deg)', opacity: 0 }], 520)
     } else { // titah mahkota
-      crown(x, y, hit - 250); sparks(x, y, '#ffd45e', 20, hit + 200)
+      crown(x, y, hit - 250); sparks(x, y, '#d9b56a', 20, hit + 200)
       die([{ transform: 'none' }, { transform: 'translateY(15%) scale(1.1,.85)', offset: .3 }, { transform: 'translateY(25%) rotate(80deg)', offset: .65 }, { transform: 'translateY(45%) rotate(90deg) scale(.2)', opacity: 0 }], 950)
     }
     setTimeout(() => el.remove(), hit + 1000)
@@ -221,10 +221,10 @@ window.CaturFX = (() => {
       for (let i = 0; i < 28; i++) {
         const k = (t * 1.5 + i / 28) % 1, a = i * 1.3 + t * 14, r = .6 * (1 - k)
         c.globalAlpha = Math.sin(Math.PI * t) * (1 - k)
-        star((x + Math.cos(a) * r) * S, (y + .4 - k * 1.4 + Math.sin(a) * r * .3) * S, S * .08, i % 2 ? '#ffd45e' : '#8fd3ff')
+        star((x + Math.cos(a) * r) * S, (y + .4 - k * 1.4 + Math.sin(a) * r * .3) * S, S * .08, i % 2 ? '#d9b56a' : '#a9bfc4')
       }
     })
-    for (let i = 0; i < 3; i++) ring(x, y, '#ffd45e', delay + i * 220)
+    for (let i = 0; i < 3; i++) ring(x, y, '#d9b56a', delay + i * 220)
     flash(x, y, '#fff', delay + 800, 2); ring(x, y, '#fff', delay + 850, 2); sparks(x, y, '#ffe9a8', 30, delay + 850, 2.2); shake(delay + 850, 7)
     setTimeout(() => el.firstChild.animate([
       { transform: 'none' }, { transform: 'translateY(-45%) rotateY(720deg) scale(1.3)', filter: 'brightness(2)', offset: .45 },

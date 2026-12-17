@@ -9,7 +9,7 @@
     if (!ac) {
       ac = new A()
       const comp = ac.createDynamicsCompressor()
-      out = ac.createGain(); out.gain.value = .5
+      out = ac.createGain(); out.gain.value = .55
       out.connect(comp); comp.connect(ac.destination)
       noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate)
       const d = noiseBuf.getChannelData(0)
@@ -39,7 +39,7 @@
   function tone(f, f2, dur, t = 0, type = 'sine', vol = .3) {
     if (!ready()) return
     const o = ac.createOscillator(), at = ac.currentTime + t
-    o.type = type
+    o.type = type === 'sine' ? 'sine' : 'triangle'
     o.frequency.setValueAtTime(f, at)
     o.frequency.exponentialRampToValueAtTime(f2, at + dur)
     env(o, at, dur, vol); o.start(at); o.stop(at + dur + .05)
@@ -53,8 +53,8 @@
     fl.frequency.exponentialRampToValueAtTime(f2, at + dur)
     s.connect(fl); env(fl, at, dur, vol); s.start(at); s.stop(at + dur + .05)
   }
-  const thud = (t, vol = .6, f = 160) => { tone(f, 40, .22, t, 'sine', vol); noise(900, 120, .1, t, vol * .6, 'lowpass') }
-  const chime = (notes, t = 0, gap = .08, dur = .35, vol = .18, type = 'triangle') => notes.forEach((f, i) => tone(f, f, dur, t + i * gap, type, vol))
+  const thud = (t, vol = .6, f = 160) => { const j = .96 + Math.random() * .08; tone(f * 1.9 * j, f * 1.7 * j, .09, t, 'sine', vol * .7); tone(f * 4.7 * j, f * 4.5 * j, .035, t, 'sine', vol * .25); noise(2600, 900, .025, t, vol * .7, 'bandpass') }
+  const chime = (notes, t = 0, gap = .08, dur = .35, vol = .18) => notes.forEach((f, i) => { const at = t + i * (gap + Math.random() * .008); tone(f, f, dur, at, 'sine', vol); tone(f * 3.93, f * 3.93, dur * .18, at, 'sine', vol * .3) })
   const walk = {
     p: (s) => { thud(s * .5, .35, 220); thud(s, .45, 200) },
     n: (s) => { noise(300, 2400, s * .6, 0, .2); thud(s * .93, .7, 130); thud(s * .93 + .09, .35, 110) }, // derap kuda

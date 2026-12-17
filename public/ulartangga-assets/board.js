@@ -1,7 +1,7 @@
 // Gambar & animasi papan: tangga, ular bersisik, pion, dadu 3D, partikel. Semua digambar sendiri (SVG + CSS 3D).
 window.UTBoard = (() => {
   'use strict'
-  const COLORS = ['#e5383b', '#2f7bff', '#1faa59', '#f5a400']
+  const COLORS = ['#a63a2b', '#2f5672', '#4d7042', '#c08a2c']
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const S = window.UTSfx
   const lerp = (a, b, k) => a + (b - a) * k
@@ -28,12 +28,13 @@ window.UTBoard = (() => {
     stops.forEach(([offset, color]) => svg('stop', { offset, 'stop-color': color }, g))
   }
   function drawTiles() {
-    const tints = ['#f6e3b4', '#e8c98c', '#cfe3b0', '#f2cfa0']
+    const tints = ['#efe2bf', '#d9bd85', '#b9bf95', '#dca987']
     for (let n = 1; n <= 100; n++) {
       const [x, y] = xy(n)
-      svg('rect', { x: x - 5, y: y - 5, width: 10, height: 10, fill: tints[(n + Math.floor((n - 1) / 10) * 2) % 4] }, root)
-      svg('rect', { x: x - 4.7, y: y - 4.7, width: 9.4, height: 9.4, rx: 1, fill: 'none', stroke: '#fff', 'stroke-opacity': .45, 'stroke-width': .35 }, root)
-      svg('text', { x: x - 4, y: y - 1.8, 'font-size': 2.4, 'font-weight': 700, fill: '#6b4a22' }, root).textContent = n
+      svg('rect', { x: x - 5, y: y - 5, width: 10, height: 10, fill: tints[(n + Math.floor((n - 1) / 10) * 2) % 4], stroke: '#6b5132', 'stroke-width': .22 }, root)
+      const w = (k) => Math.sin(n * k) * .28 // garis tinta agak goyang
+      svg('path', { d: `M${x - 4.4 + w(3)} ${y - 4.4 + w(5)}L${x + 4.4 + w(7)} ${y - 4.4 + w(2)}L${x + 4.4 + w(11)} ${y + 4.4 + w(13)}L${x - 4.4 + w(17)} ${y + 4.4 + w(19)}Z`, fill: 'none', stroke: '#6b5132', 'stroke-opacity': .35, 'stroke-width': .18 }, root)
+      svg('text', { x: x - 4, y: y - 1.8, 'font-size': 2.8, 'font-family': 'Klub, Georgia, serif', fill: '#4a3620' }, root).textContent = n
     }
     svg('text', { x: xy(100)[0], y: xy(100)[1] + 3.6, 'font-size': 2.3, 'font-weight': 800, 'text-anchor': 'middle', fill: '#c0392b' }, root).textContent = 'FINIS'
   }
@@ -54,7 +55,7 @@ window.UTBoard = (() => {
     }
     ladders.set(from, { a, b, len })
   }
-  const SKINS = [['#3f9b46', '#1f5a2a', '#e9d85a'], ['#c8642c', '#6e2a12', '#ffd08a'], ['#7b4bb0', '#3c1f63', '#f0a6ff'], ['#2c8f98', '#104750', '#a8f0e0']]
+  const SKINS = [['#66753b', '#333d1c', '#cdb45f'], ['#a4512f', '#552514', '#e0b57a'], ['#6f4a5c', '#372230', '#c9a3a8'], ['#46706a', '#1f3834', '#b9c9a4']]
   function drawSnake(from, to, i) {
     const a = xy(from), b = xy(to), dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy)
     const nx = -dy / len, ny = dx / len, wave = Math.min(5.5, len * .2)
@@ -148,7 +149,7 @@ window.UTBoard = (() => {
   }
   async function climb(i, from, to) {
     const { a, b, len } = ladders.get(from), steps = Math.max(5, Math.round(len / 5))
-    float(a[0], a[1], 'NAIK! 🪜', '#1f8a4c')
+    float(a[0], a[1], 'Naik', '#3f5e30')
     for (let s = 0; s < steps; s++) {
       S.rung(s)
       const side = s % 2 ? 1 : -1
@@ -162,7 +163,7 @@ window.UTBoard = (() => {
   }
   async function eaten(i, from, to) {
     const s = snakes.get(from), p = pawns[i], [hx, hy] = s.head, x0 = p.x, y0 = p.y
-    float(hx, hy - 3, 'HAP! 🐍', '#c0392b')
+    float(hx, hy - 3, 'Hap!', '#8f2f22')
     S.hiss()
     await tween(550, (k) => { s.open(ease(k)); put(i, x0 + Math.sin(k * 40) * .5, y0) }) // ular menganga, pion gemetar
     await tween(260, (k) => put(i, lerp(x0, hx, k), lerp(y0, hy + 2, k), { scale: 1 - .85 * k * k, rot: 260 * k }))
@@ -235,7 +236,7 @@ window.UTBoard = (() => {
   function build(field, dieHost, jumps) {
     root = svg('svg', { viewBox: '0 0 100 100', role: 'img', 'aria-label': 'Papan ular tangga' })
     defs = svg('defs', {}, root)
-    COLORS.forEach((c, i) => gradient('pawn' + i, [['0', '#fff'], ['.35', c], ['1', '#15151a']], { cx: '.32', cy: '.28', r: '.95' }))
+    COLORS.forEach((c, i) => gradient('pawn' + i, [['0', '#fff'], ['.18', c], ['1', '#2a1a10']], { cx: '.32', cy: '.28', r: '.95' }))
     drawTiles()
     const list = Object.entries(jumps).map(([a, b]) => [+a, b])
     list.filter(([a, b]) => b > a).forEach(([a, b]) => drawLadder(a, b))
