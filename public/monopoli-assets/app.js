@@ -7,7 +7,7 @@
   let guest = ''
   try { guest = sessionStorage.getItem('zeta-guest') || '' } catch {}
   if (!guest) { guest = newId(); try { sessionStorage.setItem('zeta-guest', guest) } catch {} }
-  let st = null, me = { you: null, loggedIn: false, canJoin: false }, ticket = '', timer = null, closer = null
+  let opened = 0, auto = 0, st = null, me = { you: null, loggedIn: false, canJoin: false }, ticket = '', timer = null, closer = null
   let run = 0, over = false, done = false, finale = false, seen = null, pend = '', built = false, armed = 0
   
   async function api(url, body) {
@@ -77,7 +77,11 @@
       $('cdeck').textContent = c.deck; $('cpic').textContent = c.money > 0 ? '💰' : c.money < 0 ? '💸' : '🎁'
       $('ctext').textContent = c.text + (c.money ? ` (${c.money > 0 ? '+' : '-'}$${Math.abs(c.money)})` : '')
       $('card').dataset.deck = c.deck === 'Kesempatan' ? 'chance' : 'chest'
-      $('use').classList.toggle('hide', !mine); $('use').disabled = !!pend
+      const seq = st.event.seq, open = opened === seq
+      $('flip').classList.toggle('open', open)
+      $('take').classList.toggle('hide', !mine || open)
+      $('use').classList.toggle('hide', !mine || !open); $('use').disabled = !!pend
+      if (!mine && !open && auto !== seq) { auto = seq; setTimeout(() => { opened = seq; render() }, 700) }
     }
     const p = st.players[you]
     $('bail').classList.toggle('hide', !(mine && st.phase === 'roll' && p?.jail && (p.free || p.money >= 50)))
@@ -148,6 +152,11 @@
   muteIcon()
   $('roll').onclick = () => { if (!pend) { send('roll'); $('roll').disabled = true } }
   $('buy').onclick = () => { if (!pend) send('buy') }
+  $('take').onclick = () => {
+    opened = st.event.seq; UTSfx.rung(7)
+    $('flip').classList.add('open'); $('take').classList.add('hide')
+    setTimeout(render, 900)
+  }
   $('use').onclick = () => { if (!pend) { send('roll'); $('use').disabled = true } }
   $('bail').onclick = () => { if (!pend) send('draw') }
   $('skip').onclick = () => { if (!pend) send('skip') }

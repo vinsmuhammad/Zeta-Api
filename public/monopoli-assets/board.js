@@ -78,7 +78,7 @@ window.MPBoard = (() => {
     cells.forEach((c, n) => c.classList.toggle('sel', n === sel))
     const [type, name, price, set] = tiles[sel], o = st.own[sel]
     info.replaceChildren()
-    const head = el('name', info, name)
+    const head = el('nama', info, name)
     if (type === 'p') { head.style.background = SETS[set]; head.style.color = [1, 3, 5].includes(set) ? '#171512' : '#fff' }
     if (type === 'p') el('pic', info).innerHTML = LM[CITY[name]]
     if (!['p', 's', 'u'].includes(type)) return
