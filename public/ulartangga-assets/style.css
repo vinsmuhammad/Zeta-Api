@@ -1,12 +1,29 @@
-#field { position: relative; width: 100%; max-width: 560px; aspect-ratio: 1; margin: 8px auto; border-radius: 8px; overflow: hidden }
-#field svg { width: 100%; height: 100%; display: block }
-.token { transition: transform .22s ease-in-out }
+#field { width: 100%; max-width: 560px; aspect-ratio: 1; margin: 8px auto; border: 5px solid #7a4a1d; border-radius: 12px; box-shadow: 0 8px 24px #0009, inset 0 0 0 2px #e0a458 }
+#field svg { width: 100%; height: 100%; display: block; border-radius: 6px }
+#field svg.quake { animation: quake .35s }
+@keyframes quake { 20% { translate: -5px 2px } 40% { translate: 5px -2px } 60% { translate: -4px -1px } 80% { translate: 3px 1px } }
+.tongue { animation: flick 2.4s infinite; transform-box: fill-box; transform-origin: left center }
+@keyframes flick { 0%, 70%, 100% { scale: .2 1; opacity: 0 } 76%, 90% { scale: 1 1; opacity: 1 } 83% { scale: .6 1 } }
 #players { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center }
 .chip { border: 1px solid #2a2b2f; border-radius: 99px; padding: 4px 10px; font-weight: 700 }
 .chip i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px }
-.chip.turn { border-color: #ffd45e; box-shadow: 0 0 8px #ffb02066 }
+.chip.turn { border-color: #ffd45e; animation: glow 1.2s ease-in-out infinite alternate }
 .chip.out { opacity: .4; text-decoration: line-through }
-#die { text-align: center; font-size: 56px; line-height: 1.2 }
-#die.spin { animation: spin .5s }
-@keyframes spin { to { rotate: 360deg } }
-@media (prefers-reduced-motion: reduce) { .token { transition: none } #die.spin { animation: none } }
+@keyframes glow { to { box-shadow: 0 0 12px #ffb020aa } }
+#die { height: 130px; position: relative; perspective: 500px; display: flex; justify-content: center; align-items: flex-end; padding-bottom: 14px }
+.die { width: 60px; height: 60px; position: relative; z-index: 2; transform-style: preserve-3d; will-change: transform }
+.die.pop { animation: pop-die .35s }
+@keyframes pop-die { 50% { scale: 1.22; filter: drop-shadow(0 0 12px #ffd45e) } }
+.cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d }
+.face { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; padding: 7px; border-radius: 11px; backface-visibility: hidden;
+  background: radial-gradient(circle at 30% 25%, #fff, #f4ecd8 55%, #cdbf9d); box-shadow: inset 0 0 7px #8a7445, 0 0 1px 1px #b9a77c }
+.pip { width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 65% 70%, #555, #0c0c0c 70%); box-shadow: inset 0 2px 3px #000, 0 1px 0 #fff }
+.f1 .pip { width: 17px; height: 17px; background: radial-gradient(circle at 65% 70%, #ff6b6b, #a30f16 70%) }
+.f1 { transform: translateZ(30px) } .f6 { transform: rotateY(180deg) translateZ(30px) }
+.f3 { transform: rotateY(90deg) translateZ(30px) } .f4 { transform: rotateY(-90deg) translateZ(30px) }
+.f2 { transform: rotateX(90deg) translateZ(30px) } .f5 { transform: rotateX(-90deg) translateZ(30px) }
+.ground { position: absolute; bottom: 4px; width: 66px; height: 14px; border-radius: 50%; background: radial-gradient(#000a, #0000 70%) }
+#roll:not(.hide) { animation: call 1s ease-in-out infinite alternate }
+@keyframes call { to { scale: 1.07; box-shadow: 0 0 16px #ffd45e } }
+#mute { padding: 4px 8px }
+@media (prefers-reduced-motion: reduce) { #field svg.quake, .tongue, .chip.turn, .die.pop, #roll:not(.hide) { animation: none } }

@@ -2,87 +2,57 @@
   'use strict'
   const $ = (id) => document.getElementById(id)
   const room = location.pathname.split('/').filter(Boolean).pop()
-  const COLORS = ['#e5383b', '#2f7bff', '#1faa59', '#f5a400']
-  const FACE = ['🎲', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅']
+  const COLORS = window.UTBoard.COLORS
   const newId = () => Math.random().toString(36).slice(2, 12).padEnd(8, '0')
   let guest = ''
   try { guest = sessionStorage.getItem('zeta-guest') || '' } catch {}
   if (!guest) { guest = newId(); try { sessionStorage.setItem('zeta-guest', guest) } catch {} }
   let st = null, me = { you: null, loggedIn: false, canJoin: false }, ticket = '', timer = null, closer = null
   let run = 0, over = false, done = false, finale = false, seen = null, pend = '', built = false, armed = 0
-  const tokens = [], shownPos = [], walking = []
-
+  
   async function api(url, body) {
     try {
       const r = await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store', credentials: 'same-origin' })
       return await r.json()
     } catch { return { ok: false, code: 'NET', error: 'Koneksi bermasalah…' } }
   }
-  // posisi petak 1..100 pada kanvas 100x100 (baris bawah ke atas, zig-zag)
-  const xy = (n) => { const i = n - 1, row = Math.floor(i / 10), col = row % 2 ? 9 - (i % 10) : i % 10; return [col * 10 + 5, 95 - row * 10] }
-  const svg = (tag, attr, parent) => {
-    const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
-    for (const [k, v] of Object.entries(attr)) el.setAttribute(k, v)
-    parent?.append(el)
-    return el
-  }
-  function build() {
-    built = true
-    const root = svg('svg', { viewBox: '0 0 100 100', role: 'img', 'aria-label': 'Papan ular tangga' })
-    for (let n = 1; n <= 100; n++) {
-      const [x, y] = xy(n)
-      svg('rect', { x: x - 5, y: y - 5, width: 10, height: 10, fill: (Math.floor((n - 1) / 10) + n) % 2 ? '#e9d8b6' : '#d9b98a' }, root)
-      svg('text', { x: x - 4.3, y: y - 1.8, 'font-size': 2.6, fill: '#4a3520' }, root).textContent = n
-    }
-    for (const [from, to] of Object.entries(st.jumps)) {
-      const [x1, y1] = xy(+from), [x2, y2] = xy(to), dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy)
-      const px = (-dy / len) * 1.6, py = (dx / len) * 1.6
-      if (to > +from) { // tangga
-        const g = svg('g', { stroke: '#7a4a12', 'stroke-width': .9, 'stroke-linecap': 'round', opacity: .9 }, root)
-        for (const s of [1, -1]) svg('line', { x1: x1 + px * s, y1: y1 + py * s, x2: x2 + px * s, y2: y2 + py * s }, g)
-        for (let d = 3; d < len - 1; d += 3.5) {
-          const x = x1 + (dx * d) / len, y = y1 + (dy * d) / len
-          svg('line', { x1: x + px, y1: y + py, x2: x - px, y2: y - py }, g)
-        }
-      } else { // ular: kepala di petak asal
-        const d = `M${x1} ${y1} C${x1 + dx * .3 + px * 4} ${y1 + dy * .3 + py * 4} ${x1 + dx * .7 - px * 4} ${y1 + dy * .7 - py * 4} ${x2} ${y2}`
-        const color = +from % 2 ? '#2e8b57' : '#8e44ad'
-        svg('path', { d, fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-linecap': 'round', opacity: .85 }, root)
-        svg('circle', { cx: x1, cy: y1, r: 2, fill: color }, root)
-        for (const s of [1, -1]) svg('circle', { cx: x1 + s * .8, cy: y1 - .5, r: .5, fill: '#fff' }, root)
-      }
-    }
-    for (let i = 0; i < 4; i++) tokens.push(svg('circle', { class: 'token hide', r: 2.3, fill: COLORS[i], stroke: '#fff', 'stroke-width': .6 }, root))
-    $('field').replaceChildren(root)
-  }
-  const OFFSET = [[-2, -1], [2, -1], [-2, 2.5], [2, 2.5]]
-  function place(i, n) {
-    const [x, y] = n > 0 ? xy(n) : [5, 95]
-    tokens[i].style.transform = `translate(${x + OFFSET[i][0]}px, ${y + OFFSET[i][1]}px)`
-    shownPos[i] = n
-  }
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-  // jalan petak demi petak, lalu naik tangga / turun ular
-  async function walk(i, path) {
-    const mine = (walking[i] = Symbol())
-    for (const n of path) {
-      if (walking[i] !== mine) return
-      place(i, n)
-      await wait(230)
-    }
-  }
-  function movePieces() {
+  const B = window.UTBoard
+  let busy = false
+  const queue = []
+  function sync() {
     const ev = st.event
-    const fresh = ev && seen !== null && ev.seq !== seen
-    if (fresh) { $('die').classList.remove('spin'); void $('die').offsetWidth; $('die').classList.add('spin') }
-    seen = ev ? ev.seq : 0
-    $('die').textContent = FACE[ev ? ev.dice : 0]
-    st.players.forEach((p, i) => {
-      tokens[i].classList.toggle('hide', !!p.out)
-      if (fresh && ev.player === i) walk(i, ev.path)
-      else if (shownPos[i] !== p.pos && !(ev && ev.player === i)) place(i, p.pos)
-      else if (shownPos[i] === undefined) place(i, p.pos)
-    })
+    st.players.forEach((p, i) => B.setOut(i, p.out))
+    for (let i = st.players.length; i < 4; i++) B.setOut(i, true)
+    if (seen === null) { // baru membuka halaman: langsung di posisi terakhir
+      seen = ev ? ev.seq : 0
+      if (ev) B.face(ev.dice)
+      st.players.forEach((p, i) => B.place(i, p.pos))
+      B.settle()
+    } else if (ev && ev.seq !== seen) {
+      seen = ev.seq
+      queue.push(ev)
+      play()
+    } else if (!busy) {
+      st.players.forEach((p, i) => B.place(i, p.pos))
+      B.settle()
+    }
+  }
+  // animasi diputar berurutan; lemparan baru menunggu yang sebelumnya selesai
+  async function play() {
+    if (busy) return
+    busy = true
+    render()
+    while (queue.length) {
+      const ev = queue.shift()
+      $('status').textContent = `${st.players[ev.player]?.name || 'Pemain'} melempar dadu…`
+      await B.throwDie(ev.dice)
+      $('status').textContent = ev.text
+      await B.move(ev.player, ev.path, ev.dice, st.jumps)
+    }
+    busy = false
+    st.players.forEach((p, i) => B.place(i, p.pos))
+    B.settle()
+    render()
   }
   function renderViewers(v) {
     if (!v) return
@@ -103,22 +73,22 @@
   }
   function render() {
     if (!st) return
-    if (!built) build()
-    movePieces()
+    if (!built) { built = true; B.build($('field'), $('die'), st.jumps) }
+    sync()
     const you = me.you, playing = st.status === 'playing', ended = st.status === 'over'
     const alive = you !== null && !st.players[you]?.out
     $('players').replaceChildren(...st.players.map((p, i) => {
       const d = document.createElement('span'), dot = document.createElement('i')
       d.className = 'chip' + (playing && st.turn === i ? ' turn' : '') + (p.out ? ' out' : '')
       dot.style.background = COLORS[i]
-      d.append(dot, `${p.name}${you === i ? ' (kamu)' : ''} · ${p.pos || 'start'}`)
+      d.append(dot, `${p.name}${you === i ? ' (kamu)' : ''} · ${busy ? '…' : p.pos || 'start'}`)
       return d
     }))
     $('role').textContent = you === null ? 'Menonton' : 'Kamu pemain'
-    $('status').textContent = ended ? st.result.text
+    if (!busy) $('status').textContent = ended ? st.result.text
       : !playing ? `Menunggu pemain (${st.players.length}/${st.max})${st.invited ? ' — mengundang ' + st.invited : ''}`
       : (st.turn === you ? 'Giliranmu! ' : `Giliran ${st.players[st.turn].name}. `) + (st.event?.text || '')
-    $('roll').classList.toggle('hide', !playing || st.turn !== you)
+    $('roll').classList.toggle('hide', !playing || st.turn !== you || busy)
     $('roll').disabled = !!pend
     $('join').classList.toggle('hide', !me.canJoin)
     $('start').classList.toggle('hide', !(st.status === 'waiting' && you === 0 && st.players.length > 1))
@@ -126,15 +96,14 @@
     $('resign').textContent = playing ? 'Menyerah' : you === 0 ? 'Batalkan ruang' : 'Keluar'
     $('login').classList.toggle('hide', me.loggedIn || ended)
     $('say').classList.toggle('hide', you === null || ended)
-    renderChat()
-    ending()
+    if (!busy) { renderChat(); ending() }
   }
   function ending() {
     if (finale || st.status !== 'over') return
     finale = true
     const w = st.result.winner, kind = w === null ? 'draw' : me.you !== null && me.you !== w ? 'lose' : 'win'
     const title = w === null ? 'Permainan berakhir' : me.you === null ? 'Kita punya pemenang' : me.you === w ? 'Kamu menang!' : 'Kamu kalah'
-    setTimeout(() => { if (!done) CaturEnd.show({ kind, title, name: w === null ? '' : 'Pemenang: ' + st.result.name, reason: st.result.text, button: 'Lihat papan' }) }, 2500)
+    setTimeout(() => { if (done) return; if (kind === 'lose') UTSfx.lose(); else { UTSfx.win(); B.confetti() } CaturEnd.show({ kind, title, name: w === null ? '' : 'Pemenang: ' + st.result.name, reason: st.result.text, button: 'Lihat papan' }) }, 900)
   }
   function closed(j) {
     over = done = true
@@ -176,6 +145,9 @@
     if (!j.ok) { if (pend === cid) pend = ''; render(); $('status').textContent = j.error } else poll()
     return j.ok
   }
+  const muteIcon = () => { $('mute').textContent = UTSfx.muted ? '🔇' : '🔊' }
+  $('mute').onclick = () => { UTSfx.toggle(); muteIcon() }
+  muteIcon()
   $('roll').onclick = () => { if (!pend) { send('roll'); $('roll').disabled = true } }
   $('join').onclick = () => { $('status').textContent = 'Bergabung…'; send('join') }
   $('start').onclick = () => send('start')
