@@ -212,26 +212,19 @@ window.UTBoard = (() => {
     face(1)
   }
   const face = (n) => { cube.style.transform = rest(n) }
+  // dadu berputar di tempat: melayang sedikit, berputar makin pelan, lalu berhenti di angkanya
   async function throwDie(n) {
-    const dir = Math.random() < .5 ? -1 : 1, spins = 2 + ((Math.random() * 2) | 0)
     const [rx, ry] = SHOW[n]
     S.shake()
-    // kocok kiri-kanan dulu
-    await tween(420, (k) => {
-      die.style.transform = `translate(${Math.sin(k * 30) * 16}px, ${-Math.abs(Math.sin(k * 15)) * 8}px)`
-      cube.style.transform = `rotateX(${-18 + Math.sin(k * 24) * 40}deg) rotateY(${16 + Math.cos(k * 19) * 50}deg) rotateZ(${Math.sin(k * 30) * 25}deg)`
-    })
-    // dilempar dari samping, memantul tiga kali, lalu berhenti di angkanya
-    let bounce = 0
-    await tween(1150, (k) => {
-      const out = 1 - (1 - k) ** 3, x = dir * 120 * (1 - out)
-      const b = k < .45 ? 0 : k < .75 ? 1 : k < .92 ? 2 : 3
-      if (b !== bounce) { bounce = b; S.clack(1 / b) }
-      const [s, e, hgt] = [[0, .45, 62], [.45, .75, 30], [.75, .92, 11], [.92, 1, 3]][b]
-      const h = Math.sin(Math.PI * ((k - s) / (e - s))) * hgt, left = 1 - out
-      die.style.transform = `translate(${x}px, ${-h}px)`
-      ground.style.transform = `translateX(${x}px) scale(${1 - h / 110})`
-      cube.style.transform = `rotateX(-18deg) rotateY(16deg) rotateZ(${dir * 200 * left}deg) rotateX(${rx + spins * 360 * left}deg) rotateY(${ry + dir * spins * 360 * left}deg)`
+    let landed = false, tick = 0
+    await tween(1300, (k) => {
+      const left = (1 - k) ** 3, h = Math.sin(Math.PI * Math.min(1, k / .85)) * 30
+      if (!landed && k >= .85) { landed = true; S.clack(1) }
+      const turn = Math.floor((1 - left) * 8)
+      if (turn > tick && !landed) { tick = turn; S.clack(.3) }
+      die.style.transform = `translateY(${-h}px)`
+      ground.style.transform = `scale(${1 - h / 90})`
+      cube.style.transform = `rotateX(-18deg) rotateY(${16 + 1440 * left}deg) rotateX(${rx + 720 * left}deg) rotateY(${ry}deg)`
     })
     die.style.transform = ground.style.transform = ''
     face(n)

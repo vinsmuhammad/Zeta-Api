@@ -2,7 +2,6 @@
   'use strict'
   const $ = (id) => document.getElementById(id)
   const room = location.pathname.split('/').filter(Boolean).pop()
-  const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
   let pend = null, outbox = [], lastChange = Date.now(), drag = null
   const cells = new Map(), chatNodes = new Map()
   let pcs = [], flipped = null
@@ -123,12 +122,14 @@
       const i = flipped ? 63 - k : k, el = document.createElement('button')
       el.type = 'button'
       el.dataset.sq = nameAt(i)
+      if (k % 8 === 0) el.dataset.rank = nameAt(i)[1]
+      if (k >= 56) el.dataset.file = nameAt(i)[0]
       el.setAttribute('aria-label', nameAt(i))
       cells.set(nameAt(i), el)
     }
     $('board').replaceChildren(...cells.values())
   }
-  const glyph = (el, p) => { const g = el.firstChild || el.appendChild(document.createElement('i')); g.textContent = GLYPH[p.toLowerCase()] + '\uFE0E'; el.className = `pc ${p === p.toUpperCase() ? 'w' : 'b'} t-${p.toLowerCase()}` }
+  const glyph = (el, p) => { const g = el.firstChild || el.appendChild(document.createElement('i')); g.innerHTML = CaturPieces.svg(p.toLowerCase()); el.className = `pc ${p === p.toUpperCase() ? 'w' : 'b'} t-${p.toLowerCase()}` }
   const DUR_PAWN = 640
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   // cocokkan bidak lama dengan posisi baru: yang berpindah meluncur, yang dimakan memudar
@@ -260,9 +261,10 @@
     if (st.turn !== me.you) { sel = ''; drag = null }
     drawBoard()
     const low = me.you === 'b' ? 'b' : 'w', high = low === 'w' ? 'b' : 'w'
-    const label = (s) => `${s === 'w' ? '⚪' : '⚫'} ${st.players[s] || (st.invited ? 'Menunggu ' + st.invited : 'Menunggu penantang…')}`
+    const label = (s) => `${st.players[s] || (st.invited ? 'Menunggu ' + st.invited : 'Menunggu penantang…')}`
     $('top').textContent = label(high)
     $('bottom').textContent = label(low)
+    for (const [id, side] of [['top', high], ['bottom', low]]) $(id).className = `name side-${side}${st.status === 'playing' && st.turn === side ? ' turn' : ''}`
     $('role').textContent = me.you ? `Kamu: ${me.you === 'w' ? 'Putih' : 'Hitam'}` : 'Menonton'
     $('status').textContent = st.status === 'over' ? st.result.text : st.status === 'waiting' ? 'Menunggu penantang…'
       : (me.you ? (st.turn === me.you ? 'Giliranmu' : 'Giliran lawan') : `Giliran ${st.turn === 'w' ? 'putih' : 'hitam'}`) + (st.check ? ' — SKAK!' : '')

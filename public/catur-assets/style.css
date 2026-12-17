@@ -98,3 +98,28 @@ small, #role, #moves { color: #8d8e94; margin: 0 }
 @keyframes break-r { to { translate: 14px 16px; rotate: 20deg } }
 @keyframes tilt { 0%, 100% { rotate: -9deg } 50% { rotate: 9deg } }
 @media (prefers-reduced-motion: reduce) { .end, .endcard, .emblem, .emblem g, #promo button { animation: none !important } }
+
+/* ===== tampilan baru: bingkai kayu, koordinat, bidak SVG ===== */
+body { background: radial-gradient(circle at 50% 0, #2a2017, #0b0b0c 60%) fixed }
+.defs { position: absolute; width: 0; height: 0 }
+#board { width: calc(100% - 16px); margin: 14px auto; box-shadow: 0 0 0 5px #7a4a1d, 0 0 0 7px #e0a458, 0 0 0 8px #4a2a0d, 0 12px 30px 8px #0009 }
+#board button { background: linear-gradient(135deg, #f7e7c4, #e6cd9b) }
+#board button.d { background: linear-gradient(135deg, #b07d4f, #8a5a34) }
+#board button { position: relative }
+#board button::before { position: absolute; left: 2px; top: 1px; font: 700 2.6cqw/1 system-ui, sans-serif; color: #5a3716; pointer-events: none }
+#board button.d::before { color: #f7e7c4 }
+#board button[data-rank]::before { content: attr(data-rank) }
+#board button[data-file]:not(.to)::after { content: attr(data-file); position: absolute; right: 2px; bottom: 1px; font: 700 2.6cqw/1 system-ui, sans-serif; color: #5a3716; pointer-events: none }
+#board button.d[data-file]:not(.to)::after { color: #f7e7c4 }
+.pc svg { display: block; width: 11.2cqw; height: 11.2cqw; overflow: visible; stroke-width: 1.1; stroke-linejoin: round; filter: drop-shadow(0 .8cqw .5cqw #0007) }
+.pc.w svg { fill: url(#cw); stroke: #3d2c10 }
+.pc.b svg { fill: url(#cb); stroke: #000 }
+.pc .ln { fill: none; stroke-width: 1.3; stroke-linecap: round }
+.pc.b .ln { stroke: #b9bbc6 }
+.pc.w .eye { fill: #3d2c10; stroke: none }
+.pc.b .eye { fill: #fff; stroke: none }
+.name { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #17130f; border: 1px solid #3a2a18; border-radius: 10px }
+.name::before { content: ''; width: 14px; height: 14px; border-radius: 4px; background: #555 }
+.name.side-w::before { background: linear-gradient(135deg, #fff, #cbb083) }
+.name.side-b::before { background: linear-gradient(135deg, #6d6f7a, #0b0b0e); box-shadow: 0 0 0 1px #888 }
+.name.turn { border-color: #ffd45e; box-shadow: 0 0 12px #ffb02066 }
