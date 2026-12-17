@@ -133,7 +133,7 @@
       $('status').textContent = j.error
       if (j.code === 'ended' || j.code === 'gone') return closed(j)
     }
-    if (!over && !document.hidden) timer = setTimeout(poll, pend ? 350 : st && st.status === 'playing' ? 900 : 1800)
+    if (!over && !document.hidden) timer = setTimeout(poll, pend ? 350 : j.wait || 1500)
   }
   async function send(type, extra) {
     const cid = newId()

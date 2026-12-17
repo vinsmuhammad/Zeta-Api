@@ -31,6 +31,7 @@
     if (j.ok) {
       renderViewers(j.viewers)
       const changed = !j.same || me.you !== j.you || me.canJoin !== j.canJoin || me.loggedIn !== j.loggedIn
+      hint = j.wait || 1500
       me = { you: j.you, loggedIn: j.loggedIn, canJoin: j.canJoin }
       if (j.state) {
         st = j.state
@@ -66,7 +67,8 @@
     setTimeout(() => { if (!closed.done) CaturEnd.show({ kind, title, name: w ? 'Pemenang: ' + st.players[w] : 'Seri', reason: st.result.text, button: 'Lihat papan' }) }, 2200)
   }
   // cepat saat ramai / menunggu jawaban, santai saat sepi (hemat kuota server)
-  const delay = () => (pend || outbox.some((m) => !m.failed) ? 300 : Date.now() - lastChange < 30000 ? 600 : st && st.status === 'playing' ? 1200 : 2000)
+  let hint = 1500
+  const delay = () => (pend || outbox.some((m) => !m.failed) ? 300 : Date.now() - lastChange < 90000 ? hint : Math.max(hint, 3000))
   const hidePromo = () => { promo = null; $('promo').classList.add('hide') }
   async function act(body) {
     const j = await api('/api/chess?a=act', { id: room, ...body })
