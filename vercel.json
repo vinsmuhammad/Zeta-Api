@@ -15,6 +15,10 @@
       "destination": "/catur.html"
     },
     {
+      "source": "/uno/:t",
+      "destination": "/uno.html"
+    },
+    {
       "source": "/ulartangga/:t",
       "destination": "/ulartangga.html"
     },
@@ -82,7 +86,7 @@
       ]
     },
     {
-      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga|monopoli)/(.*)",
+      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga|monopoli|uno)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
