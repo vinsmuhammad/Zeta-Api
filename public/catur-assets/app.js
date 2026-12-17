@@ -186,6 +186,46 @@
   }
   board.onclick = (e) => { if (e.detail === 0 && e.target.dataset.sq) tap(e.target.dataset.sq) } // keyboard
   function renderChat(force) {
+    const box = $('chat'), stick = force || box.scrollHeight - box.scrollTop - box.clientHeight < 40
+    const list = [...(st ? st.chat : []), ...outbox], keep = new Set()
+    const nodes = list.map((c) => {
+      const key = c.cid || c.n + '|' + c.t
+      let d = chatNodes.get(key)
+      if (!d || keep.has(key)) { d = document.createElement('div'); chatNodes.set(key, d) }
+      keep.add(key)
+      const mine = outbox.includes(c)
+      d.className = !c.n && !mine ? 'sys' : mine ? (c.failed ? 'fail' : 'wait') : ''
+      const who = document.createElement('b')
+      who.textContent = mine ? 'Kamu: ' : c.n ? c.n + ': ' : ''
+      d.replaceChildren(who, c.t + (mine ? (c.failed ? ' (gagal, ketuk untuk ulangi)' : ' 🕓') : ''))
+      d.onclick = c.failed ? () => sendChat(c) : null
+      return d
+    })
+    for (const k of chatNodes.keys()) if (!keep.has(k)) chatNodes.delete(k)
+    // hanya tambah / buang yang berubah, supaya animasi tidak berulang
+    for (const el of [...box.children]) if (!nodes.includes(el)) el.remove()
+    nodes.forEach((el, i) => { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null) })
+    if (stick) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
+  }
+  function render() {
+    if (!st) return
+    if (st.turn !== me.you) { sel = ''; drag = null }
+    drawBoard()
+    const low = me.you === 'b' ? 'b' : 'w', high = low === 'w' ? 'b' : 'w'
+    const label = (s) => `${s === 'w' ? '⚪' : '⚫'} ${st.players[s] || (st.invited ? 'Menunggu ' + st.invited : 'Menunggu penantang…')}`
+    $('top').textContent = label(high)
+    $('bottom').textContent = label(low)
+    $('role').textContent = me.you ? `Kamu: ${me.you === 'w' ? 'Putih' : 'Hitam'}` : 'Menonton'
+    $('status').textContent = st.status === 'over' ? st.result.text : st.status === 'waiting' ? 'Menunggu penantang…'
+      : (me.you ? (st.turn === me.you ? 'Giliranmu' : 'Giliran lawan') : `Giliran ${st.turn === 'w' ? 'putih' : 'hitam'}`) + (st.check ? ' — SKAK!' : '')
+    const playing = st.status === 'playing'
+    $('join').classList.toggle('hide', !me.canJoin)
+    $('resign').classList.toggle('hide', !me.you || st.status === 'over')
+    $('resign').textContent = playing ? 'Menyerah' : 'Batalkan ruang'
+    $('draw').classList.toggle('hide', !me.you || !playing || st.mode === 'bot')
+    $('draw').textContent = st.draw && st.draw !== me.you ? 'Terima seri' : st.draw ? 'Menunggu jawaban…' : 'Tawarkan seri'
+    $('login').classList.toggle('hide', me.loggedIn || st.status === 'over')
+    $('say').classList.toggle('hide', !me.you || st.status === 'over')
     renderChat()
     $('moves').textContent = st.moves.join('  ') || '—'
   }
