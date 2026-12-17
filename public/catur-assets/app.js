@@ -7,6 +7,15 @@
   const cells = new Map(), chatNodes = new Map()
   let pcs = [], flipped = null
   const newId = () => Math.random().toString(36).slice(2, 12).padEnd(8, '0')
+  let guest = ''
+  try { guest = sessionStorage.getItem('zeta-guest') || '' } catch {}
+  if (!guest) { guest = newId(); try { sessionStorage.setItem('zeta-guest', guest) } catch {} }
+  function renderViewers(v) {
+    if (!v) return
+    $('vcount').textContent = v.total
+    const list = [...v.names, ...(v.guests ? [`${v.guests} tamu (belum login)`] : [])]
+    $('viewers').textContent = list.join(', ') || 'Belum ada penonton'
+  }
   let st = null, me = { you: null, loggedIn: false, canJoin: false }, sel = '', promo = null, ticket = '', timer = null, run = 0, over = false
 
   async function api(url, body) {
@@ -18,9 +27,10 @@
   async function poll() {
     clearTimeout(timer)
     const mine = ++run
-    const j = await api(`/api/chess?a=state&id=${encodeURIComponent(room)}&v=${st ? st.rev : -1}`)
+    const j = await api(`/api/chess?a=state&id=${encodeURIComponent(room)}&v=${st ? st.rev : -1}&w=${guest}`)
     if (mine !== run) return
     if (j.ok) {
+      renderViewers(j.viewers)
       const changed = !j.same || me.you !== j.you || me.canJoin !== j.canJoin || me.loggedIn !== j.loggedIn
       me = { you: j.you, loggedIn: j.loggedIn, canJoin: j.canJoin }
       if (j.state) {

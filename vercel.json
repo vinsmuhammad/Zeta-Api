@@ -10,6 +10,10 @@
       "destination": "/catur.html"
     },
     {
+      "source": "/ulartangga/:t",
+      "destination": "/ulartangga.html"
+    },
+    {
       "source": "/setting-profile/:t",
       "destination": "/setting-profile.html"
     },
@@ -73,7 +77,7 @@
       ]
     },
     {
-      "source": "/(verify|setting-profile|setting-welcome|catur)/(.*)",
+      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

@@ -4,6 +4,7 @@
 import * as store from '../lib/store.js'
 import { validApiKey } from '../lib/crypto.js'
 import { currentAccount } from '../lib/webauth.js'
+import { watchers } from '../lib/viewers.js'
 import { applyHeaders, browserOnly, limited, fail, guarded } from '../lib/security.js'
 
 const ID = /^[A-Za-z0-9_-]{16}$/
@@ -50,7 +51,8 @@ async function handler(req, res) {
     if (a === 'state') {
       const closeIn = room.end ? Math.max(1, Math.ceil((room.end + KEEP_OVER * 1000 - Date.now()) / 1000)) : 0
       const same = Number(req.query.v) === state.rev
-      return res.status(200).json({ ok: true, loggedIn: !!acc, you, canJoin, closeIn, ...(same ? { same: true } : { state }) })
+      const viewers = await watchers(id, { acc, guest: String(req.query.w || ''), playing: !!you })
+      return res.status(200).json({ ok: true, viewers, loggedIn: !!acc, you, canJoin, closeIn, ...(same ? { same: true } : { state }) })
     }
     if (a !== 'act' || req.method !== 'POST') return res.status(400).json({ ok: false, error: 'aksi tidak dikenal' })
     if (!acc) return res.status(401).json({ ok: false, error: 'Login dulu.' })

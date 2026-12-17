@@ -1,0 +1,12 @@
+#field { position: relative; width: 100%; max-width: 560px; aspect-ratio: 1; margin: 8px auto; border-radius: 8px; overflow: hidden }
+#field svg { width: 100%; height: 100%; display: block }
+.token { transition: transform .22s ease-in-out }
+#players { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center }
+.chip { border: 1px solid #2a2b2f; border-radius: 99px; padding: 4px 10px; font-weight: 700 }
+.chip i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px }
+.chip.turn { border-color: #ffd45e; box-shadow: 0 0 8px #ffb02066 }
+.chip.out { opacity: .4; text-decoration: line-through }
+#die { text-align: center; font-size: 56px; line-height: 1.2 }
+#die.spin { animation: spin .5s }
+@keyframes spin { to { rotate: 360deg } }
+@media (prefers-reduced-motion: reduce) { .token { transition: none } #die.spin { animation: none } }
