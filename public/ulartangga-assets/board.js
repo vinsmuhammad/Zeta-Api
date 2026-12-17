@@ -68,9 +68,10 @@ window.UTBoard = (() => {
     const belly = svg('path', { fill: 'none', stroke: spot, 'stroke-width': .5, opacity: .7 }, g)
     const marks = svg('path', { fill: i % 2 ? spot : dark, stroke: dark, 'stroke-width': .2 }, g)
     const scales = svg('path', { fill: 'none', stroke: dark, 'stroke-width': .16, opacity: .6 }, g)
-    const bulge = (c) => {
+    const bulge = (c, ox = 0, oy = 0) => {
       const R = (p) => (2.1 * (1 - p.k) ** .65 + .15) * (1 + 1.1 * Math.max(0, 1 - Math.abs(p.k - c) / .09))
-      const P = (p, m) => `${(p.x + p.ux * R(p) * m).toFixed(2)} ${(p.y + p.uy * R(p) * m).toFixed(2)}`
+      const n = (p) => Math.max(0, 1 - p.k / .3) ** 2
+      const P = (p, m) => `${(p.x + ox * n(p) + p.ux * R(p) * m).toFixed(2)} ${(p.y + oy * n(p) + p.uy * R(p) * m).toFixed(2)}`
       const d = 'M' + pts.map((p) => P(p, 1)).concat(pts.map((p) => P(p, -1)).reverse()).join('L') + 'Z'
       skin.setAttribute('d', d); shade.setAttribute('d', d)
       belly.setAttribute('d', 'M' + pts.slice(3, -6).map((p) => P(p, -.55)).join('L'))
@@ -106,7 +107,7 @@ window.UTBoard = (() => {
       inner.setAttribute('transform', `scale(${1 + k * .7})`)
       tongue.style.opacity = k > .1 ? 0 : ''
     }
-    snakes.set(from, { bulge, open, at, head: [hx, hy], tail: at(1), color: main })
+    snakes.set(from, { bulge, lunge: (ox, oy) => { bulge(9, ox, oy); head.setAttribute('transform', `translate(${hx + ox} ${hy + oy}) rotate(${angle})`) }, open, at, head: [hx, hy], tail: at(1), color: main })
   }
   function makePawn(i) {
     const g = svg('g', { class: 'hide' }, root), shadow = svg('ellipse', { rx: 2.8, ry: .9, fill: '#000', opacity: .3 }, g)
@@ -177,22 +178,23 @@ window.UTBoard = (() => {
     const s = snakes.get(from), p = pawns[i], [hx, hy] = s.head, x0 = p.x, y0 = p.y
     float(hx, hy - 3, 'Hap!', '#8f2f22')
     S.hiss()
-    await tween(550, (k) => { s.open(ease(k)); put(i, x0 + Math.sin(k * 40) * .5, y0) }) // ular menganga, pion gemetar
-    await tween(260, (k) => put(i, lerp(x0, hx, k), lerp(y0, hy + 2, k), { scale: 1 - .85 * k * k, rot: 260 * k }))
-    p.g.classList.add('hide')
-    S.chomp()
-    await tween(160, (k) => s.open(1 - k))
-    burst(hx, hy, s.color, 16, 8)
+    const gx = x0 - hx, gy = y0 - 2 - hy
+    await tween(520, (k) => { s.open(ease(k)); s.lunge(-gx * .12 * ease(k), -gy * .12 * ease(k)); put(i, x0 + Math.sin(k * 40) * .5, y0) }) // ancang-ancang, pion gemetar
+    await tween(170, (k) => s.lunge(gx * (1.12 * k * k - .12), gy * (1.12 * k * k - .12))) // menyambar
+    S.chomp(); p.g.classList.add('hide'); burst(x0, y0 - 2, s.color, 12, 6)
     root.classList.add('quake'); setTimeout(() => root.classList.remove('quake'), 350)
-    for (let n = 0; n < 4; n++) S.gulp(n * .35)
-    await tween(1400, (k) => s.bulge(k * 1.08)) // benjolan turun di badan ular
-    s.bulge(9)
+    await tween(140, (k) => s.open(1 - k * k)) // rahang menghentak tutup
+    await tween(380, (k) => s.lunge(gx * (1 - ease(k)), gy * (1 - ease(k))))
+    s.lunge(0, 0)
+    for (let n = 0; n < 4; n++) S.gulp(n * .4)
+    await tween(1700, (k) => s.bulge(k * 1.08 + Math.sin(k * Math.PI * 8) * .025)) // ditelan tersendat-sendat
     p.pos = to
     const [tx, ty] = s.tail, [ex, ey] = spot(i, to)
     p.g.classList.remove('hide')
     S.spit(); burst(tx, ty, s.color, 12, 7)
     await tween(420, (k) => put(i, lerp(tx, ex, k), lerp(ty, ey, k), { h: Math.sin(Math.PI * k) * 6, scale: .2 + .8 * k, rot: 360 * k }))
-    await tween(500, (k) => put(i, ex, ey, { rot: Math.sin(k * 18) * 18 * (1 - k) })) // pusing
+    for (const [ms, h] of [[300, 3.2], [210, 1.3]]) { S.clack(.5); await tween(ms, (k) => put(i, ex, ey, { h: Math.sin(Math.PI * k) * h })) } // memantul dua kali
+    await tween(600, (k) => put(i, ex, ey, { rot: Math.sin(k * 16) * 22 * (1 - k) })) // oleng
   }
   /** jalankan satu lemparan: lompat petak demi petak, lalu naik tangga / dimakan ular */
   async function move(i, path, dice, jumps) {
