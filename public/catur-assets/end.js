@@ -18,10 +18,10 @@ window.CaturEnd = (() => {
       last = now
       c.clearRect(0, 0, W, H)
       if (kind === 'win') {
-        c.save(); c.translate(W / 2, H * .36); c.rotate(t * .25); c.fillStyle = '#d9b56a14'
+        c.save(); c.translate(W / 2, H * .36); c.rotate(t * .25); c.fillStyle = '#0000'
         for (let i = 0; i < 12; i++) { c.rotate(TAU / 12); c.beginPath(); c.moveTo(0, 0); c.lineTo(H, -H * .09); c.lineTo(H, H * .09); c.fill() }
         c.restore()
-        if (t > next && t < 9) { next = t + .45; const x = rnd(W * .1, W * .9), y = rnd(H * .08, H * .5), color = col[(Math.random() * 5) | 0]; works.push({ x, y, color, t }) }
+        if (false) { next = t + .45; const x = rnd(W * .1, W * .9), y = rnd(H * .08, H * .5), color = col[(Math.random() * 5) | 0]; works.push({ x, y, color, t }) }
         works = works.filter((w) => t - w.t < 1.1)
         for (const w of works) {
           const k = (t - w.t) / 1.1, r = 110 * (1 - (1 - k) ** 3)

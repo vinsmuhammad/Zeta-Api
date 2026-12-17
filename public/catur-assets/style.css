@@ -171,3 +171,8 @@ h1 { font-size: 34px }
 button, input, .card input, .card button { background: #fffaf0; color: #22251f; border: 2px solid #22251f; border-radius: 2px }
 .pri, .card .pri { background: #a63a2b; color: #fffaf0; border-color: #22251f }
 small, #role, .card small { color: #5c6054 }
+
+/* bingkai kayu agar senada dengan bunyi bidak */
+#board { box-shadow: 0 0 0 2px #22251f, 0 0 0 10px #8a5a34, 0 0 0 12px #22251f, 8px 10px 0 10px #22251f33 }
+#board button.last { box-shadow: inset 0 0 0 100px #d9a44155 }
+.end { background: #eee8d8f2 !important }

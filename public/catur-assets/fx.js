@@ -26,11 +26,11 @@ window.CaturFX = (() => {
   const soft = (x, y, r, color) => { const g = c.createRadialGradient(x, y, 0, x, y, Math.max(1, r)); g.addColorStop(0, color); g.addColorStop(1, 'transparent'); disc(x, y, r, g) }
   const star = (x, y, r, color) => { c.beginPath(); c.moveTo(x, y - r); for (const [u, v] of [[r, 0], [0, r], [-r, 0], [0, -r]]) c.quadraticCurveTo(x, y, x + u, y + v); c.fillStyle = color; c.fill() }
   // ----- efek dasar (x,y = tengah petak, satuan petak) -----
-  const ring = (x, y, color, delay = 0, size = 1.1, ms = 550) => add(ms, delay, (t) => {
-    c.globalAlpha = 1 - t; c.strokeStyle = color; c.lineWidth = S * .14 * (1 - t) + 1; glow(color)
+  const ring = (x, y, _c, delay = 0, size = 1.1, ms = 550) => add(ms, delay, (t) => {
+    c.globalAlpha = .5 * (1 - t); c.strokeStyle = '#22251f'; c.lineWidth = S * .04
     c.beginPath(); c.ellipse(x * S, y * S, S * size * out(t), S * size * out(t) * .6, 0, 0, TAU); c.stroke()
   })
-  const flash = (x, y, color, delay = 0, size = 1.3) => add(320, delay, (t) => { c.globalAlpha = 1 - t; soft(x * S, y * S, S * size * (.4 + out(t)), color) })
+  const flash = () => {}
   function dust(x, y, delay = 0, n = 10) {
     const p = Array.from({ length: n }, () => [rnd(-.8, .8), rnd(-.3, .05), rnd(.08, .2)])
     add(650, delay, (t) => { c.globalAlpha = .65 * (1 - t); for (const [dx, dy, r] of p) soft((x + dx * out(t)) * S, (y + .32 + dy * out(t)) * S, r * S * (1 + t), '#e8d3ac') })
@@ -165,15 +165,15 @@ window.CaturFX = (() => {
     el.classList.add('moving')
     setTimeout(() => el.classList.remove('moving'), ms)
     // jejak cahaya mengikuti jalur asli
-    const color = { p: '#fff1cf', n: '#9db38a', b: '#a9bfc4', r: '#c58b5c', q: '#b08a9e', k: '#d9b56a' }[kind]
+    const color = '#22251f33'
     add(ms + 250, 0, (t) => {
       const head = t * (ms + 250) / ms
-      c.strokeStyle = color; c.lineCap = 'round'; glow(color, .2)
+      c.strokeStyle = color; c.lineCap = 'round'; 
       for (let i = 0; i < 16; i++) {
         const u = head - i * .022, v = u - .022
         if (v < 0 || u > 1) continue
         const p = path(u), q = path(v)
-        c.globalAlpha = (1 - i / 16) * .65; c.lineWidth = S * (kind === 'p' ? .1 : .24) * (1 - i / 16)
+        c.globalAlpha = (1 - i / 16) * .65; c.lineWidth = S * .07 * (1 - i / 16)
         c.beginPath(); c.moveTo((p[0] + .5) * S, (p[1] + .5) * S); c.lineTo((q[0] + .5) * S, (q[1] + .5) * S); c.stroke()
       }
     })
@@ -199,13 +199,13 @@ window.CaturFX = (() => {
       die([{ transform: 'none' }, { transform: 'scale(1.7,.14)', offset: .25 }, { transform: 'scale(1.8,.1)', offset: .7 }, { transform: 'scale(2,0)', opacity: 0 }], 800)
     } else if (kind === 'b') { // pilar cahaya
       beam(x, y, hit - 150); ring(x, y, '#ffe9a8', hit)
-      die([{ transform: 'none' }, { transform: 'translateY(-35%)', filter: 'brightness(3)' }, { transform: 'translateY(-170%) scale(.2,1.8)', opacity: 0, filter: 'brightness(5)' }], 800)
+      die([{ transform: 'none' }, { transform: 'translateY(-35%)', filter: 'none' }, { transform: 'translateY(-170%) scale(.2,1.8)', opacity: 0, filter: 'none' }], 800)
     } else if (kind === 'r') { // hantaman
       cracks(x, y, hit); ring(x, y, '#b9773f', hit, 1.8); shards(x, y, ['#8b5a2b', '#c98d52', '#ffd9a0'], 22, hit); sparks(x, y, '#cf9a58', 20, hit, 2); shake(hit, 11)
       die([{ transform: 'none' }, { transform: 'translate(110%,-170%) rotate(420deg) scale(1.3)', offset: .6 }, { transform: 'translate(250%,-110%) rotate(820deg) scale(.2)', opacity: 0 }], 800)
     } else if (kind === 'q') { // nova petir
       bolts(x, y, hit - 60); ring(x, y, '#b08a9e', hit, 1.8); ring(x, y, '#fff', hit + 120, 1.3); shards(x, y, ['#d3b0c0', '#6e4a63', '#fff'], 24, hit + 120); sparks(x, y, '#d3b0c0', 24, hit + 120, 2); shake(hit, 8)
-      die([{ transform: 'none' }, { transform: 'scale(1.6) rotate(-10deg)', filter: 'brightness(3)', offset: .5 }, { transform: 'scale(0) rotate(200deg)', opacity: 0 }], 520)
+      die([{ transform: 'none' }, { transform: 'scale(1.6) rotate(-10deg)', filter: 'none', offset: .5 }, { transform: 'scale(0) rotate(200deg)', opacity: 0 }], 520)
     } else { // titah mahkota
       crown(x, y, hit - 250); sparks(x, y, '#d9b56a', 20, hit + 200)
       die([{ transform: 'none' }, { transform: 'translateY(15%) scale(1.1,.85)', offset: .3 }, { transform: 'translateY(25%) rotate(80deg)', offset: .65 }, { transform: 'translateY(45%) rotate(90deg) scale(.2)', opacity: 0 }], 950)
@@ -217,8 +217,8 @@ window.CaturFX = (() => {
     const x = pos[0] + .5, y = pos[1] + .5
     beam(x, y, delay); beam(x, y, delay + 450)
     add(1300, delay, (t) => { // pusaran cahaya naik
-      c.globalCompositeOperation = 'lighter'
-      for (let i = 0; i < 28; i++) {
+      c.globalAlpha = 0
+      for (let i = 0; i < 0; i++) {
         const k = (t * 1.5 + i / 28) % 1, a = i * 1.3 + t * 14, r = .6 * (1 - k)
         c.globalAlpha = Math.sin(Math.PI * t) * (1 - k)
         star((x + Math.cos(a) * r) * S, (y + .4 - k * 1.4 + Math.sin(a) * r * .3) * S, S * .08, i % 2 ? '#d9b56a' : '#a9bfc4')
@@ -227,11 +227,19 @@ window.CaturFX = (() => {
     for (let i = 0; i < 3; i++) ring(x, y, '#d9b56a', delay + i * 220)
     flash(x, y, '#fff', delay + 800, 2); ring(x, y, '#fff', delay + 850, 2); sparks(x, y, '#ffe9a8', 30, delay + 850, 2.2); shake(delay + 850, 7)
     setTimeout(() => el.firstChild.animate([
-      { transform: 'none' }, { transform: 'translateY(-45%) rotateY(720deg) scale(1.3)', filter: 'brightness(2)', offset: .45 },
-      { transform: 'translateY(-50%) rotateY(1440deg) scale(1.7)', filter: 'brightness(6)', offset: .62 },
+      { transform: 'none' }, { transform: 'translateY(-45%) rotateY(720deg) scale(1.3)', filter: 'none', offset: .45 },
+      { transform: 'translateY(-50%) rotateY(1440deg) scale(1.7)', filter: 'none', offset: .62 },
       { transform: 'translateY(0) scale(1.35,.7)', offset: .85 }, { transform: 'none' },
     ], { duration: 1350, easing: 'ease-in-out' }), delay)
     setTimeout(swap, delay + 835)
   }
+  // ----- gaya meja kayu: goresan tinta, serpihan, debu (menimpa efek fantasi) -----
+  const INK = '#22251f', WOOD = ['#b98a54', '#8a5a34', '#e4c48e']
+  sparks = (x, y, color, n, delay = 0) => shards(x, y, WOOD, Math.min(8, n), delay)
+  bolts = (x, y, delay) => dust(x, y, delay, 12)
+  beam = () => {}
+  crown = (x, y, delay) => dust(x, y, delay + 250, 12)
+  slash = (x, y, delay, angle) => add(420, delay, (t) => { c.translate(x * S, y * S); c.rotate(angle); c.globalAlpha = t < .5 ? .85 : (1 - t) * 1.7; c.strokeStyle = '#a63a2b'; c.lineCap = 'round'; c.lineWidth = S * .07; c.beginPath(); c.moveTo(-S * .42, 0); c.quadraticCurveTo(0, -S * .08, S * (-.42 + .84 * out(Math.min(1, t * 2.5))), 0); c.stroke() })
+  drawAura = () => { const { x, y } = aura; c.globalAlpha = .28; c.fillStyle = INK; c.beginPath(); c.ellipse(x * S, (y + .36) * S, S * .34, S * .1, 0, 0, TAU); c.fill() }
   return { walk, kill, select, promote }
 })()

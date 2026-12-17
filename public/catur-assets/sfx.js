@@ -79,6 +79,13 @@
     q: () => chime([784, 988, 1175, 1568], 0, .05, .3, .12, 'sine'),
     k: () => chime([523, 784], 0, .09, .5, .14),
   }
+  // semua bunyi langkah = bidak kayu diletakkan di papan
+  const set = (t, v = .6, f = 190) => thud(Math.max(0, t), v, f)
+  const slide = (d) => noise(700, 1100, d, 0, .07)
+  Object.assign(walk, { p: (s) => set(s, .5, 230), n: (s) => set(s * .93, .7, 190), b: (s) => { slide(s * .8); set(s, .55, 210) }, r: (s) => { slide(s * .9); set(s * .93, .8, 150) }, q: (s) => { slide(s * .8); set(s, .75, 175) }, k: (s) => { set(s, .85, 140) } })
+  const take = (f) => (t) => { set(t, .9, f); set(t + .09, .45, f * 1.6); set(t + .21, .25, f * 2.1) } // bidak tersenggol lalu jatuh
+  Object.assign(kill, { p: take(230), n: take(180), b: take(200), r: take(140), q: take(160), k: take(130) })
+  for (const k of Object.keys(pick)) pick[k] = () => set(0, .25, 320)
 
   const fx = window.CaturFX, { walk: w0, kill: k0, promote: p0, select: s0 } = fx
   let last = ''
@@ -88,24 +95,10 @@
   fx.promote = (el, pos, delay, swap) => {
     p0(el, pos, delay, swap)
     const t = delay / 1000
-    tone(150, 1200, .85, t, 'sawtooth', .12); noise(300, 6000, .85, t, .2); thud(t + .85, .8, 120)
-    chime([523, 659, 784, 1046, 1318, 1568], t + .85, .07, .6, .17)
+    set(t + .835, .9, 150); chime([523, 659, 784], t + .95, .1, .7, .18)
   }
   function jingle(kind) {
-    if (kind === 'win') { // terompet kemenangan, simbal, lalu kembang api
-      for (const type of ['square', 'triangle']) chime([523, 523, 523, 659, 784, 659, 784, 1046], 0, .15, .4, type === 'square' ? .2 : .35, type)
-      chime([523, 659, 784, 1046], 1.25, 0, 1.6, .22)
-      noise(8000, 3000, 1.2, 1.25, .3, 'highpass')
-      for (let i = 0; i < 7; i++) { tone(400, 1800, .25, 1.8 + i * .45, 'sine', .12); thud(2.05 + i * .45, .5, 180); noise(6000, 1500, .35, 2.07 + i * .45, .25, 'highpass') }
-    } else if (kind === 'lose') { // nada turun "wah wah", perisai pecah, hujan
-      ;[392, 370, 349].forEach((f, i) => tone(f, f * .96, .42, i * .45, 'sawtooth', .28))
-      tone(330, 196, 1.3, 1.35, 'sawtooth', .3)
-      thud(.8, 1, 90); noise(5000, 400, .5, .85, .5)
-      noise(2500, 1200, 3.5, .2, .12)
-    } else { // seri: dua nada bergantian lalu akor menggantung
-      chime([440, 554, 440, 554], 0, .22, .45, .3, 'triangle')
-      chime([392, 523, 587], .95, 0, 1.4, .22, 'sine')
-    }
+    chime(kind === 'win' ? [523, 659, 784, 1046] : kind === 'lose' ? [392, 330, 262] : [440, 523, 440], 0, .18, .9, .25)
   }
   const show = window.CaturEnd.show
   window.CaturEnd.show = (o) => {
@@ -124,7 +117,7 @@
   let check = false
   new MutationObserver(() => {
     const now = status.textContent.includes('SKAK')
-    if (now && !check) { tone(880, 880, .14, .7, 'square', .2); tone(880, 880, .2, .9, 'square', .2) }
+    if (now && !check) { chime([784, 784], .7, .18, .3, .25) }
     check = now
   }).observe(status, { childList: true, characterData: true, subtree: true })
   // tombol suara nyala / mati
