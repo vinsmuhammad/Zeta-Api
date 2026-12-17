@@ -124,3 +124,12 @@
 #card[data-deck=chest] #cin > div { border-color: #1c4f86 }
 #card[data-deck=chest] .back { background: repeating-linear-gradient(45deg, #4a90d9 0 10px, #3577bd 10px 20px); color: #fff }
 #card[data-deck=chest] .front { background: #cfe6fb }
+
+/* v9: warna klasik Monopoli */
+.mp { background: #171512 }
+.mp .tile, .mp .tile:nth-child(n) { background: #cfe8d0; box-shadow: none; color: #111 }
+.mp .tile.corner { background: #c2e0c4 }
+.mp .tile.sel { box-shadow: inset 0 0 0 3px #d3232a }
+.band { flex-basis: 25%; border-color: #171512; box-shadow: none }
+.center { background: #cde6d0; box-shadow: none }
+.title { background: #d3232a; color: #fff; border-color: #171512; outline-color: #fff; text-shadow: 0 3px 0 #0008 }
