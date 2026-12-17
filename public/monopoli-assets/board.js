@@ -16,6 +16,14 @@ window.MPBoard = (() => {
     pln: svg(`<path d="M13 2L5 14h6l-1 8 9-13h-6z" fill="#f4c430" stroke="${INK}" stroke-width="1.3"/>`),
     pdam: svg(`<path d="M12 2c5 7 7 10 7 13a7 7 0 01-14 0c0-3 2-6 7-13z" fill="#3b9bd6" stroke="${INK}" stroke-width="1.3"/>`)
   }
+  const art = (d, c) => svg(`<path d="${d}" fill="${c}" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/>`)
+  const LM = {
+    masjid: art('M3 21V11h3c0-8 12-8 12 0h3v10h-7v-4h-4v4z', '#3f9c8f'), jembatan: art('M1 19v-4C6 5 18 5 23 15v4h-4c-2-7-12-7-14 0z', '#c0492f'),
+    candi: art('M3 21v-4h3v-4h3V8l3-6 3 6v5h3v4h3v4z', '#9a8f84'), gunung: art('M1 20L9 5l4 7 3-4 7 12z', '#5f8f4e'),
+    kapal: art('M2 15h20l-4 6H6zM11 2v11H4zM13 5l6 8h-6z', '#3b7fc4'), pantai: art('M11 21l1-11-7 2 6-5-4-4 6 2 5-3-2 5 6 4-8-1-1 11z', '#2f9e5b'),
+    monas: art('M7 21v-3h3l1-11-2-1 3-4 3 4-2 1 1 11h3v3z', '#e8b931'), gadang: art('M1 3q4 8 11 8T23 3l-3 10v8H4v-8z', '#8b4a2b')
+  }
+  const CITY = { Ambon: 'pantai', Kupang: 'pantai', Jayapura: 'gunung', Manado: 'kapal', Palu: 'jembatan', Pontianak: 'monas', Banjarmasin: 'kapal', Samarinda: 'masjid', Padang: 'gadang', Pekanbaru: 'masjid', Palembang: 'jembatan', Malang: 'gunung', Solo: 'gadang', Semarang: 'masjid', Makassar: 'kapal', Medan: 'masjid', Balikpapan: 'pantai', Yogyakarta: 'candi', Denpasar: 'candi', Surabaya: 'jembatan', Bandung: 'gunung', Jakarta: 'monas' }
   const HOUSE = svg('<path d="M1 11L12 2l11 9h-3v11H4V11z"/><path d="M10 22v-7h4v7z" class="door"/>')
   const HOTEL = svg('<path d="M2 22V7l10-5 10 5v15z"/><path d="M6 10h3v3H6zM15 10h3v3h-3zM10 22v-6h4v6z" class="door"/>')
   const PAWN = svg('<circle cx="12" cy="7" r="5.5"/><path d="M9 12h6c0 5 2 7 4 8v3H5v-3c2-1 4-3 4-8z"/>')
@@ -40,7 +48,7 @@ window.MPBoard = (() => {
       c.style.gridArea = `${row}/${col}`
       if (t[0] === 'p') el('band', c).style.background = SETS[t[3]]
       const face = el('art', c)
-      if (t[0] !== 'p') el('ico', face).innerHTML = iconFor(t)
+      el('ico', face).innerHTML = t[0] === 'p' ? LM[CITY[t[1]]] : iconFor(t)
       if (corner) el('nm', face, CORNER[t[0]])
       else if (t[0] === 'p' || t[0] === 's') el('nm', face, t[1].replace('Stasiun ', ''))
       el('own', c)
@@ -72,6 +80,7 @@ window.MPBoard = (() => {
     info.replaceChildren()
     const head = el('name', info, name)
     if (type === 'p') { head.style.background = SETS[set]; head.style.color = [1, 3, 5].includes(set) ? '#171512' : '#fff' }
+    if (type === 'p') el('pic', info).innerHTML = LM[CITY[name]]
     if (!['p', 's', 'u'].includes(type)) return
     el('', info, `$${price} · ${o ? 'milik ' + st.players[o[0]].name : 'belum dimiliki'}`)
     if (type === 'p') {

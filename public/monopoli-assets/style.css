@@ -48,3 +48,15 @@
 .pawn { width: 5.2cqw; border: 0; border-radius: 0; background: none; box-shadow: none }
 .pawn svg { width: 100%; height: 100%; fill: var(--c); stroke: #fff; stroke-width: 2; paint-order: stroke; filter: drop-shadow(0 2px 2px #000a) }
 #mute svg { width: 18px; height: 18px; vertical-align: middle; fill: currentColor }
+
+/* v3: tema kayu & perkamen; kalahkan "#field svg" milik ular tangga */
+#field .ico svg { width: 4.4cqw; height: 4.4cqw } #field .corner .ico svg { width: 7cqw; height: 7cqw } #field .deck svg { width: 6cqw; height: 6cqw } #field .pic svg { width: 11cqw; height: 11cqw }
+.mp { background: #8a6c3a; color: #2b1d10; font-family: Klub, Georgia, serif }
+.tile { background: #f1e3bd } .center { background: radial-gradient(circle, #2f6b45, #1c432c) }
+.title { background: #a63a2b; color: #ffd45e; outline-color: #ffd45e }
+.info { background: #f1e3bd; color: #2b1d10; border-radius: 6px }
+.b .nm, .t .nm { font-size: 1.5cqw }
+#card:not(.hide) { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #000a }
+#card > div { width: min(270px, 84vw); background: #f1e3bd; color: #2b1d10; border: 6px solid #7a4a1d; border-radius: 14px; padding: 18px; text-align: center; font: 700 18px Klub, Georgia, serif }
+#cpic { display: block; font-size: 64px }
+#card[data-deck=chance] b { color: #b4540a } #card[data-deck=chest] b { color: #1c5d99 }

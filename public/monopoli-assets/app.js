@@ -70,6 +70,18 @@
     const buying = playing && st.turn === you && st.phase === 'buy' && !busy
     for (const k of ['buy', 'skip']) { $(k).classList.toggle('hide', !buying); $(k).disabled = !!pend }
     if (buying) $('buy').textContent = `Beli ${st.tiles[st.players[you].pos][1]} $${st.tiles[st.players[you].pos][2]}`
+    const mine = playing && st.turn === you && !busy, c = !busy && playing && st.card
+    $('card').classList.toggle('hide', !c)
+    $('card').style.pointerEvents = mine ? '' : 'none'
+    if (c) {
+      $('cdeck').textContent = c.deck; $('cpic').textContent = c.money > 0 ? '💰' : c.money < 0 ? '💸' : '🎁'
+      $('ctext').textContent = c.text + (c.money ? ` (${c.money > 0 ? '+' : '-'}$${Math.abs(c.money)})` : '')
+      $('card').dataset.deck = c.deck === 'Kesempatan' ? 'chance' : 'chest'
+      $('use').classList.toggle('hide', !mine); $('use').disabled = !!pend
+    }
+    const p = st.players[you]
+    $('bail').classList.toggle('hide', !(mine && st.phase === 'roll' && p?.jail && (p.free || p.money >= 50)))
+    $('bail').textContent = p?.free ? 'Pakai kartu bebas penjara' : 'Bayar $50, bebas'
     $('role').textContent = you === null ? 'Menonton' : 'Kamu pemain'
     if (!busy) $('status').textContent = ended ? st.result.text
       : !playing ? `Menunggu pemain (${st.players.length}/${st.max})${st.invited ? ' — mengundang ' + st.invited : ''}`
@@ -136,6 +148,8 @@
   muteIcon()
   $('roll').onclick = () => { if (!pend) { send('roll'); $('roll').disabled = true } }
   $('buy').onclick = () => { if (!pend) send('buy') }
+  $('use').onclick = () => { if (!pend) { send('roll'); $('use').disabled = true } }
+  $('bail').onclick = () => { if (!pend) send('draw') }
   $('skip').onclick = () => { if (!pend) send('skip') }
   $('join').onclick = () => { $('status').textContent = 'Bergabung…'; send('join') }
   $('start').onclick = () => send('start')
