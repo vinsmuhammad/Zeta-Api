@@ -18,3 +18,33 @@
 .spark { position: absolute; width: 6px; height: 6px; z-index: 4; pointer-events: none }
 .mp.quake { animation: quake .35s }
 @media (prefers-reduced-motion: reduce) { .pawn.turn, .mp.quake, .float { animation: none } .tray .cube { transition: none } }
+
+/* v2: papan klasik */
+.mp { container-type: inline-size; grid-template: 1.6fr repeat(9, 1fr) 1.6fr / 1.6fr repeat(9, 1fr) 1.6fr; gap: 1px; padding: 2px; background: #171512; color: #171512; font-family: "Roboto Condensed", "Arial Narrow", sans-serif }
+.tile { background: #d5ead4; display: flex; font-size: 1.65cqw; line-height: 1.05; text-transform: none }
+.tile.b { flex-direction: column } .tile.t { flex-direction: column-reverse } .tile.l { flex-direction: row-reverse } .tile.r { flex-direction: row }
+.tile.sel { box-shadow: inset 0 0 0 2px #d3232a }
+.band { position: static; flex: 0 0 23%; height: auto; border: 0 solid #171512 }
+.b .band { border-bottom-width: 1px } .t .band { border-top-width: 1px } .l .band { border-left-width: 1px } .r .band { border-right-width: 1px }
+.art { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 2%; text-align: center; overflow: hidden }
+.b .art, .t .art { flex-direction: column } .b .nm, .t .nm { writing-mode: vertical-rl } .b .nm { rotate: 180deg }
+.ico { display: grid; place-items: center; flex: none } .ico svg { width: 5cqw; height: 5cqw }
+.corner .art { flex-direction: column; font-size: 2cqw; font-weight: 800; padding: 3% } .corner .ico svg { width: 7cqw; height: 7cqw }
+.own { position: absolute; inset: auto; height: auto; width: 6cqw; aspect-ratio: 1; z-index: 2; pointer-events: none }
+.own svg { width: 100%; height: 100%; fill: var(--c); stroke: #fff; stroke-width: 2.5; paint-order: stroke; filter: drop-shadow(0 1px 1px #000a) }
+.own .door { fill: #fff; stroke: none }
+.own b { position: absolute; right: -1px; bottom: -1px; font: 800 2.2cqw system-ui; background: #171512; color: #fff; border-radius: 50%; width: 3cqw; height: 3cqw; display: grid; place-items: center }
+.b .own { top: -1cqw; left: 50%; translate: -50% } .t .own { bottom: -1cqw; left: 50%; translate: -50% }
+.l .own { right: -1cqw; top: 50%; translate: 0 -50% } .r .own { left: -1cqw; top: 50%; translate: 0 -50% }
+.tile:has(.own svg) { overflow: visible }
+.center { background: #cde6cc; color: #171512; justify-content: space-evenly; gap: 4px }
+.title { font-size: 9cqw; font-weight: 900; letter-spacing: .02em; color: #fff; background: #d3232a; border: 2px solid #171512; outline: 2px solid #fff; outline-offset: -5px; padding: .5cqw 3cqw; text-shadow: 0 2px 0 #0007; rotate: -12deg }
+.deck { width: 22cqw; aspect-ratio: 1.6; border: 1.5px dashed #171512; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 2.2cqw; font-weight: 700; rotate: 45deg }
+.deck svg { width: 6cqw; height: 6cqw }
+.deck.chance { background: #ffd9a0; align-self: flex-start; margin-left: 6% } .deck.chest { background: #b9dcf7; align-self: flex-end; margin-right: 6% }
+.info { width: 46cqw; min-height: 0; background: #fff; border: 1px solid #171512; padding: 3px; font-size: 2.7cqw }
+.info .name { font-size: 3.4cqw; border: 1px solid #171512; padding: 2px; text-transform: none }
+.info:empty { display: none }
+.pawn { width: 5.2cqw; border: 0; border-radius: 0; background: none; box-shadow: none }
+.pawn svg { width: 100%; height: 100%; fill: var(--c); stroke: #fff; stroke-width: 2; paint-order: stroke; filter: drop-shadow(0 2px 2px #000a) }
+#mute svg { width: 18px; height: 18px; vertical-align: middle; fill: currentColor }

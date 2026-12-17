@@ -64,7 +64,7 @@
       const d = document.createElement('span'), dot = document.createElement('i')
       d.className = 'chip' + (playing && st.turn === i ? ' turn' : '') + (p.out ? ' out' : '')
       dot.style.background = COLORS[i]
-      d.append(dot, `${p.name}${you === i ? ' (kamu)' : ''} · ${busy ? '…' : '$' + p.money}${p.jail ? ' 🚔' : ''}`)
+      d.append(dot, `${p.name}${you === i ? ' (kamu)' : ''} · ${busy ? '…' : '$' + p.money}${p.jail ? ' (penjara)' : ''}`)
       return d
     }))
     const buying = playing && st.turn === you && st.phase === 'buy' && !busy
@@ -131,7 +131,7 @@
     if (!j.ok) { if (pend === cid) pend = ''; render(); $('status').textContent = j.error } else poll()
     return j.ok
   }
-  const muteIcon = () => { $('mute').textContent = UTSfx.muted ? '🔇' : '🔊' }
+  const muteIcon = () => { $('mute').innerHTML = `<svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="${UTSfx.muted ? 'M16 9l6 6m0-6l-6 6' : 'M16 8q4 4 0 8'}" fill="none" stroke="currentColor" stroke-width="2"/></svg>` }
   $('mute').onclick = () => { UTSfx.toggle(); muteIcon() }
   muteIcon()
   $('roll').onclick = () => { if (!pend) { send('roll'); $('roll').disabled = true } }

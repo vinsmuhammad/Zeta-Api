@@ -1,7 +1,26 @@
 window.MPBoard = (() => {
   'use strict'
-  const COLORS = ['#a63a2b', '#2f5672', '#4d7042', '#c08a2c'], SETS = ['#7a4a2b', '#7fb7d1', '#b4487a', '#d9822b', '#b5332a', '#d8b72c', '#3f7d47', '#2b4a80']
-  const ICON = { go: '🏁', j: '🚔', f: '🅿️', gj: '👮', t: '💰', c: '🃏', s: '🚂', u: '💡' }
+  const COLORS = ['#e53935', '#1e73e8', '#1fa34a', '#f5a800'], SETS = ['#8b4a2b', '#a9dcf3', '#d6338a', '#f28c28', '#e0242c', '#fce500', '#1f9d55', '#1c4fa0']
+  const svg = (body, box = '0 0 24 24') => `<svg viewBox="${box}" aria-hidden="true">${body}</svg>`
+  const INK = '#171512', RED = '#d3232a'
+  const ICON = {
+    go: svg(`<path d="M22 9H10V4L1 12l9 8v-5h12z" fill="${RED}" stroke="${INK}"/>`),
+    j: svg(`<rect x="3" y="3" width="18" height="18" fill="#f28c28" stroke="${INK}" stroke-width="1.5"/><path d="M8 3v18M12 3v18M16 3v18" stroke="${INK}" stroke-width="1.5"/>`),
+    f: svg(`<path d="M3 17v-5l3-1 2-5h8l2 5 3 1v5z" fill="${RED}" stroke="${INK}"/><path d="M9 8h6l1.500 3h-9z" fill="#fff"/><circle cx="7" cy="17" r="2.500" fill="${INK}"/><circle cx="17" cy="17" r="2.500" fill="${INK}"/>`),
+    gj: svg(`<path d="M3 10c0-8 18-8 18 0l-2 4H5z" fill="#1f4e9c" stroke="${INK}"/><path d="M4 15h16l-2 4H6z" fill="${INK}"/><circle cx="12" cy="9" r="2.500" fill="#f4c430"/>`),
+    tax: svg(`<path d="M9 3h6l-2 4c11 5 9 14-1 14S0 12 11 7z" fill="#e8d9a8" stroke="${INK}" stroke-width="1.5"/><path d="M15 11H9.500v3h5v3H9" fill="none" stroke="${INK}" stroke-width="1.5"/>`),
+    lux: svg(`<circle cx="12" cy="15" r="6" fill="none" stroke="#b8860b" stroke-width="2.5"/><path d="M8 6l2-3h4l2 3-4 5z" fill="#7fd0f0" stroke="${INK}"/>`),
+    chance: svg(`<path d="M7 8c0-7 11-6 10 0-.500 4-5 4-5 8" fill="none" stroke="#e8701a" stroke-width="4"/><circle cx="12" cy="21" r="2.500" fill="#e8701a"/>`),
+    chest: svg(`<path d="M3 10c0-8 18-8 18 0v10H3z" fill="#4a90d9" stroke="${INK}" stroke-width="1.5"/><path d="M3 11h18" stroke="${INK}" stroke-width="1.5"/><rect x="10" y="9" width="4" height="5" fill="#f4c430" stroke="${INK}"/>`),
+    s: svg(`<path d="M3 17V8h8V4h8v4h-2v3h4l1 6z" fill="${INK}"/><rect x="5" y="10" width="4" height="3" fill="#fff"/><circle cx="7" cy="19" r="2.500" fill="${INK}"/><circle cx="17" cy="19" r="2.500" fill="${INK}"/>`),
+    pln: svg(`<path d="M13 2L5 14h6l-1 8 9-13h-6z" fill="#f4c430" stroke="${INK}" stroke-width="1.3"/>`),
+    pdam: svg(`<path d="M12 2c5 7 7 10 7 13a7 7 0 01-14 0c0-3 2-6 7-13z" fill="#3b9bd6" stroke="${INK}" stroke-width="1.3"/>`)
+  }
+  const HOUSE = svg('<path d="M1 11L12 2l11 9h-3v11H4V11z"/><path d="M10 22v-7h4v7z" class="door"/>')
+  const HOTEL = svg('<path d="M2 22V7l10-5 10 5v15z"/><path d="M6 10h3v3H6zM15 10h3v3h-3zM10 22v-6h4v6z" class="door"/>')
+  const PAWN = svg('<circle cx="12" cy="7" r="5.5"/><path d="M9 12h6c0 5 2 7 4 8v3H5v-3c2-1 4-3 4-8z"/>')
+  const iconFor = (t) => t[0] === 't' ? (t[2] > 150 ? ICON.tax : ICON.lux) : t[0] === 'c' ? (t[1] === 'Kesempatan' ? ICON.chance : ICON.chest) : t[0] === 'u' ? (t[1] === 'PLN' ? ICON.pln : ICON.pdam) : ICON[t[0]]
+  const CORNER = { go: 'Mulai', j: 'Penjara', f: 'Parkir bebas', gj: 'Masuk penjara' }
   const PIPS = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]]
   const TURN = [[0, 0], [-90, 0], [0, -90], [0, 90], [90, 0], [0, 180]]
   const S = window.UTSfx, calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -16,16 +35,22 @@ window.MPBoard = (() => {
     tiles = list; onBuild = build
     grid = el('mp', field)
     tiles.forEach((t, n) => {
-      const [row, col] = rc(n), c = el('tile', grid)
+      const [row, col] = rc(n), corner = n % 10 === 0
+      const c = el(`tile ${corner ? 'corner' : ['b', 'l', 't', 'r'][Math.floor(n / 10)]}`, grid)
       c.style.gridArea = `${row}/${col}`
       if (t[0] === 'p') el('band', c).style.background = SETS[t[3]]
-      el('ic', c, t[0] === 'p' ? t[1].slice(0, 3) : ICON[t[0]])
-      el('own', c); el('lv', c)
+      const face = el('art', c)
+      if (t[0] !== 'p') el('ico', face).innerHTML = iconFor(t)
+      if (corner) el('nm', face, CORNER[t[0]])
+      else if (t[0] === 'p' || t[0] === 's') el('nm', face, t[1].replace('Stasiun ', ''))
+      el('own', c)
       c.onclick = () => { sel = n; detail() }
       cells.push(c)
     })
     const center = el('center', grid)
+    el('deck chance', center).innerHTML = ICON.chance + '<span>Kesempatan</span>'
     el('title', center, 'MONOPOLI')
+    el('deck chest', center).innerHTML = ICON.chest + '<span>Dana Umum</span>'
     const tray = el('tray', center)
     for (let k = 0; k < 2; k++) {
       const die = el('die', tray), cube = el('cube', die)
@@ -33,7 +58,7 @@ window.MPBoard = (() => {
       dice.push(cube)
     }
     info = el('info', center)
-    COLORS.forEach((color, i) => { const p = el('pawn hide', grid); p.style.setProperty('--c', color); pawns[i] = p })
+    COLORS.forEach((color, i) => { const p = el('pawn hide', grid); p.innerHTML = PAWN; p.style.setProperty('--c', color); pawns[i] = p })
   }
   function place(i, n) {
     const [row, col] = rc(n), p = pawns[i]
@@ -45,9 +70,14 @@ window.MPBoard = (() => {
     cells.forEach((c, n) => c.classList.toggle('sel', n === sel))
     const [type, name, price, set] = tiles[sel], o = st.own[sel]
     info.replaceChildren()
-    el('name', info, name)
+    const head = el('name', info, name)
+    if (type === 'p') { head.style.background = SETS[set]; head.style.color = [1, 3, 5].includes(set) ? '#171512' : '#fff' }
     if (!['p', 's', 'u'].includes(type)) return
     el('', info, `$${price} · ${o ? 'milik ' + st.players[o[0]].name : 'belum dimiliki'}`)
+    if (type === 'p') {
+      const base = Math.round(price / 10)
+      el('rent', info, `Sewa $${base} · hotel $${base * 45} · rumah $${price / 2}`)
+    } else el('rent', info, type === 's' ? 'Sewa $25, 50, 100, 200' : 'Sewa dadu x4 atau x10')
     const full = type === 'p' && tiles.every((t, n) => t[0] !== 'p' || t[3] !== set || st.own[n]?.[0] === you)
     if (full && o?.[1] < 5 && st.turn === you && st.phase === 'roll' && st.status === 'playing' && st.players[you].money >= price / 2) {
       const b = document.createElement('button')
@@ -60,8 +90,11 @@ window.MPBoard = (() => {
     st = state; you = me
     cells.forEach((c, n) => {
       const o = st.own[n]
-      c.querySelector('.own').style.background = o ? COLORS[o[0]] : 'none'
-      c.querySelector('.lv').textContent = !o?.[1] ? '' : o[1] === 5 ? '🏨' : '▪'.repeat(o[1])
+      const box = c.querySelector('.own'), key = o ? `${o[0]}-${o[1]}` : ''
+      if (box.dataset.key === key) return
+      box.dataset.key = key
+      box.innerHTML = !o ? '' : (o[1] === 5 ? HOTEL : HOUSE) + (o[1] > 0 && o[1] < 5 ? `<b>${o[1]}</b>` : '')
+      if (o) box.style.setProperty('--c', COLORS[o[0]])
     })
     for (let i = 0; i < 4; i++) {
       const p = st.players[i]
