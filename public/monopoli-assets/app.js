@@ -7,7 +7,7 @@
   let guest = ''
   try { guest = sessionStorage.getItem('zeta-guest') || '' } catch {}
   if (!guest) { guest = newId(); try { sessionStorage.setItem('zeta-guest', guest) } catch {} }
-  let opened = 0, auto = 0, st = null, me = { you: null, loggedIn: false, canJoin: false }, ticket = '', timer = null, closer = null
+  let pulled = 0, opened = 0, auto = 0, st = null, me = { you: null, loggedIn: false, canJoin: false }, ticket = '', timer = null, closer = null
   let run = 0, over = false, done = false, finale = false, seen = null, pend = '', built = false, armed = 0
   
   async function api(url, body) {
@@ -76,7 +76,6 @@
     $('card').style.pointerEvents = mine ? '' : 'none'
     B.ask(c && mine && !show ? c.deck : null, () => {
       opened = seq; UTSfx.rung(7); render()
-      setTimeout(() => { auto = seq; render() }, 350)
     })
     if (c) {
       $('cdeck').textContent = c.deck; $('cpic').textContent = c.money > 0 ? '💰' : c.money < 0 ? '💸' : '🎁'
@@ -84,7 +83,14 @@
       $('card').dataset.deck = c.deck === 'Kesempatan' ? 'chance' : 'chest'
       $('flip').classList.toggle('open', auto === seq)
       $('use').classList.toggle('hide', !mine || auto !== seq); $('use').disabled = !!pend
-      if (!mine && auto !== seq) setTimeout(() => { auto = seq; render() }, 700)
+      if (show && pulled !== seq) {
+        pulled = seq
+        const box = $('card').firstElementChild, to = box.getBoundingClientRect()
+        const from = document.querySelector('.deck.' + $('card').dataset.deck).getBoundingClientRect()
+        const x = from.x + from.width / 2 - to.x - to.width / 2, y = from.y + from.height / 2 - to.y - to.height / 2
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) box.animate([{ transform: `translate(${x}px, ${y}px) rotate(45deg) scale(.3)` }, { transform: 'none' }], { duration: 550, easing: 'cubic-bezier(.2,.8,.3,1)' })
+        setTimeout(() => { auto = seq; render() }, 450)
+      }
       if (mine && !show) $('status').textContent = `Ketuk kartu ${c.deck} yang berkedip di papan`
     }
     const p = st.players[you]
