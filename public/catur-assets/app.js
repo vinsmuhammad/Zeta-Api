@@ -101,10 +101,110 @@
     }
     $('board').replaceChildren(...cells.values())
   }
-  const glyph = (el, p) => { el.textContent = GLYPH[p.toLowerCase()] + '\uFE0E'; el.className = 'pc ' + (p === p.toUpperCase() ? 'w' : 'b') }
+  const glyph = (el, p) => { const g = el.firstChild || el.appendChild(document.createElement('i')); g.textContent = GLYPH[p.toLowerCase()] + '\uFE0E'; el.className = `pc ${p === p.toUpperCase() ? 'w' : 'b'} t-${p.toLowerCase()}` }
+  // ===== animasi bidak =====
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
+  const DUR = { p: 420, n: 680, b: 480, r: 520, q: 700, k: 760 }
+  const at = (i, dy = 0) => { const [x, y] = xy(i); return `translate(${x * 100}%, ${y * 100 + dy}%)` }
+  const mix = (a, b, t, lift = 0) => { const [x, y] = xy(a), [u, v] = xy(b); return `translate(${(x + (u - x) * t) * 100}%, ${(y + (v - y) * t - lift) * 100}%)` }
+  // efek sekali jalan di satu petak
+  function fx(cls, i, ms, delay = 0, text = '', vars = {}) {
+    setTimeout(() => {
+      const d = document.createElement('span')
+      d.className = 'fx ' + cls
+      d.textContent = text
+      d.style.transform = at(i)
+      const c = document.createElement('u')
+      for (const k in vars) c.style.setProperty(k, vars[k])
+      c.textContent = text
+      d.textContent = ''
+      d.append(c)
+      $('board').append(d)
+      setTimeout(() => d.remove(), ms)
+    }, delay)
+  }
+  const burst = (i, n, color, delay, ch = '') => {
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + Math.random() * .5, r = 60 + Math.random() * 70
+      fx('bit', i, 700, delay, ch, { '--x': Math.cos(a) * r + '%', '--y': Math.sin(a) * r + '%', '--c': color })
+    }
+  }
+  const shake = (delay, power) => setTimeout(() => $('board').animate(
+    [0, 1, -1, .6, -.4, 0].map((v) => ({ translate: `${v * power}px ${-v * power * .6}px` })), { duration: 340 }), delay)
+  // cara berjalan tiap bidak
+  function walk(el, kind, a, b) {
+    const ms = DUR[kind], g = el.firstChild
+    const go = (frames, easing = 'ease-in-out') => el.animate(frames.map(([transform, offset]) => ({ transform, offset })), { duration: ms, easing })
+    const act = (frames) => g.animate(frames.map((transform) => ({ transform })), { duration: ms })
+    el.classList.add('moving')
+    setTimeout(() => el.classList.remove('moving'), ms)
+    if (kind === 'p') { // baris-berbaris: dua lompatan kecil
+      go([[at(a), 0], [mix(a, b, .25, .28), .25], [mix(a, b, .5), .5], [mix(a, b, .75, .28), .75], [at(b), 1]], 'linear')
+      act(['none', 'rotate(-14deg)', 'scale(1.15,.82)', 'rotate(14deg)', 'none'])
+    } else if (kind === 'n') { // lompat tinggi mengikuti huruf L
+      const df = (b % 8) - (a % 8), dr = (b >> 3) - (a >> 3)
+      const corner = Math.abs(df) > Math.abs(dr) ? (a >> 3) * 8 + (b % 8) : (b >> 3) * 8 + (a % 8)
+      go([[at(a), 0], [mix(a, corner, .6, .7), .3], [mix(corner, b, 0, 1.1), .55], [mix(corner, b, .7, .6), .78], [at(b), 1]])
+      act(['scale(1.2,.75)', 'rotate(-30deg) scale(1.35)', 'rotate(200deg) scale(1.6)', 'rotate(360deg) scale(1.3)', 'rotate(360deg)'])
+      fx('ring', b, 500, ms - 40, '', { '--c': '#d6c3a1' })
+    } else if (kind === 'b') { // meluncur miring dengan bayangan
+      const lean = xy(b)[0] > xy(a)[0] ? 28 : -28
+      go([[at(a), 0], [at(b), 1]], 'cubic-bezier(.7,0,.2,1)')
+      act(['none', `rotate(${lean}deg) scale(.85,1.2)`, `rotate(${-lean / 3}deg)`, 'none'])
+      for (let k = 1; k < 5; k++) fx('ghost', a, 450, k * 55, g.textContent, { '--x': (xy(b)[0] - xy(a)[0]) * k * 20 + '%', '--y': (xy(b)[1] - xy(a)[1]) * k * 20 + '%' })
+    } else if (kind === 'r') { // ancang-ancang lalu menyeruduk
+      go([[at(a), 0], [mix(a, b, -.12), .35], [mix(a, b, 1.08), .75], [at(b), 1]])
+      act(['none', 'scale(1.2,.8)', 'scale(.9,1.15)', 'scale(1.35,.7)', 'none'])
+      shake(ms * .75, 4)
+      fx('ring', b, 500, ms * .75, '', { '--c': '#8b6b4a' })
+    } else if (kind === 'q') { // melayang berputar dengan percikan
+      go([[at(a), 0], [mix(a, b, 0, .45), .2], [mix(a, b, .8, .45), .7], [at(b), 1]])
+      act(['none', 'rotateY(360deg) scale(1.4)', 'rotateY(720deg) scale(1.4)', 'rotateY(1080deg)'])
+      for (let k = 0; k <= 6; k++) fx('bit', k < 3 ? a : b, 600, k * 90, '✦', { '--x': (Math.random() - .5) * 120 + '%', '--y': (Math.random() - .5) * 120 + '%', '--c': '#e9a8ff' })
+    } else { // raja: langkah agung
+      go([[at(a), 0], [mix(a, b, .35, .15), .35], [mix(a, b, .65, .15), .65], [at(b), 1]])
+      act(['none', 'scale(1.45) rotate(-8deg)', 'scale(1.45) rotate(8deg)', 'scale(.95)', 'none'])
+      fx('ring', a, 600, 0, '', { '--c': '#ffd45e' })
+      fx('ring', b, 600, ms - 100, '', { '--c': '#ffd45e' })
+    }
+    return ms
+  }
+  // cara membunuh, sesuai bidak penyerang; korban menunggu sampai dihantam
+  function kill(victim, kind, i, hit) {
+    const g = victim.el.firstChild
+    const die = (frames, ms = 520) => g.animate(frames, { duration: ms, delay: hit, fill: 'forwards', easing: 'ease-in' })
+    victim.el.classList.add('dying')
+    if (kind === 'p') { // tebasan pedang
+      fx('slash', i, 420, hit)
+      die([{ transform: 'none' }, { transform: 'translate(25%,10%) rotate(35deg)' }, { transform: 'translate(-10%,60%) rotate(-90deg) scale(.5)', opacity: 0 }])
+      burst(i, 7, '#e53e3e', hit)
+    } else if (kind === 'n') { // diinjak sampai gepeng
+      die([{ transform: 'none' }, { transform: 'translateY(35%) scale(1.7,.15)', offset: .3 }, { transform: 'translateY(35%) scale(1.8,.1)', opacity: 0 }], 650)
+      fx('ring', i, 500, hit, '', { '--c': '#fff' })
+      burst(i, 8, '#c9b08a', hit)
+      shake(hit, 6)
+    } else if (kind === 'b') { // diangkat pilar cahaya
+      fx('beam', i, 750, Math.max(0, hit - 120))
+      die([{ transform: 'none' }, { transform: 'translateY(-40%)', filter: 'brightness(3)' }, { transform: 'translateY(-160%) scale(.3,1.6)', opacity: 0, filter: 'brightness(4)' }], 700)
+    } else if (kind === 'r') { // dihantam sampai terpental
+      die([{ transform: 'none' }, { transform: 'translate(120%,-180%) rotate(400deg) scale(1.3)', offset: .6 }, { transform: 'translate(260%,-120%) rotate(800deg) scale(.2)', opacity: 0 }], 750)
+      fx('boom', i, 450, hit)
+      shake(hit, 10)
+    } else if (kind === 'q') { // meledak
+      die([{ transform: 'none' }, { transform: 'scale(1.9)', filter: 'brightness(3)' }, { transform: 'scale(0) rotate(180deg)', opacity: 0 }], 450)
+      fx('boom magic', i, 550, hit)
+      burst(i, 14, '#c86bff', hit, '✦')
+      shake(hit, 7)
+    } else { // raja: titah mahkota
+      fx('crown', i, 900, Math.max(0, hit - 200), '♛')
+      die([{ transform: 'none' }, { transform: 'translateY(20%) rotate(75deg)' }, { transform: 'translateY(45%) rotate(90deg) scale(.2)', opacity: 0 }], 800)
+      burst(i, 10, '#ffd45e', hit + 100, '✦')
+    }
+    setTimeout(() => victim.el.remove(), hit + 850)
+  }
   // cocokkan bidak lama dengan posisi baru: yang berpindah meluncur, yang dimakan memudar
   function movePieces(board) {
-    const first = !pcs.length, free = new Set(pcs), next = [], need = []
+    const first = !pcs.length, free = new Set(pcs), next = [], need = [], moved = []
     board.forEach((p, i) => {
       if (!p) return
       const same = pcs.find((o) => o.i === i && o.p === p)
@@ -121,13 +221,20 @@
         if (!first) o.el.classList.add('new')
         $('board').append(o.el)
       }
+      const from = o.i, kind = (o.p || n.p).toLowerCase()
       if (o.p !== n.p) glyph(o.el, n.p)
       o.p = n.p
       o.i = n.i
       place(o.el, n.i)
+      if (from !== undefined && from !== n.i && !calm.matches) moved.push({ o, from, to: n.i, kind, ms: walk(o.el, kind, from, n.i) })
       next.push(o)
     }
-    for (const o of free) { o.el.classList.add('gone'); setTimeout(() => o.el.remove(), 250) }
+    for (const v of free) {
+      const enemy = moved.filter((m) => (m.o.p === m.o.p.toUpperCase()) !== (v.p === v.p.toUpperCase()))
+      const m = enemy.find((x) => x.to === v.i) || enemy.find((x) => x.kind === 'p' && x.to % 8 === v.i % 8 && Math.abs(x.to - v.i) === 8) // en passant
+      if (m) kill(v, m.kind, v.i, m.ms * .8)
+      else { v.el.classList.add('gone'); setTimeout(() => v.el.remove(), 250) }
+    }
     pcs = next
   }
   const canPlay = () => me.you && st.status === 'playing' && st.turn === me.you && !pend && !promo
@@ -146,6 +253,11 @@
       el.className = cls.join(' ')
     })
     movePieces(board)
+    const mated = st.status === 'over' && st.check ? (st.turn === 'w' ? 'K' : 'k') : ''
+    for (const o of pcs) {
+      o.el.classList.toggle('sel', sel === nameAt(o.i))
+      o.el.classList.toggle('mated', o.p === mated)
+    }
   }
   function tap(n) {
     if (!canPlay()) return
@@ -174,6 +286,7 @@
     if (!drag) return
     const r = board.getBoundingClientRect(), el = drag.o.el
     el.classList.add('drag')
+    el.getAnimations().forEach((a) => a.cancel())
     el.style.transform = `translate(${((e.clientX - r.left) / r.width) * 800 - 50}%, ${((e.clientY - r.top) / r.height) * 800 - 50}%)`
   }
   board.onpointerup = board.onpointercancel = (e) => {
