@@ -81,15 +81,16 @@
   }
   // semua bunyi langkah = bidak kayu diletakkan di papan
   const set = (t, v = .6, f = 190) => thud(Math.max(0, t), v, f)
-  const slide = (d) => noise(700, 1100, d, 0, .07)
-  Object.assign(walk, { p: (s) => set(s, .5, 230), n: (s) => set(s * .93, .7, 190), b: (s) => { slide(s * .8); set(s, .55, 210) }, r: (s) => { slide(s * .9); set(s * .93, .8, 150) }, q: (s) => { slide(s * .8); set(s, .75, 175) }, k: (s) => { set(s, .85, 140) } })
-  const take = (f) => (t) => { set(t, .9, f); set(t + .09, .45, f * 1.6); set(t + .21, .25, f * 2.1) } // bidak tersenggol lalu jatuh
-  Object.assign(kill, { p: take(230), n: take(180), b: take(200), r: take(140), q: take(160), k: take(130) })
+  // bunyi jatuh tepat saat bidak menyentuh tiap petak (waktunya sama dengan animasi di fx.js)
+  const tune = { p: [.5, 230], r: [.7, 150], b: [.55, 210], q: [.65, 175], k: [.75, 140] }
+  for (const [k, [v, f]] of Object.entries(tune)) walk[k] = (s, hops) => { for (let h = 0; h < hops; h++) set(s * (h + .8) / hops, h === hops - 1 ? v : v * .7, f) }
+  walk.n = (s) => set(s * .88, .8, 190)
+  for (const k of Object.keys(kill)) kill[k] = (t) => set(t, .9, 120) // satu benturan, menyatu dengan langkah terakhir
   for (const k of Object.keys(pick)) pick[k] = () => set(0, .25, 320)
 
   const fx = window.CaturFX, { walk: w0, kill: k0, promote: p0, select: s0 } = fx
   let last = ''
-  fx.walk = (el, kind, a, b) => { const ms = w0(el, kind, a, b); walk[kind](ms / 1000); return ms }
+  fx.walk = (el, kind, a, b) => { const ms = w0(el, kind, a, b); walk[kind](ms / 1000, kind === 'n' ? 1 : Math.max(1, Math.round(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]))))); return ms }
   fx.kill = (el, kind, pos, hit) => { k0(el, kind, pos, hit); kill[kind](hit / 1000) }
   fx.select = (pos, kind) => { s0(pos, kind); const key = pos ? pos.join() + kind : ''; if (key && key !== last) pick[kind](); last = key }
   fx.promote = (el, pos, delay, swap) => {

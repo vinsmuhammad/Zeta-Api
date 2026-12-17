@@ -130,7 +130,6 @@
     $('board').replaceChildren(...cells.values())
   }
   const glyph = (el, p) => { const g = el.firstChild || el.appendChild(document.createElement('i')); g.innerHTML = CaturPieces.svg(p.toLowerCase()); el.className = `pc ${p === p.toUpperCase() ? 'w' : 'b'} t-${p.toLowerCase()}` }
-  const DUR_PAWN = 640
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   // cocokkan bidak lama dengan posisi baru: yang berpindah meluncur, yang dimakan memudar
   function movePieces(board) {
@@ -159,7 +158,7 @@
       place(o.el, n.i)
       if (from !== undefined && from !== n.i && !calm.matches) moved.push({ o, from, to: n.i, kind, ms: CaturFX.walk(o.el, kind, xy(from), xy(n.i)) })
       if (promoted) {
-        const piece = o, hit = from !== n.i ? DUR_PAWN : 0
+        const piece = o, hit = from !== n.i ? moved[moved.length - 1].ms : 0
         CaturFX.promote(piece.el, xy(n.i), hit, () => glyph(piece.el, piece.p))
       }
       next.push(o)
@@ -167,7 +166,7 @@
     for (const v of free) {
       const enemy = moved.filter((m) => (m.o.p === m.o.p.toUpperCase()) !== (v.p === v.p.toUpperCase()))
       const m = enemy.find((x) => x.to === v.i) || enemy.find((x) => x.kind === 'p' && x.to % 8 === v.i % 8 && Math.abs(x.to - v.i) === 8) // en passant
-      if (m) CaturFX.kill(v.el, m.kind, xy(v.i), m.ms * .85)
+      if (m) CaturFX.kill(v.el, m.kind, xy(v.i), m.ms - (m.kind === 'n' ? m.ms * .12 : m.ms * .2 / Math.max(1, Math.abs(m.to % 8 - m.from % 8), Math.abs((m.to >> 3) - (m.from >> 3)))))
       else { v.el.classList.add('gone'); setTimeout(() => v.el.remove(), 250) }
     }
     pcs = next

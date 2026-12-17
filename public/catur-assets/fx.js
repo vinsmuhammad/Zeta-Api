@@ -139,29 +139,23 @@ window.CaturFX = (() => {
     [0, 1, -.8, .6, -.4, .2, 0].map((v) => ({ translate: `${v * power}px ${-v * power * .6}px` })), { duration: 420 }), delay)
 
   // ----- cara berjalan: jalur dihitung per titik supaya mulus -----
-  const DUR = { p: 640, n: 820, b: 620, r: 700, q: 850, k: 900 }
+  const DUR = { p: 640, n: 650, b: 620, r: 700, q: 850, k: 900 }
   function walk(el, kind, a, b) {
-    const ms = DUR[kind], g = el.firstChild, dx = b[0] - a[0], dy = b[1] - a[1], mid = [a[0] + .5, a[1] + .5], end = [b[0] + .5, b[1] + .5]
-    const corner = Math.abs(dx) > Math.abs(dy) ? [b[0], a[1]] : [a[0], b[1]]
+    const hops = kind === 'n' ? 1 : Math.max(1, Math.round(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])))) // satu petak = satu langkah
+    const ms = kind === 'n' ? DUR.n : hops * (hops > 2 ? 220 : 340), g = el.firstChild, dx = b[0] - a[0], dy = b[1] - a[1], mid = [a[0] + .5, a[1] + .5], end = [b[0] + .5, b[1] + .5]
+    const lean = dx < 0 ? -1 : 1
     const path = (t) => {
       let k = io(t), lift = 0
-      if (kind === 'p') { const h = Math.min(1, Math.floor(t * 2)), u = t * 2 - h; k = (h + io(u)) / 2; lift = 4 * u * (1 - u) * .55 }
-      if (kind === 'n') { const q = (i) => (1 - k) ** 2 * a[i] + 2 * k * (1 - k) * (2 * corner[i] - (a[i] + b[i]) / 2) + k * k * b[i]; return [q(0), q(1) - Math.sin(Math.PI * t) * 1.1] }
-      if (kind === 'r') k = t < .3 ? -.12 * Math.sin(t / .3 * Math.PI / 2) : -.12 + 1.12 * ((t - .3) / .7) ** 3
-      if (kind === 'q') lift = Math.sin(Math.PI * t) ** .6 * .6
-      if (kind === 'k') lift = Math.abs(Math.sin(t * Math.PI * 3)) * .16
+      if (kind !== 'n') { const h = Math.min(hops - 1, Math.floor(t * hops)), u = Math.min(1, (t * hops - h) / .8); k = (h + io(u)) / hops; lift = Math.sin(Math.PI * u) * ({ p: .4, r: .16, b: .28, q: .34, k: .22 })[kind] }
+      if (kind === 'n') { const u = Math.min(1, Math.max(0, (t - .15) / .73)); k = u * u * (3 - 2 * u); lift = Math.sin(Math.PI * u) * .9 } // jongkok, lompat satu busur, mendarat
       return [a[0] + dx * k, a[1] + dy * k - lift]
     }
     el.animate(Array.from({ length: 41 }, (_, i) => { const [x, y] = path(i / 40); return { transform: `translate(${x * 100}%, ${y * 100}%)` } }), { duration: ms })
-    const pose = {
-      p: ['none', 'scale(.88,1.15)', 'scale(1.25,.72)', 'scale(.88,1.15)', 'scale(1.25,.72)', 'none'],
-      n: ['scale(1.25,.7)', 'rotate(-28deg) scale(1.3)', 'rotate(180deg) scale(1.55)', 'rotate(360deg) scale(1.3)', 'rotate(360deg) scale(1.3,.7)', 'rotate(360deg)'],
-      b: ['none', `rotate(${dx > 0 ? 26 : -26}deg) scale(.85,1.2)`, `rotate(${dx > 0 ? -8 : 8}deg)`, 'none'],
-      r: ['none', 'scale(1.25,.75)', 'scale(.85,1.2)', 'scale(1.35,.68)', 'none'],
-      q: ['none', 'rotateY(360deg) scale(1.35)', 'rotateY(720deg) scale(1.35)', 'rotateY(1080deg)'],
-      k: ['none', 'rotate(-10deg) scale(1.15)', 'rotate(10deg) scale(1.15)', 'rotate(-7deg)', 'none'],
-    }[kind]
-    g.animate(pose.map((transform) => ({ transform })), { duration: ms, easing: 'ease-in-out' })
+    const at = (offset, transform) => ({ offset, transform })
+    const pose = kind === 'n'
+      ? ['none', 'scale(1.14,.84)', `rotate(${-10 * lean}deg) scale(1.02,1.12)`, `rotate(${-5 * lean}deg) scale(1.14)`, 'scale(1.18)', `rotate(${6 * lean}deg) scale(1.14)`, `rotate(${8 * lean}deg) scale(1.04,1.08)`, 'scale(1.18,.82)', 'none'].map((transform) => ({ transform }))
+      : [at(0, 'none'), ...Array.from({ length: hops }, (_, h) => [at((h + .4) / hops, 'scale(.94,1.08)'), at((h + .8) / hops, 'none'), at((h + .9) / hops, 'scale(1.14,.86)'), at((h + 1) / hops, 'none')]).flat()]
+    g.animate(pose, { duration: ms })
     el.classList.add('moving')
     setTimeout(() => el.classList.remove('moving'), ms)
     // jejak cahaya mengikuti jalur asli
@@ -177,11 +171,13 @@ window.CaturFX = (() => {
         c.beginPath(); c.moveTo((p[0] + .5) * S, (p[1] + .5) * S); c.lineTo((q[0] + .5) * S, (q[1] + .5) * S); c.stroke()
       }
     })
-    if (kind === 'p') { dust(a[0] + dx / 2 + .5, a[1] + dy / 2 + .5, ms / 2, 6); dust(...end, ms, 8) }
-    if (kind === 'n') { dust(...mid); dust(...end, ms - 40, 14); ring(...end, '#e8d3ac', ms - 40) }
-    if (kind === 'r') { dust(...mid, ms * .25); dust(...end, ms * .95, 16); shake(ms * .95, 4) }
-    if (kind === 'q') sparks(...end, color, 14, ms - 60, .8)
-    if (kind === 'k') { ring(...mid, color); ring(...end, color, ms - 80); ring(...end, color, ms + 80, .8) }
+    const land = kind === 'n' ? [ms * .88] : Array.from({ length: hops }, (_, h) => (h + .8) / hops * ms)
+    land.forEach((when, h) => { const k = (h + 1) / land.length; dust(a[0] + dx * k + .5, a[1] + dy * k + .5, when, kind === 'n' ? 14 : 5) })
+    const last = land[land.length - 1]
+    if (kind === 'n') ring(...end, '#e8d3ac', last)
+    if (kind === 'r') shake(last, 3)
+    if (kind === 'q') sparks(...end, color, 14, last, .8)
+    if (kind === 'k') ring(...end, color, last)
     return ms
   }
   // ----- korban: menunggu sampai penyerang tiba -----

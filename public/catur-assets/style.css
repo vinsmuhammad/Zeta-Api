@@ -189,3 +189,6 @@ body { background: radial-gradient(circle at 50% 0, #2a2017, #0b0b0c 60%) fixed 
 .pc.b .ln { stroke: #e8e2cc } .pc svg { filter: drop-shadow(1px 2px 0 #0004) }
 #board { box-shadow: 0 0 0 2px #22251f, 0 0 0 10px #8a5a34, 0 0 0 12px #22251f, 8px 10px 0 10px #22251f33 }
 #board button.last { box-shadow: inset 0 0 0 100px #d9a44155 }
+
+/* kuda terpilih: angkat kaki depan sedikit, tanpa berputar */
+@keyframes s-n { 30% { rotate: -12deg; translate: 0 -16% } 55% { rotate: 0deg; translate: 0 0 } }
