@@ -71,17 +71,21 @@
     for (const k of ['buy', 'skip']) { $(k).classList.toggle('hide', !buying); $(k).disabled = !!pend }
     if (buying) $('buy').textContent = `Beli ${st.tiles[st.players[you].pos][1]} $${st.tiles[st.players[you].pos][2]}`
     const mine = playing && st.turn === you && !busy, c = !busy && playing && st.card
-    $('card').classList.toggle('hide', !c)
+    const seq = c ? st.event.seq : 0, show = !!c && (!mine || opened === seq)
+    $('card').classList.toggle('hide', !show)
     $('card').style.pointerEvents = mine ? '' : 'none'
+    B.ask(c && mine && !show ? c.deck : null, () => {
+      opened = seq; UTSfx.rung(7); render()
+      setTimeout(() => { auto = seq; render() }, 350)
+    })
     if (c) {
       $('cdeck').textContent = c.deck; $('cpic').textContent = c.money > 0 ? '💰' : c.money < 0 ? '💸' : '🎁'
       $('ctext').textContent = c.text + (c.money ? ` (${c.money > 0 ? '+' : '-'}$${Math.abs(c.money)})` : '')
       $('card').dataset.deck = c.deck === 'Kesempatan' ? 'chance' : 'chest'
-      const seq = st.event.seq, open = opened === seq
-      $('flip').classList.toggle('open', open)
-      $('take').classList.toggle('hide', !mine || open)
-      $('use').classList.toggle('hide', !mine || !open); $('use').disabled = !!pend
-      if (!mine && !open && auto !== seq) { auto = seq; setTimeout(() => { opened = seq; render() }, 700) }
+      $('flip').classList.toggle('open', auto === seq)
+      $('use').classList.toggle('hide', !mine || auto !== seq); $('use').disabled = !!pend
+      if (!mine && auto !== seq) setTimeout(() => { auto = seq; render() }, 700)
+      if (mine && !show) $('status').textContent = `Ketuk kartu ${c.deck} yang berkedip di papan`
     }
     const p = st.players[you]
     $('bail').classList.toggle('hide', !(mine && st.phase === 'roll' && p?.jail && (p.free || p.money >= 50)))
@@ -152,11 +156,6 @@
   muteIcon()
   $('roll').onclick = () => { if (!pend) { send('roll'); $('roll').disabled = true } }
   $('buy').onclick = () => { if (!pend) send('buy') }
-  $('take').onclick = () => {
-    opened = st.event.seq; UTSfx.rung(7)
-    $('flip').classList.add('open'); $('take').classList.add('hide')
-    setTimeout(render, 900)
-  }
   $('use').onclick = () => { if (!pend) { send('roll'); $('use').disabled = true } }
   $('bail').onclick = () => { if (!pend) send('draw') }
   $('skip').onclick = () => { if (!pend) send('skip') }

@@ -76,3 +76,13 @@
 #cin .back { background: repeating-linear-gradient(45deg, #a63a2b 0 10px, #8d2f23 10px 20px); color: #ffd45e; font-size: 90px }
 #cin .front { background: #fff8e6; transform: rotateY(180deg) }
 @media (prefers-reduced-motion: reduce) { #cin { transition: none } }
+
+/* v5: tengah papan lega, info di bawah papan, tumpukan berkedip */
+.center { overflow: hidden }
+.deck { width: 18cqw; font-size: 2cqw } .deck.chance { margin-left: 8% } .deck.chest { margin-right: 8% }
+.title { font-size: 8cqw }
+.info { width: auto; max-width: 560px; margin: 6px auto; padding: 8px; text-align: center; font: 13px Klub, Georgia, serif }
+.info .nama { font-size: 16px } .info .pic svg { width: 44px; height: 44px }
+.deck.blink { cursor: pointer; z-index: 6; animation: blink .55s ease-in-out infinite alternate }
+@keyframes blink { from { box-shadow: 0 0 0 2px #fff; filter: brightness(1) } to { box-shadow: 0 0 0 5px #ffd45e, 0 0 26px 10px #ffd45e; filter: brightness(1.25); scale: 1.12 } }
+@media (prefers-reduced-motion: reduce) { .deck.blink { animation: none; box-shadow: 0 0 0 5px #ffd45e } }

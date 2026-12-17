@@ -65,7 +65,7 @@ window.MPBoard = (() => {
       PIPS.forEach((pips, f) => { const face = el(`face f${f + 1}`, cube); pips.forEach((p) => { el('pip', face).style.gridArea = `${Math.ceil(p / 3)}/${(p - 1) % 3 + 1}` }) })
       dice.push(cube)
     }
-    info = el('info', center)
+    info = el('info'); field.after(info)
     COLORS.forEach((color, i) => { const p = el('pawn hide', grid); p.innerHTML = PAWN; p.style.setProperty('--c', color); pawns[i] = p })
   }
   function place(i, n) {
@@ -154,6 +154,12 @@ window.MPBoard = (() => {
     ev.cash.forEach(({ i: who, v }) => float(st.players[who]?.pos ?? end, `${v > 0 ? '+' : '-'}$${Math.abs(v)}`, v > 0 ? '#7dff9b' : '#ff8070'))
     await sleep(400)
   }
+  function ask(deck, cb) {
+    for (const [cls, name] of [['chance', 'Kesempatan'], ['chest', 'Dana Umum']]) {
+      const d = grid.querySelector('.deck.' + cls), on = deck === name
+      d.classList.toggle('blink', on); d.onclick = on ? cb : null
+    }
+  }
   const confetti = () => { for (const n of [12, 18, 32, 38]) burst(n) }
-  return { COLORS, build, update, play, face, confetti }
+  return { COLORS, ask, build, update, play, face, confetti }
 })()
