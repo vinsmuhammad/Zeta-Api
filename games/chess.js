@@ -1,7 +1,7 @@
 import { parse, fen, apply, findMove, legalMoves, uci, outcome, inCheck, keyOf, START } from './chess-engine.js'
 import { botMove, LEVELS } from './chess-ai.js'
 import { LIMITS } from '../limits.js'
-const TURN_MS = 10 * 60_000, BOT_IDLE_MS = 30 * 60_000, BOT_DELAY_MS = 2000 // jeda sebelum bot membalas, supaya animasi langkah pemain selesai dulu
+const TURN_MS = 10 * 60_000, BOT_IDLE_MS = 30 * 60_000, BOT_DELAY_MS = 5000 // jeda sebelum bot mulai membalas (setelah langkah pemain)
 let thinking = 0
 const side = (i) => (i === 0 ? 'w' : 'b')
 const turn = (r) => (parse(r.fen).turn === 'w' ? 0 : 1)
