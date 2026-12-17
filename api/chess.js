@@ -8,6 +8,8 @@ import { applyHeaders, browserOnly, limited, fail, guarded } from '../lib/securi
 
 const ID = /^[A-Za-z0-9_-]{16}$/
 const SQ = /^[a-h][1-8]$/
+const KEEP_OVER = 180 // detik papan masih bisa dibuka setelah selesai
+const KEEP_NOTE = 600 // detik catatan "sesi selesai" bertahan setelah papan dihapus
 
 async function handler(req, res) {
   applyHeaders(res)
@@ -21,7 +23,12 @@ async function handler(req, res) {
       if (!validApiKey(String(b.apikey || ''))) { await limited(req, res, 'ch-bad', 10, 600); return res.status(401).json({ ok: false, error: 'Apikey salah' }) }
       if (!store.isDurable()) return res.status(500).json({ ok: false, error: 'Penyimpanan belum diatur (isi `store` di config.js).' })
       for (const r of (Array.isArray(b.rooms) ? b.rooms : []).slice(0, 20)) {
-        if (ID.test(r?.id)) await store.set('chs:' + r.id, { state: r.state, seats: r.seats }, Math.min(7200, Number(r.ttl) || 3600))
+        if (!ID.test(r?.id)) continue
+        if (r.state?.status !== 'over') { await store.set('chs:' + r.id, { state: r.state, seats: r.seats }, Math.min(7200, Number(r.ttl) || 3600)); continue }
+        // selesai: data lengkap hilang sendiri setelah 3 menit, catatan kecil 10 menit kemudian. Setelah itu link tidak valid.
+        const end = Date.now(), w = r.state.result?.winner || null
+        await store.set('chd:' + r.id, { winner: w ? String(r.state.players?.[w] || 'Pemain').slice(0, 40) : '', side: w, text: String(r.state.result?.text || '').slice(0, 160), end }, KEEP_OVER + KEEP_NOTE)
+        await store.set('chs:' + r.id, { state: r.state, seats: r.seats, end }, KEEP_OVER)
       }
       return res.status(200).json({ ok: true, actions: await store.drain('chess') })
     }
@@ -31,14 +38,19 @@ async function handler(req, res) {
     const id = String((a === 'state' ? req.query.id : b.id) || '')
     if (!ID.test(id)) return res.status(400).json({ ok: false, error: 'Link tidak valid.' })
     const [room, acc] = await Promise.all([store.get('chs:' + id), currentAccount(req, res)])
-    if (!room) return res.status(404).json({ ok: false, code: 'gone', error: 'Ruang catur tidak ditemukan atau sudah berakhir.' })
+    if (!room) {
+      const note = await store.get('chd:' + id)
+      if (note) return res.status(410).json({ ok: false, code: 'ended', note, error: 'Sesi permainan telah selesai.' })
+      return res.status(404).json({ ok: false, code: 'gone', error: 'Link catur ini sudah tidak valid.' })
+    }
     const { seats, state } = room
     const you = acc && seats.w === acc.number ? 'w' : acc && seats.b === acc.number ? 'b' : null
     const canJoin = !!acc && !you && state.status === 'waiting' && (!seats.invite || seats.invite === acc.number)
 
     if (a === 'state') {
+      const closeIn = room.end ? Math.max(1, Math.ceil((room.end + KEEP_OVER * 1000 - Date.now()) / 1000)) : 0
       const same = Number(req.query.v) === state.rev
-      return res.status(200).json({ ok: true, loggedIn: !!acc, you, canJoin, ...(same ? { same: true } : { state }) })
+      return res.status(200).json({ ok: true, loggedIn: !!acc, you, canJoin, closeIn, ...(same ? { same: true } : { state }) })
     }
     if (a !== 'act' || req.method !== 'POST') return res.status(400).json({ ok: false, error: 'aksi tidak dikenal' })
     if (!acc) return res.status(401).json({ ok: false, error: 'Login dulu.' })

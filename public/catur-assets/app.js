@@ -32,12 +32,29 @@
         if (promo && st.fen !== promo.fen) hidePromo()
       }
       if (changed) render()
+      if (j.closeIn && !closer) closer = setTimeout(poll, j.closeIn * 1000 + 1500) // papan yang masih terbuka ikut ditutup
       over = st && st.status === 'over'
     } else {
       $('status').textContent = j.error
-      if (j.code === 'gone') { $('role').textContent = ''; return }
+      if (j.code === 'ended' || j.code === 'gone') return closed(j)
     }
     if (!over && !document.hidden) timer = setTimeout(poll, delay())
+  }
+  let closer = null, finale = false
+  function closed(j) {
+    over = closed.done = true
+    document.querySelector('main').classList.add('hide')
+    const n = j.note
+    CaturEnd.show(n
+      ? { kind: n.winner ? 'win' : 'draw', title: 'Sesi permainan telah selesai', name: n.winner ? 'Pemenang: ' + n.winner : 'Berakhir tanpa pemenang', reason: n.text }
+      : { kind: 'draw', title: 'Link sudah tidak valid', reason: 'Data permainan ini sudah dihapus. Buat ruang catur baru lewat bot.' })
+  }
+  function ending() {
+    if (finale || st.status !== 'over') return
+    finale = true
+    const w = st.result.winner, kind = !w ? 'draw' : me.you && me.you !== w ? 'lose' : 'win'
+    const title = !w ? 'Permainan berakhir' : !me.you ? 'Kita punya pemenang' : kind === 'win' ? 'Kamu menang!' : 'Kamu kalah'
+    setTimeout(() => { if (!closed.done) CaturEnd.show({ kind, title, name: w ? 'Pemenang: ' + st.players[w] : 'Seri', reason: st.result.text, button: 'Lihat papan' }) }, 2200)
   }
   // cepat saat ramai / menunggu jawaban, santai saat sepi (hemat kuota server)
   const delay = () => (pend || outbox.some((m) => !m.failed) ? 300 : Date.now() - lastChange < 30000 ? 600 : st && st.status === 'playing' ? 1200 : 2000)
@@ -102,6 +119,7 @@
     $('board').replaceChildren(...cells.values())
   }
   const glyph = (el, p) => { const g = el.firstChild || el.appendChild(document.createElement('i')); g.textContent = GLYPH[p.toLowerCase()] + '\uFE0E'; el.className = `pc ${p === p.toUpperCase() ? 'w' : 'b'} t-${p.toLowerCase()}` }
+  const DUR_PAWN = 640
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   // cocokkan bidak lama dengan posisi baru: yang berpindah meluncur, yang dimakan memudar
   function movePieces(board) {
@@ -123,11 +141,16 @@
         $('board').append(o.el)
       }
       const from = o.i, kind = (o.p || n.p).toLowerCase()
-      if (o.p !== n.p) glyph(o.el, n.p)
+      const promoted = !calm.matches && from !== undefined && o.p && kind === 'p' && n.p.toLowerCase() !== 'p'
+      if (o.p !== n.p && !promoted) glyph(o.el, n.p)
       o.p = n.p
       o.i = n.i
       place(o.el, n.i)
       if (from !== undefined && from !== n.i && !calm.matches) moved.push({ o, from, to: n.i, kind, ms: CaturFX.walk(o.el, kind, xy(from), xy(n.i)) })
+      if (promoted) {
+        const piece = o, hit = from !== n.i ? DUR_PAWN : 0
+        CaturFX.promote(piece.el, xy(n.i), hit, () => glyph(piece.el, piece.p))
+      }
       next.push(o)
     }
     for (const v of free) {
@@ -241,6 +264,7 @@
     $('draw').textContent = st.draw && st.draw !== me.you ? 'Terima seri' : st.draw ? 'Menunggu jawaban…' : 'Tawarkan seri'
     $('login').classList.toggle('hide', me.loggedIn || st.status === 'over')
     $('say').classList.toggle('hide', !me.you || st.status === 'over')
+    ending()
     renderChat()
     $('moves').textContent = st.moves.join('  ') || '—'
   }

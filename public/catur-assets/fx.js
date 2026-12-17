@@ -212,5 +212,26 @@ window.CaturFX = (() => {
     }
     setTimeout(() => el.remove(), hit + 1000)
   }
-  return { walk, kill, select }
+  // ----- pion naik pangkat -----
+  function promote(el, pos, delay, swap) {
+    const x = pos[0] + .5, y = pos[1] + .5
+    beam(x, y, delay); beam(x, y, delay + 450)
+    add(1300, delay, (t) => { // pusaran cahaya naik
+      c.globalCompositeOperation = 'lighter'
+      for (let i = 0; i < 28; i++) {
+        const k = (t * 1.5 + i / 28) % 1, a = i * 1.3 + t * 14, r = .6 * (1 - k)
+        c.globalAlpha = Math.sin(Math.PI * t) * (1 - k)
+        star((x + Math.cos(a) * r) * S, (y + .4 - k * 1.4 + Math.sin(a) * r * .3) * S, S * .08, i % 2 ? '#ffd45e' : '#8fd3ff')
+      }
+    })
+    for (let i = 0; i < 3; i++) ring(x, y, '#ffd45e', delay + i * 220)
+    flash(x, y, '#fff', delay + 800, 2); ring(x, y, '#fff', delay + 850, 2); sparks(x, y, '#ffe9a8', 30, delay + 850, 2.2); shake(delay + 850, 7)
+    setTimeout(() => el.firstChild.animate([
+      { transform: 'none' }, { transform: 'translateY(-45%) rotateY(720deg) scale(1.3)', filter: 'brightness(2)', offset: .45 },
+      { transform: 'translateY(-50%) rotateY(1440deg) scale(1.7)', filter: 'brightness(6)', offset: .62 },
+      { transform: 'translateY(0) scale(1.35,.7)', offset: .85 }, { transform: 'none' },
+    ], { duration: 1350, easing: 'ease-in-out' }), delay)
+    setTimeout(swap, delay + 835)
+  }
+  return { walk, kill, select, promote }
 })()
