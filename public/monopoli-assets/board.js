@@ -66,7 +66,7 @@ window.MPBoard = (() => {
       dice.push(cube)
     }
     info = el('info'); field.after(info)
-    COLORS.forEach((color, i) => { const p = el('pawn hide', grid); p.innerHTML = PAWN; p.style.setProperty('--c', color); pawns[i] = p })
+    COLORS.forEach((color, i) => { const p = el('pawn hide', grid); p.innerHTML = svg(`<defs><radialGradient id="pg${i}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="${color}"/><stop offset="1" stop-color="#1d120a"/></radialGradient></defs><ellipse cx="12" cy="21.500" rx="9" ry="2.500" fill="#0005"/><path d="M9.500 9h5c0 5 1.500 8 4.500 10v3H5v-3c3-2 4.500-5 4.500-10z" fill="url(#pg${i})" stroke="#1d120a"/><circle cx="12" cy="6.500" r="5" fill="url(#pg${i})" stroke="#1d120a"/>`); p.style.setProperty('--c', color); pawns[i] = p })
   }
   function place(i, n) {
     const [row, col] = rc(n), p = pawns[i]

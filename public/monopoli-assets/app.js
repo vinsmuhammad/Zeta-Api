@@ -88,8 +88,8 @@
         const box = $('card').firstElementChild, to = box.getBoundingClientRect()
         const from = document.querySelector('.deck.' + $('card').dataset.deck).getBoundingClientRect()
         const x = from.x + from.width / 2 - to.x - to.width / 2, y = from.y + from.height / 2 - to.y - to.height / 2
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) box.animate([{ transform: `translate(${x}px, ${y}px) rotate(45deg) scale(.3)` }, { transform: 'none' }], { duration: 550, easing: 'cubic-bezier(.2,.8,.3,1)' })
-        setTimeout(() => { auto = seq; render() }, 450)
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) box.animate([{ transform: `translate(${x}px, ${y}px) rotate(45deg) scale(.3)` }, { transform: `translate(${x + 90}px, ${y}px) rotate(8deg) scale(.42)`, offset: .4 }, { transform: 'none' }], { duration: 950, easing: 'cubic-bezier(.2,.8,.3,1)' })
+        setTimeout(() => { auto = seq; render() }, 1000)
       }
       if (mine && !show) $('status').textContent = `Ketuk kartu ${c.deck} yang berkedip di papan`
     }

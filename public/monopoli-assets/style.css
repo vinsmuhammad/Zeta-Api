@@ -102,3 +102,25 @@
 /* v7: pita warna kelompok kota tampil */
 .tile { align-items: stretch; justify-content: stretch }
 .band { flex-basis: 18% }
+
+/* v8: gaya papan ular tangga (perkamen, garis tinta, kayu) */
+#field { border: 5px solid #7a4a1d; box-shadow: 0 8px 24px #0009, inset 0 0 0 3px #e0a458; padding: 4px; background: #17110a }
+.mp { background: #6b5430; gap: 1px; padding: 1px; border-radius: 4px }
+.tile { background: #ecdfbc; box-shadow: inset 0 0 0 2px #ecdfbc, inset 0 0 0 3px #8a6c3a66 }
+.tile:nth-child(4n+2) { background: #d8c596; box-shadow: inset 0 0 0 2px #d8c596, inset 0 0 0 3px #8a6c3a66 }
+.tile:nth-child(4n+3) { background: #f3ead2; box-shadow: inset 0 0 0 2px #f3ead2, inset 0 0 0 3px #8a6c3a66 }
+.tile:nth-child(4n) { background: #ccb485; box-shadow: inset 0 0 0 2px #ccb485, inset 0 0 0 3px #8a6c3a66 }
+.tile.sel { box-shadow: inset 0 0 0 3px #a63a2b }
+.tile .ico svg { filter: drop-shadow(1px 2px 0 #3b2a1a66) }
+.band { border-color: #3b2a1a; box-shadow: inset 0 2px 0 #fff5, inset 0 -3px 0 #0003 }
+.center { background: repeating-conic-gradient(#e6d6ab 0 25%, #dfcd9e 0 50%) 0 0 / 20% 20%; box-shadow: inset 0 0 30px #7a4a1d88 }
+.title { font-family: Klub, Georgia, serif; background: linear-gradient(#b9793f, #8a5527); color: #fff3d0; border: 3px solid #3b2a1a; border-radius: 8px; outline: 2px solid #d9a066; outline-offset: -7px; text-shadow: 0 3px 0 #3b2a1a; box-shadow: 0 5px 0 #3b2a1a88 }
+.own svg { stroke: #3b2a1a; stroke-width: 1.8 }
+.pawn { width: 7cqw }
+#field .pawn svg { fill: initial; stroke: none; filter: drop-shadow(1px 3px 2px #0008) }
+#card[data-deck=chance] #cin > div { border-color: #a8520a }
+#card[data-deck=chance] .back { background: repeating-linear-gradient(45deg, #f08c2a 0 10px, #d9741a 10px 20px); color: #fff }
+#card[data-deck=chance] .front { background: #ffe0b3 }
+#card[data-deck=chest] #cin > div { border-color: #1c4f86 }
+#card[data-deck=chest] .back { background: repeating-linear-gradient(45deg, #4a90d9 0 10px, #3577bd 10px 20px); color: #fff }
+#card[data-deck=chest] .front { background: #cfe6fb }
