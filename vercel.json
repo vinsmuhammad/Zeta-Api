@@ -6,6 +6,10 @@
   },
   "rewrites": [
     {
+      "source": "/catur/:t",
+      "destination": "/catur.html"
+    },
+    {
       "source": "/setting-profile/:t",
       "destination": "/setting-profile.html"
     },
@@ -69,7 +73,7 @@
       ]
     },
     {
-      "source": "/(verify|setting-profile|setting-welcome)(.*)",
+      "source": "/(verify|setting-profile|setting-welcome|catur)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

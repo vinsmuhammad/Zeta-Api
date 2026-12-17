@@ -1,0 +1,30 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #0b0b0c; color: #ececef; font: 14px/1.45 system-ui, sans-serif }
+main { max-width: 900px; margin: auto; padding: 12px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) 300px; align-items: start }
+header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center }
+h1 { font-size: 20px; margin: 0 }
+@media (max-width: 720px) { main { grid-template-columns: minmax(0, 1fr) } }
+#board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); aspect-ratio: 1; width: 100%; max-width: 560px; margin: 6px auto; container-type: inline-size; user-select: none }
+#board button { border: 0; border-radius: 0; padding: 0; min-width: 0; min-height: 0; font: 9.5cqw/1 'Segoe UI Symbol', 'Noto Sans Symbols2', serif; display: grid; place-items: center; background: #e9d8b6; overflow: hidden; touch-action: manipulation }
+#board button.d { background: #a57551 }
+#board button.w { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000 }
+#board button.b { color: #111 }
+#board button.last { box-shadow: inset 0 0 0 100px #f6e05e66 }
+#board button.sel { box-shadow: inset 0 0 0 100px #48bb7899 }
+#board button.to { box-shadow: inset 0 0 0 4px #2f855a }
+#board button.chk { box-shadow: inset 0 0 0 100px #f5656599 }
+.name { max-width: 560px; margin: auto; font-weight: 700 }
+#status { text-align: center; margin: 8px; min-height: 20px }
+.row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap }
+button, input { font: inherit; color: inherit; background: #1b1b1e; border: 1px solid #2a2b2f; border-radius: 8px; padding: 8px 12px }
+input { font-size: 16px }
+button { cursor: pointer }
+.pri { background: #f2f2f5; color: #0b0b0c; font-weight: 700 }
+.card { background: #141416; border: 1px solid #2a2b2f; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px }
+#chat { height: 220px; overflow-y: auto; overflow-wrap: anywhere }
+#chat div { margin: 3px 0 }
+#chat .sys { color: #8d8e94; font-size: 12px }
+#say { flex-wrap: nowrap }
+#say input { flex: 1; min-width: 0 }
+small, #role, #moves { color: #8d8e94; margin: 0 }
+.hide { display: none !important }

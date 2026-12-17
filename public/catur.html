@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0b0b0c"><title>Catur</title>
+<link rel="stylesheet" href="/catur-assets/style.css?v=1"></head>
+<body><main>
+<header><h1>♞ Catur</h1><span id="role">Memuat…</span></header>
+<section>
+  <div class="name" id="top">—</div>
+  <div id="board"></div>
+  <div class="name" id="bottom">—</div>
+  <p id="status" aria-live="polite"></p>
+  <div id="promo" class="row hide"><button data-p="q">Menteri</button><button data-p="r">Benteng</button><button data-p="b">Gajah</button><button data-p="n">Kuda</button></div>
+  <div class="row"><button id="join" class="pri hide">Terima tantangan</button><button id="draw" class="hide">Tawarkan seri</button><button id="resign" class="hide">Menyerah</button></div>
+</section>
+<aside>
+  <form id="login" class="card hide">
+    <b>Login untuk bermain</b><small>Tanpa login kamu hanya bisa menonton.</small>
+    <input id="email" type="email" placeholder="Email akun" autocomplete="username">
+    <input id="pass" type="password" placeholder="Password" autocomplete="current-password">
+    <input id="code" inputmode="numeric" placeholder="Kode 6 digit dari email" class="hide">
+    <button class="pri">Masuk</button><small id="lerr"></small>
+  </form>
+  <div class="card"><b>Chat</b><div id="chat"></div>
+    <form id="say" class="row hide"><input id="msg" maxlength="200" placeholder="Tulis pesan…"><button>Kirim</button></form>
+  </div>
+  <div class="card"><b>Langkah</b><p id="moves"></p></div>
+</aside>
+</main><script src="/catur-assets/app.js?v=1"></script></body></html>
