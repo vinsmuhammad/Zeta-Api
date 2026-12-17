@@ -30,9 +30,8 @@ async function handler(req, res) {
     if (await limited(req, res, 'chb', 900, 60)) return
     const id = String((a === 'state' ? req.query.id : b.id) || '')
     if (!ID.test(id)) return res.status(400).json({ ok: false, error: 'Link tidak valid.' })
-    const room = await store.get('chs:' + id)
+    const [room, acc] = await Promise.all([store.get('chs:' + id), currentAccount(req, res)])
     if (!room) return res.status(404).json({ ok: false, code: 'gone', error: 'Ruang catur tidak ditemukan atau sudah berakhir.' })
-    const acc = await currentAccount(req, res)
     const { seats, state } = room
     const you = acc && seats.w === acc.number ? 'w' : acc && seats.b === acc.number ? 'b' : null
     const canJoin = !!acc && !you && state.status === 'waiting' && (!seats.invite || seats.invite === acc.number)
@@ -47,7 +46,8 @@ async function handler(req, res) {
     if (!['join', 'move', 'chat', 'resign', 'draw'].includes(type)) return res.status(400).json({ ok: false, error: 'aksi tidak dikenal' })
     if (type === 'join' ? !canJoin : !you) return res.status(403).json({ ok: false, error: 'Kamu hanya bisa menonton.' })
     if ((await store.hit('cha:' + acc.number, 60)) > 60) return res.status(429).json({ ok: false, error: 'Terlalu cepat, tunggu sebentar.' })
-    const action = { room: id, number: acc.number, type }
+    const cid = /^[a-z0-9]{6,20}$/.test(b.cid) ? b.cid : ''
+    const action = { room: id, number: acc.number, type, cid }
     if (type === 'move') {
       if (!SQ.test(b.from) || !SQ.test(b.to)) return res.status(400).json({ ok: false, error: 'Langkah tidak valid.' })
       Object.assign(action, { from: b.from, to: b.to, promo: /^[qrbn]$/.test(b.promo) ? b.promo : 'q' })
