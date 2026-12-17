@@ -7,6 +7,10 @@
   },
   "rewrites": [
     {
+      "source": "/monopoli/:t",
+      "destination": "/monopoli.html"
+    },
+    {
       "source": "/catur/:t",
       "destination": "/catur.html"
     },
@@ -78,7 +82,7 @@
       ]
     },
     {
-      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga)/(.*)",
+      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga|monopoli)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

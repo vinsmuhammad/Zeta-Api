@@ -47,6 +47,7 @@ const server = http.createServer({ maxHeaderSize: (Number(config.maxHeaderKB) ||
     if (/^\/setting-(profile|welcome)\//.test(p)) p = '/' + p.split('/')[1] + '.html'
     if (/^\/catur\//.test(p)) p = '/catur.html'
     if (/^\/ulartangga\//.test(p)) p = '/ulartangga.html'
+    if (/^\/monopoli\//.test(p)) p = '/monopoli.html'
     if (p === '/') p = '/index.html' // dashboard
     if (p.includes('\0') || p.split('/').some((x) => x.startsWith('.')) || HIDDEN.test(p)) { res.statusCode = 404; return res.end('Not found') }
     const f = path.join(PUB, path.normalize(p))

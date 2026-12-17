@@ -1,0 +1,20 @@
+#field { border-width: 6px; }
+.mp { position: relative; display: grid; grid-template: 1.5fr repeat(9, 1fr) 1.5fr / 1.5fr repeat(9, 1fr) 1.5fr; width: 100%; height: 100%; gap: 1px; background: #8a6c3a; color: #2b1d10; font-family: Klub, Georgia, serif; overflow: hidden }
+.tile { position: relative; background: #f1e3bd; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; cursor: pointer; font-size: clamp(8px, 2.2vw, 12px); font-weight: 700 }
+.tile.sel { box-shadow: inset 0 0 0 2px #a63a2b }
+.band { position: absolute; inset: 0 0 auto; height: 22% }
+.own { position: absolute; inset: auto 0 0; height: 16% }
+.lv { position: absolute; top: 0; font-size: 8px; color: #fff; text-shadow: 0 0 2px #000 }
+.center { grid-area: 2/2/11/11; background: radial-gradient(circle, #2f6b45, #1c432c); color: #f4ecd8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 6px }
+.title { font-size: clamp(18px, 6vw, 34px); letter-spacing: .08em; color: #ffd45e; text-shadow: 0 3px 0 #0006 }
+.tray { display: flex; gap: 22px; perspective: 500px }
+.tray .die { width: 60px; height: 60px }
+.tray .cube { transition: transform .9s cubic-bezier(.2, .8, .3, 1.05) }
+.info { min-height: 64px; font-size: 12px } .info .name { font-size: 15px; font-weight: 700 }
+.pawn { position: absolute; width: 4%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--c) 45%); border: 1px solid #fff; box-shadow: 0 3px 4px #0009; transition: left .18s, top .18s; z-index: 3; pointer-events: none }
+.pawn.turn { animation: glow 1s infinite alternate }
+.pawn.hop { animation: hop .2s } @keyframes hop { 50% { transform: translateY(-9px) scale(1.25) } }
+.float { position: absolute; translate: -50% -50%; font: 800 15px system-ui; text-shadow: 0 1px 3px #000; pointer-events: none; z-index: 5; animation: rise 1.3s forwards } @keyframes rise { to { translate: -50% -220%; opacity: 0 } }
+.spark { position: absolute; width: 6px; height: 6px; z-index: 4; pointer-events: none }
+.mp.quake { animation: quake .35s }
+@media (prefers-reduced-motion: reduce) { .pawn.turn, .mp.quake, .float { animation: none } .tray .cube { transition: none } }
