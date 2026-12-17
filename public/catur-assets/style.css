@@ -192,10 +192,3 @@ body { background: radial-gradient(circle at 50% 0, #2a2017, #0b0b0c 60%) fixed 
 
 /* kuda terpilih: angkat kaki depan sedikit, tanpa berputar */
 @keyframes s-n { 30% { rotate: -12deg; translate: 0 -16% } 55% { rotate: 0deg; translate: 0 0 } }
-
-/* ===== responsif: tanpa jeda ketuk, umpan balik instan, bidak di layer sendiri ===== */
-button, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent }
-.row button:active:not(:disabled), form button:active:not(:disabled), #mute:active { transform: scale(.95); filter: brightness(1.25) }
-.row button, form button, #mute { transition: transform .08s, filter .08s }
-button:disabled { opacity: .55; cursor: default }
-.pc { will-change: transform }

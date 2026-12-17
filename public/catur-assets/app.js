@@ -186,8 +186,7 @@
       if (!pend && st.check && p === (st.turn === 'w' ? 'K' : 'k')) cls.push('chk')
       if (sel === n) cls.push('sel')
       if (targets.includes(n)) cls.push(p ? 'to cap' : 'to')
-      const v = cls.join(' ')
-      if (el.className !== v) el.className = v
+      el.className = cls.join(' ')
     })
     movePieces(board)
     const mated = st.status === 'over' && st.check ? (st.turn === 'w' ? 'K' : 'k') : ''
@@ -223,7 +222,8 @@
   board.onpointermove = (e) => {
     if (!drag) return
     const r = board.getBoundingClientRect(), el = drag.o.el
-    if (!el.classList.contains('drag')) { el.classList.add('drag'); el.getAnimations().forEach((a) => a.cancel()) }
+    el.classList.add('drag')
+    el.getAnimations().forEach((a) => a.cancel())
     el.style.transform = `translate(${((e.clientX - r.left) / r.width) * 800 - 50}%, ${((e.clientY - r.top) / r.height) * 800 - 50}%)`
   }
   board.onpointerup = board.onpointercancel = (e) => {
@@ -288,10 +288,8 @@
     hidePromo()
     sendMove(from, to, p)
   }
-  // tombol langsung nonaktif selama permintaan jalan, jadi terasa merespons dan tidak terkirim dobel
-  const guard = (btn, fn) => async () => { if (btn.disabled) return; btn.disabled = true; try { await fn() } finally { btn.disabled = false } }
-  $('join').onclick = guard($('join'), () => { $('status').textContent = 'Bergabung…'; return send({ type: 'join' }) })
-  $('draw').onclick = guard($('draw'), () => { $('status').textContent = 'Mengirim…'; return send({ type: 'draw' }) })
+  $('join').onclick = () => { $('status').textContent = 'Bergabung…'; send({ type: 'join' }) }
+  $('draw').onclick = () => { $('status').textContent = 'Mengirim…'; send({ type: 'draw' }) }
   let armed = 0
   $('resign').onclick = () => {
     if (Date.now() - armed < 4000) return send({ type: 'resign' })
