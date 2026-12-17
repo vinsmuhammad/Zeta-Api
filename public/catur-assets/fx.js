@@ -18,7 +18,7 @@ window.CaturFX = (() => {
     if (aura) { c.save(); drawAura(now - aura.t0); c.restore() }
     list = list.filter((e) => now < e.t0 + e.ms)
     for (const e of list) if (now >= e.t0) { c.save(); e.draw((now - e.t0) / e.ms); c.restore() }
-    raf = list.length || aura ? requestAnimationFrame(frame) : 0
+    raf = list.length ? requestAnimationFrame(frame) : 0 // aura statis: cukup digambar sekali
   }
   const add = (ms, delay, draw) => { list.push({ t0: performance.now() + delay, ms, draw }); raf ||= requestAnimationFrame(frame) }
   const glow = (color, blur = .25) => { c.shadowColor = '#1a0f0799'; c.shadowBlur = blur * S * .3; c.shadowOffsetY = 2 }

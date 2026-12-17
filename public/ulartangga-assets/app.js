@@ -88,7 +88,7 @@
     if (!busy) $('status').textContent = ended ? st.result.text
       : !playing ? `Menunggu pemain (${st.players.length}/${st.max})${st.invited ? ' — mengundang ' + st.invited : ''}`
       : (st.turn === you ? 'Giliranmu! ' : `Giliran ${st.players[st.turn].name}. `) + (st.event?.text || '')
-    $('roll').classList.toggle('hide', !playing || st.turn !== you || busy)
+    $('roll').classList.toggle('hide', !playing || st.turn !== you)
     $('roll').disabled = !!pend
     $('join').classList.toggle('hide', !me.canJoin)
     $('start').classList.toggle('hide', !(st.status === 'waiting' && you === 0 && st.players.length > 1))
@@ -148,9 +148,10 @@
   const muteIcon = () => { $('mute').textContent = UTSfx.muted ? '🔇' : '🔊' }
   $('mute').onclick = () => { UTSfx.toggle(); muteIcon() }
   muteIcon()
-  $('roll').onclick = () => { if (!pend) { send('roll'); $('roll').disabled = true } }
-  $('join').onclick = () => { $('status').textContent = 'Bergabung…'; send('join') }
-  $('start').onclick = () => send('start')
+  $('roll').onclick = () => { if (pend) return; $('roll').disabled = true; if (!busy) $('status').textContent = 'Melempar dadu…'; send('roll') }
+  const guard = (btn, fn) => async () => { if (btn.disabled) return; btn.disabled = true; try { await fn() } finally { btn.disabled = false } }
+  $('join').onclick = guard($('join'), () => { $('status').textContent = 'Bergabung…'; return send('join') })
+  $('start').onclick = guard($('start'), () => send('start'))
   $('resign').onclick = () => {
     if (Date.now() - armed < 4000) return send('resign')
     armed = Date.now()
