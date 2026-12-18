@@ -1,10 +1,29 @@
-#table { display: flex; justify-content: center; align-items: center; gap: 24px; padding: 28px 10px; margin: 8px 0; border: 6px solid #7a4a1d; border-radius: 16px; background: radial-gradient(circle, var(--now, #222), #14100c 75%); box-shadow: 0 8px 24px #0009, inset 0 0 0 2px #e0a458 }
-.uc, #deck { position: relative; width: 66px; height: 98px; flex: none; padding: 0; border: 4px solid #fff; border-radius: 10px; background: var(--c, #171512); color: #fff; display: grid; place-items: center; box-shadow: 0 3px 8px #0009; overflow: hidden }
-.uc::before { content: ''; position: absolute; width: 46px; height: 82px; border-radius: 50%; background: #fff; rotate: 32deg }
-.uc span { position: relative; font: italic 900 30px system-ui; color: var(--c); -webkit-text-stroke: 1px #171512 }
-.uc[data-v="★"] span, .uc[data-v="+4"] span { color: #fff }
+#arena { position: relative; height: min(64vh, 470px); perspective: 800px; overflow: hidden; border-radius: 16px; border: 5px solid #3b0d08; background: repeating-conic-gradient(from 0deg at 50% 55%, #7c0f0a 0 5deg, #a31610 5deg 10deg); box-shadow: 0 8px 24px #000a, inset 0 0 60px #000a }
+#arena::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 12px; box-shadow: inset 0 0 0 0 #ffd45e; transition: box-shadow .3s }
+#arena.myturn::after { box-shadow: inset 0 -14px 28px -8px #ffd45eaa }
+.felt { position: absolute; left: 8%; right: 8%; top: 26%; height: 48%; border-radius: 50%; transform: rotateX(52deg); background: radial-gradient(circle, color-mix(in srgb, var(--now, #444) 55%, #fff 0) 0, #8a1510 38%, #5a0a07 75%); box-shadow: 0 30px 50px #000a, inset 0 0 0 6px #2a0604; transition: background .5s; display: grid; place-items: center }
+.ring { position: absolute; inset: 6%; width: 88%; height: 88%; animation: spin 9s linear infinite; opacity: .9 } .rev .ring { animation-direction: reverse; scale: -1 1 }
+@keyframes spin { to { rotate: 360deg } }
+#pile { position: relative; width: 66px; height: 98px } #pile .uc { position: absolute; inset: 0 } #pile .incoming { opacity: 0 }
+#deck { position: absolute; left: 8%; top: 18%; rotate: -14deg; box-shadow: 2px 2px 0 #171512, 4px 4px 0 #fff, 6px 6px 0 #171512, 8px 8px 0 #fff, 12px 14px 14px #000b }
+#deck.blink { animation: ub .55s infinite alternate } @keyframes ub { to { filter: drop-shadow(0 0 14px #ffd45e) brightness(1.5) } }
+.uc { position: relative; width: 66px; height: 98px; flex: none; padding: 0; border: 4px solid #fff; border-radius: 10px; background: var(--c); color: #fff; display: grid; place-items: center; box-shadow: 0 3px 8px #0009; overflow: hidden; font-family: system-ui }
+.uc::before { content: ''; position: absolute; width: 46px; height: 84px; border-radius: 50%; background: #fff; rotate: 32deg }
+.uc span { position: relative; font: italic 900 32px system-ui; color: var(--c); -webkit-text-stroke: 1.5px #171512; paint-order: stroke }
+.uc i { position: absolute; left: 4px; top: 1px; font: 800 11px system-ui; font-style: normal } .uc i.b { left: auto; right: 4px; top: auto; bottom: 1px; rotate: 180deg }
+.uc[data-v="★"], .uc[data-v="+4"] { background: #171512 } .uc[data-v="★"] span, .uc[data-v="+4"] span { color: #fff }
 .uc[data-v="★"]::before, .uc[data-v="+4"]::before { background: conic-gradient(#d72600 25%, #0956bf 0 50%, #379711 0 75%, #e8b500 0) }
-#deck { font: italic 900 20px system-ui; color: #ffd45e; box-shadow: 3px 3px 0 #171512, 5px 5px 0 #fff, 8px 8px 0 #171512 }
-#deck.blink { animation: ub .55s infinite alternate } @keyframes ub { to { filter: drop-shadow(0 0 12px #ffd45e) brightness(1.5) } }
-#hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 0 }
-#hand .uc:disabled { filter: brightness(.5) } #hand .uc:not(:disabled) { translate: 0 -6px }
+.uc.back { --c: #b3150d; background: radial-gradient(circle at 50% 50%, #e8281c, #8a0d08) } .uc.back::before { background: #171512; rotate: 32deg }
+.uc.back::after { content: 'UNO'; position: relative; color: #ffd45e; font: italic 900 15px system-ui; rotate: -28deg; -webkit-text-stroke: .5px #000 }
+#hand { position: relative; height: 128px; margin-top: 4px } #hand .uc { position: absolute; top: 14px; transition: translate .2s, filter .2s; cursor: default }
+#hand .uc:disabled { filter: brightness(.55) } #hand .uc.ok { cursor: pointer; box-shadow: 0 0 0 2px #ffd45e, 0 6px 14px #000b } #hand .uc.ok:hover { translate: 0 -30px !important }
+.seat { position: absolute; display: grid; justify-items: center; gap: 2px; z-index: 3; transition: filter .3s }
+.seat b { font: 700 12px system-ui; padding: 1px 9px; background: #0b6fa8; border-radius: 3px; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.seat em { position: absolute; right: -8px; top: 12px; font: 800 12px system-ui; font-style: normal; background: #fff; color: #171512; border-radius: 4px; padding: 0 5px }
+.seat.turn b { background: #ffb02e; color: #171512; animation: tp .6s infinite alternate } @keyframes tp { to { box-shadow: 0 0 14px #ffb02e } } .seat.out { filter: grayscale(1) opacity(.5) }
+.seat .fan { display: flex; justify-content: center; height: 60px; width: 110px } .seat .fan .uc { width: 38px; height: 56px; border-width: 2px; margin-left: -22px; rotate: var(--r); box-shadow: 0 2px 4px #0008 } .seat .fan .uc::before { width: 26px; height: 48px } .seat .fan .uc::after { font-size: 9px }
+.seat.top { left: calc(50% - 55px); top: 6px } .seat.left { left: -4px; top: 30%; rotate: 90deg } .seat.right { right: -4px; top: 30%; rotate: -90deg }
+.seat.left b, .seat.left em, .seat.right b, .seat.right em { rotate: 0deg }
+#flash { position: absolute; inset: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen }
+.fx { position: fixed; z-index: 60; width: 8px; height: 8px; border-radius: 2px; pointer-events: none }
+@media (prefers-reduced-motion: reduce) { .ring, .seat.turn b, #deck.blink { animation: none } }
