@@ -244,10 +244,10 @@
       if (!d || keep.has(key)) { d = document.createElement('div'); chatNodes.set(key, d) }
       keep.add(key)
       const mine = outbox.includes(c)
-      d.className = !c.n && !mine ? 'sys' : mine ? (c.failed ? 'fail' : '') : ''
+      d.className = !c.n && !mine ? 'sys' : mine ? (c.failed ? 'fail' : 'wait') : ''
       const who = document.createElement('b')
       who.textContent = mine ? 'Kamu: ' : c.n ? c.n + ': ' : ''
-      d.replaceChildren(who, c.t + (mine && c.failed ? ' (gagal, ketuk untuk ulangi)' : ''))
+      d.replaceChildren(who, c.t + (mine ? (c.failed ? ' (gagal, ketuk untuk ulangi)' : ' 🕓') : ''))
       d.onclick = c.failed ? () => sendChat(c) : null
       return d
     })

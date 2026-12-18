@@ -215,7 +215,7 @@
   $('ff').onclick = () => { B.setSpeed(3); $('ff').classList.add('hide') }
 
   // ---------- tombol ----------
-  const icon = () => { $('mute').innerHTML = GIcon.mute(SFX.muted) }
+  const icon = () => { $('mute').textContent = SFX.muted ? '🔇' : '🔊' }
   $('mute').onclick = () => { SFX.toggle(); icon() }; icon()
   $('join').onclick = () => { $('status').textContent = 'Bergabung…'; send('join') }
   $('start').onclick = () => send('start')

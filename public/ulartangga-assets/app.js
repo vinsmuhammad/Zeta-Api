@@ -145,7 +145,7 @@
     if (!j.ok) { if (pend === cid) pend = ''; render(); $('status').textContent = j.error } else poll()
     return j.ok
   }
-  const muteIcon = () => { $('mute').innerHTML = GIcon.mute(UTSfx.muted) }
+  const muteIcon = () => { $('mute').textContent = UTSfx.muted ? '🔇' : '🔊' }
   $('mute').onclick = () => { UTSfx.toggle(); muteIcon() }
   muteIcon()
   $('roll').onclick = () => { if (!pend) { send('roll'); $('roll').disabled = true } }
