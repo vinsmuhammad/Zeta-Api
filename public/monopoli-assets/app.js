@@ -16,6 +16,11 @@
       return await r.json()
     } catch { return { ok: false, code: 'NET', error: 'Koneksi bermasalah…' } }
   }
+  const ICO = {
+    up: '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="22" fill="#f5c542" stroke="#8a5a00" stroke-width="3"/><circle cx="32" cy="34" r="16" fill="none" stroke="#c98f0a" stroke-width="2"/><path d="M32 20v28M38 26c-2-3-10-3-10 2s12 3 12 8-9 6-12 2" fill="none" stroke="#8a5a00" stroke-width="3.4" stroke-linecap="round"/><path d="M32 2l9 10H23z" fill="#1fa34a" stroke="#0d5a28" stroke-width="2"/></svg>',
+    down: '<svg viewBox="0 0 64 64"><circle cx="32" cy="30" r="22" fill="#f5c542" stroke="#8a5a00" stroke-width="3"/><circle cx="32" cy="30" r="16" fill="none" stroke="#c98f0a" stroke-width="2"/><path d="M32 16v28M38 22c-2-3-10-3-10 2s12 3 12 8-9 6-12 2" fill="none" stroke="#8a5a00" stroke-width="3.4" stroke-linecap="round"/><path d="M32 62l9-10H23z" fill="#e0242c" stroke="#7a0d12" stroke-width="2"/></svg>',
+    gift: '<svg viewBox="0 0 64 64"><rect x="8" y="26" width="48" height="32" rx="3" fill="#d6338a" stroke="#6a1048" stroke-width="3"/><rect x="5" y="18" width="54" height="12" rx="3" fill="#f06ab4" stroke="#6a1048" stroke-width="3"/><path d="M32 18v40" stroke="#ffd45e" stroke-width="7"/><path d="M32 18c-8-12-20-6-12 0zM32 18c8-12 20-6 12 0z" fill="#ffd45e" stroke="#8a5a00" stroke-width="2.5"/></svg>'
+  }
   const B = window.MPBoard
   let busy = false
   const queue = []
@@ -75,11 +80,11 @@
     $('card').classList.toggle('hide', !show)
     $('card').style.pointerEvents = mine ? '' : 'none'
     B.ask(c && mine && !show ? c.deck : null, () => {
-      opened = seq; UTSfx.rung(7); render()
+      opened = seq; MPSfx.rung(7); render()
     })
     if (c) {
-      $('cdeck').textContent = c.deck; $('cpic').textContent = c.money > 0 ? '💰' : c.money < 0 ? '💸' : '🎁'
-      $('ctext').textContent = c.text + (c.money ? ` (${c.money > 0 ? '+' : '-'}$${Math.abs(c.money)})` : '')
+      $('cdeck').textContent = c.deck; $('cpic').innerHTML = ICO[c.money > 0 ? 'up' : c.money < 0 ? 'down' : 'gift']
+      $('ctext').textContent = c.text; if (c.money) { const m = document.createElement('span'); m.className = 'amt ' + (c.money > 0 ? 'pos' : 'neg'); m.textContent = `${c.money > 0 ? '+' : '-'}$${Math.abs(c.money)}`; $('ctext').append(m) }
       $('card').dataset.deck = c.deck === 'Kesempatan' ? 'chance' : 'chest'
       $('flip').classList.toggle('open', auto === seq)
       $('use').classList.toggle('hide', !mine || auto !== seq); $('use').disabled = !!pend
@@ -115,7 +120,7 @@
     finale = true
     const w = st.result.winner, kind = w === null ? 'draw' : me.you !== null && me.you !== w ? 'lose' : 'win'
     const title = w === null ? 'Permainan berakhir' : me.you === null ? 'Kita punya pemenang' : me.you === w ? 'Kamu menang!' : 'Kamu kalah'
-    setTimeout(() => { if (done) return; if (kind === 'lose') UTSfx.lose(); else { UTSfx.win(); B.confetti() } CaturEnd.show({ kind, title, name: w === null ? '' : 'Pemenang: ' + st.result.name, reason: st.result.text, button: 'Lihat papan' }) }, 2500)
+    setTimeout(() => { if (done) return; if (kind === 'lose') MPSfx.lose(); else { MPSfx.win(); B.confetti() } CaturEnd.show({ kind, title, name: w === null ? '' : 'Pemenang: ' + st.result.name, reason: st.result.text, button: 'Lihat papan' }) }, 2500)
   }
   function closed(j) {
     over = done = true
@@ -157,8 +162,8 @@
     if (!j.ok) { if (pend === cid) pend = ''; render(); $('status').textContent = j.error } else poll()
     return j.ok
   }
-  const muteIcon = () => { $('mute').innerHTML = `<svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="${UTSfx.muted ? 'M16 9l6 6m0-6l-6 6' : 'M16 8q4 4 0 8'}" fill="none" stroke="currentColor" stroke-width="2"/></svg>` }
-  $('mute').onclick = () => { UTSfx.toggle(); muteIcon() }
+  const muteIcon = () => { $('mute').innerHTML = `<svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="${MPSfx.muted ? 'M16 9l6 6m0-6l-6 6' : 'M16 8q4 4 0 8'}" fill="none" stroke="currentColor" stroke-width="2"/></svg>` }
+  $('mute').onclick = () => { MPSfx.toggle(); muteIcon() }
   muteIcon()
   $('roll').onclick = () => { if (!pend) { send('roll'); $('roll').disabled = true } }
   $('buy').onclick = () => { if (!pend) send('buy') }

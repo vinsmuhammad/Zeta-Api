@@ -31,7 +31,7 @@ window.MPBoard = (() => {
   const CORNER = { go: 'Mulai', j: 'Penjara', f: 'Parkir bebas', gj: 'Masuk penjara' }
   const PIPS = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]]
   const TURN = [[0, 0], [-90, 0], [0, -90], [0, 90], [90, 0], [0, 180]]
-  const S = window.UTSfx, calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const S = window.MPSfx, calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const sleep = (ms) => new Promise((r) => setTimeout(r, calm || document.hidden ? 0 : ms))
   const el = (cls, parent, text) => { const d = document.createElement('div'); d.className = cls; if (text !== undefined) d.textContent = text; parent?.append(d); return d }
   const rc = (n) => n <= 10 ? [11, 11 - n] : n <= 20 ? [21 - n, 1] : n <= 30 ? [1, n - 19] : [n - 29, 11]
