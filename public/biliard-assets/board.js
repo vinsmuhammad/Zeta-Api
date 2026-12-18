@@ -429,8 +429,8 @@ window.BilBoard = (() => {
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up)
   }
 
-  function gaugeRect() { // jalur bar daya: di bingkai sisi pendek meja (kiri saat mendatar, atas saat berdiri)
-    const [x0, y0] = toS(-F + 9, 150), [x1, y1] = toS(-9, H - 150)
+  function gaugeRect() { // jalur bar daya: di bingkai sisi pendek meja (kiri saat mendatar, bawah saat berdiri)
+    const [x0, y0] = vertical ? toS(W + 9, 150) : toS(-F + 9, 150), [x1, y1] = vertical ? toS(W + F - 9, H - 150) : toS(-9, H - 150) // layar sempit: di bingkai BAWAH (dekat ibu jari)
     return { left: Math.min(x0, x1), top: Math.min(y0, y1), width: Math.abs(x1 - x0), height: Math.abs(y1 - y0), vertical }
   }
   function autoAim() {
@@ -460,6 +460,7 @@ window.BilBoard = (() => {
     setSpin(x, y) { spin = { x, y } },
     nudge(a) { const cs = Math.cos(a), sn = Math.sin(a); aim = { x: aim.x * cs - aim.y * sn, y: aim.x * sn + aim.y * cs }; invalidate() },
     setSpeed(v) { speed = v },
+    isVertical: () => vertical,
     busy: () => !!world || !!cue,
     handPos: () => ({ x: balls[0].x, y: balls[0].y }),
     cueOn: () => balls[0].on,

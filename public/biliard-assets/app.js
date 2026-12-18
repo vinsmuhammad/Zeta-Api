@@ -74,6 +74,7 @@
     B.setMode({ aim, hand: aim && st.hand })
     $('felt').classList.toggle('myturn', aim)
     $('power').classList.toggle('hide', !aim)
+    $('aimpad').classList.toggle('hide', !aim)
     $('ctl').classList.toggle('hide', !(on && you !== null))
     $('ff').classList.toggle('hide', !busy)
     $('hint').classList.toggle('hide', !(aim && hintShown < 2))
@@ -172,6 +173,18 @@
     if (typing(e.target)) return
     if (e.key === 'ArrowLeft') B.nudge(-.004); else if (e.key === 'ArrowRight') B.nudge(.004)
   })
+
+  // ---------- bidik dari bawah: geser kiri / kanan memutar arah tembakan (jari tidak menutupi meja) ----------
+  const pad = $('aimpad'); let px = null, acc = 0
+  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); px = e.clientX; try { pad.setPointerCapture(e.pointerId) } catch {}; pad.classList.add('on'); hintShown = 9; $('hint').classList.add('hide') })
+  pad.addEventListener('pointermove', (e) => {
+    if (px === null) return
+    const dx = e.clientX - px; px = e.clientX
+    B.nudge(dx * .0042 * (B.isVertical() ? -1 : 1))
+    acc += Math.abs(dx); if (acc > 14) { acc = 0; SFX.nudge() }
+  })
+  const padEnd = () => { px = null; pad.classList.remove('on') }
+  pad.addEventListener('pointerup', padEnd); pad.addEventListener('pointercancel', padEnd)
 
   // ---------- spin bola putih ----------
   const spinEl = $('spin')

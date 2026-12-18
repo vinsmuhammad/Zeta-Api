@@ -31,6 +31,7 @@ body { overscroll-behavior-y: contain }
 /* bar daya: tertanam di bingkai kayu sisi pendek meja */
 #power { position: absolute; z-index: 3; border-radius: 99px; background: #1a0f07; border: 1px solid #b8975a99; box-shadow: inset 0 2px 5px #000c, 0 0 0 1px #0006; touch-action: none; cursor: grab; line-height: 0 }
 #power::before { content: ''; position: absolute; inset: -12px } /* area sentuh diperluas */
+#power.h::before { inset: -26px -14px -18px -14px } /* di layar sempit: area sentuh tinggi, mudah dijangkau ibu jari */
 #power i { position: absolute; left: 0; top: 0; border-radius: 99px; background: linear-gradient(90deg, #4f8a46, #d9a21b 60%, #b8432f); pointer-events: none }
 #power.h i { height: 100%; width: calc(var(--p, 0) * 100%) }
 #power.vt i { width: 100%; height: calc(var(--p, 0) * 100%); background: linear-gradient(180deg, #4f8a46, #d9a21b 60%, #b8432f) }
@@ -73,3 +74,8 @@ body { overscroll-behavior-y: contain }
 #fxc { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15 }
 #mute { padding: 4px 8px }
 @media (prefers-reduced-motion: reduce) { #felt.won, #power:not(.hide):not(.on), #hint, .mb.pop, #ff:not(.hide) { animation: none } #felt::after { transition: none } }
+
+/* kontrol bidik di bawah meja */
+#aimpad { display: grid; place-items: center; height: 50px; margin: 8px auto 0; max-width: 560px; border-radius: 12px; touch-action: none; cursor: ew-resize; color: #d9b56a; font: 700 14px Klub, Georgia, serif;
+  background: repeating-linear-gradient(90deg, #ffffff0d 0 2px, #0000 2px 14px), #17130f; border: 1px solid #3a2a18; box-shadow: inset 0 2px 6px #000a }
+#aimpad.on { border-color: #ffd45e; box-shadow: inset 0 2px 6px #000a, 0 0 14px #ffb02066 }
