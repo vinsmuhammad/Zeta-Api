@@ -62,12 +62,12 @@ window.BilBoard = (() => {
     seeded = 7
     const rr = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h) }
     // kayu
-    let gr = g.createLinearGradient(0, -F, 0, H + F); gr.addColorStop(0, '#7a4a1d'); gr.addColorStop(.5, '#5a371f'); gr.addColorStop(1, '#4a2a0d')
+    let gr = g.createLinearGradient(0, -F, 0, H + F); gr.addColorStop(0, '#3a3b41'); gr.addColorStop(.5, '#2a2b2f'); gr.addColorStop(1, '#1b1b1e')
     g.fillStyle = gr; rr(-F, -F, W + 2 * F, H + 2 * F, 30); g.fill()
     g.lineCap = 'round'
     for (let i = 0; i < 90; i++) { const y = -F + seed() * (H + 2 * F), x = -F + seed() * (W + 2 * F), l = 80 + seed() * 420; g.strokeStyle = seed() > .5 ? '#2a150a' : '#c58a50'; g.globalAlpha = .06 + seed() * .07; g.lineWidth = .8 + seed() * 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + (seed() - .5) * 8); g.stroke() }
     g.globalAlpha = 1
-    g.strokeStyle = '#b8975a'; g.globalAlpha = .6; g.lineWidth = 3; rr(-F + 7, -F + 7, W + 2 * F - 14, H + 2 * F - 14, 24); g.stroke(); g.globalAlpha = 1
+    g.strokeStyle = '#6b6c72'; g.globalAlpha = .6; g.lineWidth = 3; rr(-F + 7, -F + 7, W + 2 * F - 14, H + 2 * F - 14, 24); g.stroke(); g.globalAlpha = 1
     g.strokeStyle = '#1a0f07'; g.lineWidth = 6; rr(-44, -44, W + 88, H + 88, 8); g.stroke()
     // bantalan + kain
     g.fillStyle = '#1f5236'; rr(-40, -40, W + 80, H + 80, 6); g.fill()
@@ -87,8 +87,8 @@ window.BilBoard = (() => {
     // lubang
     // lubang: lubangnya kecil di dalam, mulutnya dibatasi dua bibir bantalan (TIPS) - bola hanya jatuh kalau pusatnya tepat di atas bagian hitam
     POCKETS.forEach((p, k) => {
-      g.strokeStyle = '#2b1a0e'; g.lineWidth = 16; g.beginPath(); g.arc(p.x, p.y, p.r + 12, 0, TAU); g.stroke()
-      g.strokeStyle = '#b8975a'; g.globalAlpha = .55; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, p.y, p.r + 20, 0, TAU); g.stroke(); g.globalAlpha = 1
+      g.strokeStyle = '#101012'; g.lineWidth = 16; g.beginPath(); g.arc(p.x, p.y, p.r + 12, 0, TAU); g.stroke()
+      g.strokeStyle = '#6b6c72'; g.globalAlpha = .55; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, p.y, p.r + 20, 0, TAU); g.stroke(); g.globalAlpha = 1
       const fg = g.createRadialGradient(p.x, p.y, p.r * .5, p.x, p.y, p.rm + 22); fg.addColorStop(0, '#000'); fg.addColorStop(.55, '#0a1510e6'); fg.addColorStop(1, '#0a151000')
       g.fillStyle = fg; g.beginPath(); g.arc(p.x, p.y, p.rm + 22, 0, TAU); g.fill() // bayangan corong di kain
       const pg = g.createRadialGradient(p.x, p.y, 3, p.x, p.y, p.r + 3); pg.addColorStop(0, '#000'); pg.addColorStop(.7, '#07090a'); pg.addColorStop(1, '#16110c')

@@ -209,7 +209,7 @@
     if (j.needCode) { ticket = j.ticket; $('code').classList.remove('hide'); $('lerr').textContent = 'Kode dikirim ke ' + j.email; return }
     ticket = ''; $('pass2').value = ''; $('lerr').textContent = ''; over = false; poll()
   }
-  const icon = () => { $('mute').textContent = UnoSfx.muted ? '🔇' : '🔊' }
+  const icon = () => { $('mute').innerHTML = GIcon.mute(UnoSfx.muted) }
   $('mute').onclick = () => { UnoSfx.toggle(); icon() }; icon()
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !over) poll() })
   addEventListener('resize', () => st && render())

@@ -1,0 +1,153 @@
+/* Tema bersama halaman game: sama dengan website (dashboard / editor) — gelap polos, panel + garis tipis,
+   aksen putih, font Poppins. Dimuat PALING AKHIR di setiap halaman game. Tidak mengubah tata letak responsif. */
+@font-face { font-family: 'UI'; src: url('/fonts/Poppins-Medium.ttf'); font-weight: 400 600; font-display: swap }
+@font-face { font-family: 'UI'; src: url('/fonts/Poppins-Bold.ttf'); font-weight: 700; font-display: swap }
+:root { --bg: #0b0b0c; --panel: #141416; --panel2: #1b1b1e; --line: #2a2b2f; --text: #ececef; --mute: #8d8e94; --acc: #f2f2f5; --ok: #23a55a; --bad: #f04747; --warn: #f0b232; --info: #4da3ff; --ink: #17171a; --cream: #f2f2f5; color-scheme: dark }
+
+html body { background: var(--bg); color: var(--text); font: 500 14px/1.45 'UI', system-ui, -apple-system, 'Segoe UI', sans-serif }
+html body button, html body input { font-family: inherit }
+
+/* ===== ikon buatan sendiri (pengganti emoji) ===== */
+.gi { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; vertical-align: middle }
+.gi-svg { width: 100%; height: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+.card > b .gi { width: 14px; height: 14px }
+#mute .gi-svg, #mute svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; vertical-align: middle }
+#mute { display: inline-grid; place-items: center; padding: 6px 9px; vertical-align: middle }
+
+/* ===== kepala halaman ===== */
+main > header { padding-bottom: 10px; border-bottom: 1px solid var(--line) }
+main > header h1 { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700 }
+main > header > span { display: flex; align-items: center; gap: 8px }
+#role { font-size: 12px; color: var(--mute) }
+
+/* ===== komponen dasar (sama dengan .btn / .card / input di website) ===== */
+html body button { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; color: var(--text); font-weight: 500 }
+.row button:hover, #say button:hover, #login button:hover, #promo button:hover, #mute:hover, .fine button:hover, #ff:hover, #use:hover { border-color: #6b6c72 }
+html body .pri { background: var(--acc); color: #0b0b0c; border-color: var(--acc); font-weight: 700 }
+button:disabled { opacity: .5; cursor: default }
+html body input { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; outline: none; font-size: 14px; color: var(--text) }
+html body input:focus { border-color: #6b6c72 }
+@media (pointer: coarse) { html body input { font-size: 16px } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; gap: 10px }
+.card > b { display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--mute); font-weight: 700 }
+#login > b { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--text) }
+small, #moves { color: var(--mute) }
+#moves { font: 500 13px/1.6 'UI', system-ui, sans-serif }
+#status { font: 500 14px/1.45 'UI', system-ui, sans-serif; min-height: 22px }
+#chat div { font-size: 13px }
+#chat .sys { color: var(--mute); font-size: 12px }
+#chat .fail { color: var(--bad) }
+
+/* ===== animasi sorot: polos, tanpa emas / cahaya ===== */
+@keyframes glow { to { box-shadow: 0 0 0 3px rgba(255, 255, 255, .35) } }
+@keyframes call { to { scale: 1.04 } }
+@keyframes wonpulse { to { box-shadow: 0 0 0 1px #fff, 0 0 22px rgba(255, 255, 255, .22) } }
+@keyframes nudge { 50% { box-shadow: inset 0 2px 5px #000c, 0 0 8px rgba(255, 255, 255, .3) } }
+@keyframes blink { from { scale: 1 } to { scale: 1.08 } }
+@keyframes blink2 { from { filter: none } to { filter: brightness(1.3); scale: 1.08 } }
+@keyframes pulse { to { scale: 1.06 } }
+@keyframes pop-die { 50% { scale: 1.14 } }
+@keyframes float { 50% { translate: 0 -6px } }
+.chip { background: transparent; font-family: 'UI', system-ui, sans-serif; font-weight: 600 }
+.chip.turn { border-color: #fff; background: var(--panel2); animation: none }
+.chip.out { opacity: .4 }
+.chip.mine { border-color: #6b6c72 }
+.chip .g { background: var(--panel2); color: var(--mute); border: 1px solid var(--line) }
+
+/* ===== CATUR ===== */
+.name { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-weight: 600 }
+.name.side-w::before { background: #f4f4f6 }
+.name.side-b::before { background: #17171a; box-shadow: 0 0 0 1px #6b6c72 }
+.name.turn { border-color: #fff; box-shadow: none }
+#board { box-shadow: 0 0 0 1px var(--line), 0 0 0 8px var(--panel), 0 0 0 9px var(--line) }
+#board button { background: #cfd0d6 }
+#board button.d { background: #5f6068 }
+#board button::before, #board button[data-file]:not(.to)::after { font-family: 'UI', system-ui, sans-serif; font-weight: 600; color: #5f6068 }
+#board button.d::before, #board button.d[data-file]:not(.to)::after { color: #cfd0d6 }
+#board button.last { box-shadow: inset 0 0 0 100px rgba(240, 178, 50, .42) }
+#board button.sel { box-shadow: inset 0 0 0 100px rgba(77, 163, 255, .5) }
+#board button.chk { box-shadow: inset 0 0 0 100px rgba(240, 71, 71, .55) }
+#board button.to { box-shadow: none }
+#board button.to::after { background: rgba(11, 11, 12, .42) }
+#board button.to.cap::after { background: none; border: 4px solid rgba(11, 11, 12, .42) }
+.pc.w svg { fill: #f4f4f6; stroke: #0b0b0c; stroke-width: 1.9; filter: drop-shadow(0 .4cqw .3cqw rgba(0, 0, 0, .35)) }
+.pc.b svg { fill: #18181b; stroke: #0b0b0c; stroke-width: 1.9; filter: drop-shadow(0 .4cqw .3cqw rgba(0, 0, 0, .35)) drop-shadow(0 0 .2cqw rgba(255, 255, 255, .55)) }
+.pc.b .ln { stroke: #d6d7dc }
+.pc.w .eye { fill: #0b0b0c } .pc.b .eye { fill: #fff }
+.pc.sel.t-q i, .pc.sel.t-k i { filter: none }
+#promo button { border-color: var(--line); box-shadow: none }
+
+/* layar akhir (menang / kalah / seri) */
+.end, .end.win, .end.lose { background: rgba(11, 11, 12, .9) }
+.endcard { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5) }
+.win .endcard { border-color: #6b6c72; box-shadow: 0 10px 40px rgba(0, 0, 0, .5) }
+.endcard h2, .win h2 { font-size: 22px; color: var(--text) }
+.endcard p { color: var(--mute) }
+html body .endcard button { background: var(--acc); color: #0b0b0c; border-color: var(--acc); font-weight: 700; padding: 9px 18px }
+
+/* ===== bingkai papan ular tangga / monopoli ===== */
+#field { border: 1px solid var(--line); border-radius: 14px; box-shadow: none; background: var(--panel); padding: 6px }
+#field svg { border-radius: 8px }
+
+/* ===== ULAR TANGGA ===== */
+.face { background: #f2f2f5; box-shadow: inset 0 0 0 1px #c7c8cd; border-radius: 9px }
+.pip { background: #17171a; box-shadow: none }
+.f1 .pip { background: var(--bad) }
+.ground { opacity: .6 }
+#field svg text { font-family: 'UI', system-ui, sans-serif }
+
+/* ===== MONOPOLI ===== */
+.mp { background: var(--line); color: #17171a; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Arial Narrow', sans-serif; font-weight: 600; border-radius: 8px }
+.tile, .tile:nth-child(4n+2), .tile:nth-child(4n+3), .tile:nth-child(4n) { background: #dcdde2; box-shadow: none }
+.tile.sel { box-shadow: inset 0 0 0 3px var(--info) }
+.tile .ico svg { filter: none }
+.band { border-color: #17171a; box-shadow: none }
+.own svg { stroke: #17171a }
+.center { background: var(--panel2); color: var(--text); box-shadow: none }
+.title { background: var(--acc); color: #0b0b0c; border: 0; outline: 0; box-shadow: none; text-shadow: none; border-radius: 8px; rotate: 0deg; font-family: 'UI', system-ui, sans-serif; font-weight: 700; font-size: 6.4cqw; letter-spacing: .06em; padding: 1cqw 3.5cqw }
+.deck, .deck.chance, .deck.chest { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: none }
+.deck.chance { border-color: var(--warn) } .deck.chest { border-color: var(--info) }
+.info { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; font-family: 'UI', system-ui, sans-serif }
+.info .nama, .nama { border-color: var(--line) }
+#card:not(.hide) { background: rgba(11, 11, 12, .82) }
+#card > div { font: 700 16px 'UI', system-ui, sans-serif }
+#card b, #card[data-deck] b { color: var(--text); text-shadow: none; letter-spacing: .1em; text-transform: uppercase; font-size: 12px }
+#card[data-deck=chance] b { color: var(--warn) } #card[data-deck=chest] b { color: var(--info) }
+#cin > div { border: 1px solid var(--line); border-radius: 12px }
+#cin .back { background: repeating-linear-gradient(45deg, #222326 0 10px, #1b1b1e 10px 20px); color: var(--mute) }
+#cin .front { background: var(--panel); color: var(--text) }
+
+/* ===== UNO ===== */
+#arena { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: none; font-family: 'UI', system-ui, sans-serif }
+#arena::before { background: none }
+.ring { opacity: .35 }
+#deck { box-shadow: 0 0 0 1.5px var(--ink), 2px 2px 0 #0b0b0c, 4px 4px 0 var(--cream), 6px 6px 0 #0b0b0c, 8px 9px 12px #000b }
+.seat .nm { background: var(--panel2); border: 1px solid var(--line); font: 600 12px 'UI', system-ui, sans-serif }
+.seat .nm em { color: var(--mute) }
+.seat.turn .nm { border-color: #fff; animation: none }
+#pick { background: rgba(20, 20, 22, .96); border: 1px solid var(--line) }
+#hand .uc.ok { box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 3px rgba(255, 255, 255, .55), 1px 6px 10px #000a }
+
+/* ===== BILIARD ===== */
+#felt { border: 9px solid var(--panel); border-radius: 14px; box-shadow: 0 0 0 1px var(--line); background: #10161a }
+#felt::after { box-shadow: inset 0 0 0 0 #fff }
+#felt.myturn::after { box-shadow: inset 0 0 26px 2px rgba(255, 255, 255, .16) }
+#power { background: var(--panel2); border: 1px solid var(--line); box-shadow: none }
+#power i, #power.vt i { background: linear-gradient(90deg, var(--ok), var(--warn) 60%, var(--bad)) }
+#power.vt i { background: linear-gradient(180deg, var(--ok), var(--warn) 60%, var(--bad)) }
+#power b { background: #f2f2f5; border: 2px solid #0b0b0c; box-shadow: 0 1px 3px #000a }
+#power.on { box-shadow: 0 0 0 2px rgba(255, 255, 255, .3) }
+#hint { background: rgba(20, 20, 22, .94); border: 1px solid var(--line); color: var(--text); font: 600 13px/1.3 'UI', system-ui, sans-serif }
+#spin { background: #f2f2f5; box-shadow: 0 0 0 2px #0b0b0c, 0 0 0 3px var(--line) }
+#spin::before, #spin::after { background: rgba(0, 0, 0, .18) }
+#spin i { background: var(--bad); border: 1.5px solid #0b0b0c }
+#aimpad { background: var(--panel2); border: 1px solid var(--line); color: var(--mute); box-shadow: none; font: 600 13px 'UI', system-ui, sans-serif }
+#aimpad.on { border-color: #fff; box-shadow: none }
+#aimpad span { display: inline-flex; align-items: center; gap: 10px }
+#aimpad .gi, .fine .gi, #ff .gi { width: 16px; height: 16px }
+.fine button, #ff { display: inline-grid; grid-auto-flow: column; align-items: center; gap: 6px }
+.fine small { color: var(--mute) }
+.mb::before { background: #f2f2f5 }
+.bt { font: 700 22px 'UI', system-ui, sans-serif; font-style: normal; -webkit-text-stroke: 1px #0b0b0c }
+
+@media (prefers-reduced-motion: reduce) { .chip.turn, .seat.turn .nm { animation: none } }

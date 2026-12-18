@@ -3,14 +3,14 @@ window.CaturEnd = (() => {
   'use strict'
   const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a)
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
-  const CROWN = '<svg viewBox="0 0 120 90"><path d="M12 72 6 20l30 24L60 6l24 38 30-24-6 52z" fill="#d9b56a" stroke="#8a5a00" stroke-width="3"/><rect x="12" y="74" width="96" height="11" rx="3" fill="#e0a100"/><circle cx="6" cy="18" r="6" fill="#fff3b0"/><circle cx="60" cy="6" r="6" fill="#fff3b0"/><circle cx="114" cy="18" r="6" fill="#fff3b0"/><circle cx="60" cy="58" r="8" fill="#9c3328"/><circle cx="32" cy="60" r="5" fill="#3f6377"/><circle cx="88" cy="60" r="5" fill="#3f6377"/></svg>'
-  const SHIELD = '<svg viewBox="0 0 100 100"><g class="l"><path d="M50 6 10 18v30c0 24 17 39 40 47L44 70l10-18-12-18z" fill="#6b7a99"/></g><g class="r"><path d="M50 6l40 12v30c0 24-17 39-40 47l-6-25 10-18-12-18z" fill="#56627d"/></g></svg>'
-  const SCALE = '<svg viewBox="0 0 100 100" fill="none" stroke="#cfd6e6" stroke-width="5" stroke-linecap="round"><g class="beam"><path d="M14 28h72M14 28 4 56h20zM86 28 76 56h20z"/></g><path d="M50 16v70M30 88h40"/></svg>'
+  const CROWN = '<svg viewBox="0 0 120 90"><path d="M12 72 6 20l30 24L60 6l24 38 30-24-6 52z" fill="#ececef" stroke="#8d8e94" stroke-width="3"/><rect x="12" y="74" width="96" height="11" rx="3" fill="#c9cacf"/><circle cx="6" cy="18" r="6" fill="#fff"/><circle cx="60" cy="6" r="6" fill="#fff"/><circle cx="114" cy="18" r="6" fill="#fff"/><circle cx="60" cy="58" r="8" fill="#6b6c72"/><circle cx="32" cy="60" r="5" fill="#8d8e94"/><circle cx="88" cy="60" r="5" fill="#8d8e94"/></svg>'
+  const SHIELD = '<svg viewBox="0 0 100 100"><g class="l"><path d="M50 6 10 18v30c0 24 17 39 40 47L44 70l10-18-12-18z" fill="#8d8e94"/></g><g class="r"><path d="M50 6l40 12v30c0 24-17 39-40 47l-6-25 10-18-12-18z" fill="#6b6c72"/></g></svg>'
+  const SCALE = '<svg viewBox="0 0 100 100" fill="none" stroke="#c9cacf" stroke-width="5" stroke-linecap="round"><g class="beam"><path d="M14 28h72M14 28 4 56h20zM86 28 76 56h20z"/></g><path d="M50 16v70M30 88h40"/></svg>'
   let box = null, raf = 0
   function close() { cancelAnimationFrame(raf); box?.remove(); box = null }
   function particles(cv, kind) {
     const c = cv.getContext('2d'), W = (cv.width = innerWidth), H = (cv.height = innerHeight), t0 = performance.now()
-    const col = ['#d9b56a', '#b5654f', '#7e9ea6', '#8fa878', '#e9dcbc']
+    const col = ['#f2f2f5', '#8d8e94', '#c9cacf', '#5d5e64', '#ececef']
     const fall = Array.from({ length: kind === 'win' ? 110 : 90 }, () => ({ x: rnd(0, W), y: rnd(-H, 0), v: rnd(.6, 1.4), a: rnd(0, TAU), c: col[(Math.random() * 5) | 0] }))
     let works = [], next = 0, last = t0
     const draw = (now) => {
@@ -33,8 +33,8 @@ window.CaturEnd = (() => {
       for (const p of fall) {
         p.a += .08 * dt
         if (kind === 'win') { p.y += p.v * 3 * dt; p.x += Math.sin(p.a) * dt; c.fillStyle = p.c; c.fillRect(p.x, p.y, 7, 11 * Math.abs(Math.cos(p.a))) }
-        else if (kind === 'lose') { p.y += p.v * 11 * dt; p.x -= 1.5 * dt; c.strokeStyle = '#8fa8d055'; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + 3, p.y - 20); c.stroke() }
-        else { p.y += p.v * dt; p.x += Math.sin(p.a) * dt; c.fillStyle = '#cfd6e655'; c.beginPath(); c.arc(p.x, p.y, 2.5, 0, TAU); c.fill() }
+        else if (kind === 'lose') { p.y += p.v * 11 * dt; p.x -= 1.5 * dt; c.strokeStyle = '#8d8e9455'; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + 3, p.y - 20); c.stroke() }
+        else { p.y += p.v * dt; p.x += Math.sin(p.a) * dt; c.fillStyle = '#c9cacf55'; c.beginPath(); c.arc(p.x, p.y, 2.5, 0, TAU); c.fill() }
         if (p.y > H) p.y = -20
       }
       raf = requestAnimationFrame(draw)

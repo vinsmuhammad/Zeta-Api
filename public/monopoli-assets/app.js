@@ -162,7 +162,7 @@
     if (!j.ok) { if (pend === cid) pend = ''; render(); $('status').textContent = j.error } else poll()
     return j.ok
   }
-  const muteIcon = () => { $('mute').innerHTML = `<svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="${MPSfx.muted ? 'M16 9l6 6m0-6l-6 6' : 'M16 8q4 4 0 8'}" fill="none" stroke="currentColor" stroke-width="2"/></svg>` }
+  const muteIcon = () => { $('mute').innerHTML = GIcon.mute(MPSfx.muted) }
   $('mute').onclick = () => { MPSfx.toggle(); muteIcon() }
   muteIcon()
   $('roll').onclick = () => { if (!pend) { send('roll'); $('roll').disabled = true } }

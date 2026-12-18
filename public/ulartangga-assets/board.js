@@ -28,13 +28,13 @@ window.UTBoard = (() => {
     stops.forEach(([offset, color]) => svg('stop', { offset, 'stop-color': color }, g))
   }
   function drawTiles() {
-    const tints = ['#f4ead0', '#dcc58e', '#efe0b8', '#d3b47c']
+    const tints = ['#e4e5e9', '#d3d4d9', '#dcdde2', '#cbccd2']
     for (let n = 1; n <= 100; n++) {
       const [x, y] = xy(n)
-      svg('rect', { x: x - 5, y: y - 5, width: 10, height: 10, fill: tints[(n + Math.floor((n - 1) / 10) * 2) % 4], stroke: '#6b5132', 'stroke-width': .22 }, root)
+      svg('rect', { x: x - 5, y: y - 5, width: 10, height: 10, fill: tints[(n + Math.floor((n - 1) / 10) * 2) % 4], stroke: '#8d8e94', 'stroke-width': .22 }, root)
       const w = (k) => Math.sin(n * k) * .28 // garis tinta agak goyang
-      svg('path', { d: `M${x - 4.4 + w(3)} ${y - 4.4 + w(5)}L${x + 4.4 + w(7)} ${y - 4.4 + w(2)}L${x + 4.4 + w(11)} ${y + 4.4 + w(13)}L${x - 4.4 + w(17)} ${y + 4.4 + w(19)}Z`, fill: 'none', stroke: '#6b5132', 'stroke-opacity': .35, 'stroke-width': .18 }, root)
-      svg('text', { x: x - 4, y: y - 1.8, 'font-size': 2.8, 'font-family': 'Klub, Georgia, serif', fill: '#4a3620' }, root).textContent = n
+      svg('path', { d: `M${x - 4.4 + w(3)} ${y - 4.4 + w(5)}L${x + 4.4 + w(7)} ${y - 4.4 + w(2)}L${x + 4.4 + w(11)} ${y + 4.4 + w(13)}L${x - 4.4 + w(17)} ${y + 4.4 + w(19)}Z`, fill: 'none', stroke: '#8d8e94', 'stroke-opacity': .35, 'stroke-width': .18 }, root)
+      svg('text', { x: x - 4, y: y - 1.8, 'font-size': 2.8, 'font-family': 'UI, system-ui, sans-serif', fill: '#4b4c52' }, root).textContent = n
     }
     svg('text', { x: xy(100)[0], y: xy(100)[1] + 3.6, 'font-size': 3.6, 'font-weight': 800, 'text-anchor': 'middle', fill: '#c0392b' }, root).textContent = 'FINIS'
   }

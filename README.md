@@ -123,3 +123,8 @@ Dipakai perintah bot `.daftar <email>` (purpose `register`; nama lama `verify` m
   - Pembatas: 5 kali gagal per link → terkunci 10 menit (`maxLoginTries`), maks 10 percobaan / 15 menit per email, 1 link / 60 detik / nomor, 12 / hari / nomor.
 - `config.js`: `verifyMinutes` (link `.daftar`, default 30), `loginMinutes` (link `.login`, default 15), `resetMinutes` (ganti password, default 15), `emailMinutes` (ganti email, default 15), `requireVerified` (default true: editor web hanya untuk akun terdaftar yang punya password).
 - Akun SMTP: isi `smtp` di `config.js` (disarankan), atau `nodemailer_email` / `nodemailer_password` (Gmail App Password) di `setting.js` bot. Nama pengirim = `BotName`. (`.login` tidak mengirim email, jadi tidak butuh SMTP.)
+
+
+## Tampilan game (selaras website)
+- `public/game-theme.css` (dimuat paling akhir di semua halaman game) menyamakan warna, font Poppins, kartu, tombol, dan kolom ketik dengan website. `public/game-icons.js` berisi ikon SVG buatan sendiri (pengganti emoji).
+- Catur: indikator loading di pesan chat yang sedang dikirim dihapus.
