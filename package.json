@@ -6,7 +6,8 @@
   "description": "Email API + website pengaturan profile & welcome untuk bot WhatsApp",
   "scripts": {
     "start": "node server.js",
-    "bundle": "node build.mjs"
+    "bundle": "node build.mjs",
+    "sync:biliard": "node sync-biliard.mjs"
   },
   "dependencies": {
     "nodemailer": "^6.9.16"

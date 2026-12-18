@@ -1,11 +1,17 @@
 {
-  "regions": ["sin1"],
+  "regions": [
+    "sin1"
+  ],
   "functions": {
     "api/*.js": {
       "maxDuration": 30
     }
   },
   "rewrites": [
+    {
+      "source": "/biliard/:t",
+      "destination": "/biliard.html"
+    },
     {
       "source": "/monopoli/:t",
       "destination": "/monopoli.html"
@@ -86,7 +92,7 @@
       ]
     },
     {
-      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga|monopoli|uno)/(.*)",
+      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga|monopoli|uno|biliard)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

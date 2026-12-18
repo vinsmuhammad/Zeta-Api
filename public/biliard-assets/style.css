@@ -1,0 +1,75 @@
+/* BILIARD — tema kayu & kain hijau, senada dengan Catur / Ular Tangga / Uno / Monopoli */
+@font-face { font-family: BallNum; src: url(/fonts/ArchivoBlack-Regular.ttf); font-display: swap }
+@font-face { font-family: Klub; src: url(/fonts/CrimsonText-Bold.ttf); font-display: swap }
+
+/* ===== jangan biarkan halaman "kesalin" saat ditahan / digeser (teks tidak terseleksi, tanpa menu tekan-lama, tanpa kilatan ketuk) ===== */
+html, body, main, section, aside, header, button, canvas, #felt, #players, #status, #chat, .card, .chip, small {
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+input, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default } /* kolom ketik tetap bisa dipakai */
+img, canvas, svg { -webkit-user-drag: none; user-drag: none }
+button, [role="slider"], #felt { touch-action: manipulation }
+::selection { background: transparent }
+input::selection { background: #3a6ea5aa }
+body { overscroll-behavior-y: contain }
+
+@media (min-width: 721px) { main { max-width: 1120px } }
+#status { margin: 6px 0; min-height: 22px; font-family: Klub, Georgia, serif; font-size: 15px }
+
+/* ===== meja ===== */
+#felt { position: relative; margin: 6px auto; border: 9px solid #5a371f; border-radius: 4px; box-shadow: 0 0 0 1px #b8975a, 0 14px 30px #0008; background: #173826; line-height: 0 }
+#felt::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 0 #ffd45e; transition: box-shadow .5s }
+#felt.myturn::after { box-shadow: inset 0 0 34px 2px #ffd45e66 }
+#felt.won { animation: wonpulse 1.4s ease-in-out infinite alternate } #felt.lost { filter: grayscale(.85) brightness(.7); transition: filter 1s }
+@keyframes wonpulse { to { box-shadow: 0 0 0 1px #ffd45e, 0 0 40px #ffb02099 } }
+#table, #fxlayer { display: block; touch-action: pan-y }
+#table.aim { touch-action: none; cursor: crosshair }
+#fxlayer { position: absolute; left: 0; top: 0; pointer-events: none }
+
+/* bar daya: tertanam di bingkai kayu sisi pendek meja */
+#power { position: absolute; z-index: 3; border-radius: 99px; background: #1a0f07; border: 1px solid #b8975a99; box-shadow: inset 0 2px 5px #000c, 0 0 0 1px #0006; touch-action: none; cursor: grab; line-height: 0 }
+#power::before { content: ''; position: absolute; inset: -12px } /* area sentuh diperluas */
+#power i { position: absolute; left: 0; top: 0; border-radius: 99px; background: linear-gradient(90deg, #4f8a46, #d9a21b 60%, #b8432f); pointer-events: none }
+#power.h i { height: 100%; width: calc(var(--p, 0) * 100%) }
+#power.vt i { width: 100%; height: calc(var(--p, 0) * 100%); background: linear-gradient(180deg, #4f8a46, #d9a21b 60%, #b8432f) }
+#power b { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #f3ecd2 55%, #b9a77c); border: 2px solid #22251f; box-shadow: 0 2px 4px #000a; pointer-events: none; translate: -50% -50% }
+#power.h b { left: calc(var(--p, 0) * 100%); top: 50% }
+#power.vt b { top: calc(var(--p, 0) * 100%); left: 50% }
+#power.on { cursor: grabbing; box-shadow: inset 0 2px 5px #000c, 0 0 14px #ffd45e88 }
+#power:not(.hide):not(.on) { animation: nudge 1.6s ease-in-out infinite }
+@keyframes nudge { 50% { box-shadow: inset 0 2px 5px #000c, 0 0 10px #ffd45e66 } }
+#hint { position: absolute; left: 50%; top: 54%; translate: -50% -50%; z-index: 3; max-width: 86%; padding: 6px 12px; border-radius: 99px; background: #17130fe6; border: 1px solid #3a2a18; color: #f3ecd2; font: 700 13px/1.3 Klub, Georgia, serif; text-align: center; pointer-events: none; animation: hintIn .4s cubic-bezier(.2, 1.5, .4, 1) }
+@keyframes hintIn { from { opacity: 0; translate: -50% -30% } }
+
+/* ===== kontrol di bawah meja ===== */
+#ctl { display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 8px 0 }
+.spinbox { display: grid; justify-items: center; gap: 3px }
+#spin { position: relative; width: 62px; height: 62px; border-radius: 50%; touch-action: none; cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, #fff, #f3ecd2 55%, #c9ba8e); box-shadow: 0 0 0 2px #22251f, 0 0 0 4px #b8975a, 0 4px 8px #000a }
+#spin::before, #spin::after { content: ''; position: absolute; background: #22251f26 }
+#spin::before { left: 50%; top: 8%; bottom: 8%; width: 1px } #spin::after { top: 50%; left: 8%; right: 8%; height: 1px }
+#spin i { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a86, #b8432f 60%, #7a2a26); border: 1.5px solid #22251f; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none; transition: left .12s, top .12s }
+.fine { display: flex; align-items: center; gap: 8px }
+.fine button, #ff { padding: 8px 14px; min-width: 44px; min-height: 40px }
+#ff:not(.hide) { animation: call 1s ease-in-out infinite alternate }
+#players { margin-top: 4px }
+
+/* ===== kotak pemain: kelompok bola & bola yang sudah masuk ===== */
+.chip { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; font-family: Klub, Georgia, serif }
+.chip .g { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 99px; background: #22251f; color: #d9b56a; margin-left: 4px }
+.mb { position: relative; display: inline-grid; place-items: center; width: 17px; height: 17px; flex: none; border-radius: 50%; margin: 0; overflow: hidden; font: 9px/1 BallNum, Georgia, serif; color: #1b1b1d;
+  background: radial-gradient(circle at 36% 30%, #fff9, #0000 38%), radial-gradient(circle at 62% 70%, #0004, #0000 55%), var(--c); box-shadow: 0 0 0 1px #0006 }
+.mb::before { content: attr(data-n); display: grid; place-items: center; width: 62%; height: 62%; border-radius: 50%; background: #f3ecd2 }
+.mb.st { background: radial-gradient(circle at 36% 30%, #fff9, #0000 38%), linear-gradient(180deg, #f3ecd2 0 24%, var(--c) 24% 76%, #f3ecd2 76%) }
+.mb.fl { position: fixed; z-index: 40; margin: 0; pointer-events: none }
+.mb.pop { animation: mbpop .5s cubic-bezier(.2, 1.6, .4, 1) }
+@keyframes mbpop { from { scale: 0 } 60% { scale: 1.45 } }
+.chip.mine { border-color: #d9b56a88 }
+
+/* teks melayang */
+.bt { position: fixed; z-index: 30; translate: -50% -50%; pointer-events: none; font: 800 22px Klub, Georgia, serif; font-style: italic; text-shadow: 0 3px 0 #0008, 0 0 10px #000a; -webkit-text-stroke: 1px #22251f; paint-order: stroke; white-space: nowrap }
+#fxc { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15 }
+#mute { padding: 4px 8px }
+@media (prefers-reduced-motion: reduce) { #felt.won, #power:not(.hide):not(.on), #hint, .mb.pop, #ff:not(.hide) { animation: none } #felt::after { transition: none } }

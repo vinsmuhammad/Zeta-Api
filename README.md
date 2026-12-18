@@ -3,6 +3,13 @@
 Satu project untuk bot WhatsApp: **kirim email** (`/api/email`), **daftar / login akun, ganti password & email** (`/api/verify`) dan **website pengaturan** profile / welcome.
 Semua pakai **satu APIKEY** dan **tanpa environment variable** — isi `config.js`.
 
+## 🎱 Biliard (8-ball) — baru
+- Halaman `/biliard/<id>`, game `biliard` di `lib/rooms.js`. Bot membuat ruang seperti game lain: `POST /api/game { action:'open', game:'biliard', number, name, mode:'public'|'teman'|'bot', level:'mudah'|'sedang'|'susah', invite }` → `{ path }`.
+- 2 pemain atau lawan bot. Server yang menghitung fisika & aturan (`lib/games/billiard-physics.js`, `lib/games/biliard.js`); browser hanya mengirim arah, daya, dan spin lalu memutar ulang animasinya.
+- Aturan: meja terbuka sampai ada bola masuk sah, foul (bola putih masuk / tidak kena bola / kena bola lawan atau 8 lebih dulu / tidak ada yang kena bantalan) = lawan boleh menaruh bola putih di mana saja, bola 8 masuk terlalu cepat atau saat foul = kalah. Batas waktu 90 detik per giliran.
+- Setelah mengubah `billiard-physics.js` jalankan `npm run sync:biliard` (menyalin ke `public/biliard-assets/physics.js` untuk browser).
+- Halaman biliard mematikan seleksi teks / menu tekan-lama / kilatan ketuk (`public/biliard-assets/style.css` + `app.js`), kolom ketik tetap bisa dipakai.
+
 ## 🆕 v3.2 — Dashboard & login browser (cookie)
 - **Dashboard** di halaman utama (`https://alamat-websitemu/`). Alamat inilah yang dipakai menu bot: baris `Website: <link>` dan kartu link menu (tidak lagi `wa.me` ke owner). Login di dashboard **tidak wajib**. Teks & tombol tambahan diatur di `config.js` → `dashboard`.
 - **Login browser (cookie)** untuk `.setprofil`, `.setwelcome banner`, `.setbye banner`:
