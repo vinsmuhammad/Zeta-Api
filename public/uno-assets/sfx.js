@@ -15,16 +15,38 @@ window.UnoSfx = (() => {
     if (ac.state !== 'running') ac.resume().catch(() => {})
   }
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, true)
+
+  // Konteks suara bisa tertidur lagi (tab di-background, layar terkunci, telepon masuk). Bangunkan saat halaman kembali,
+  // dan bunyi yang datang selagi masih tidur DITUNDA sebentar sampai bangun, bukan dibuang begitu saja.
+  let waking = null
+  const wake = () => {
+    if (!ac) return Promise.resolve(false)
+    if (ac.state === 'running') return Promise.resolve(true)
+    if (!waking) {
+      const done = () => { waking = null; return !!ac && ac.state === 'running' }
+      let p; try { p = ac.resume() } catch { p = Promise.resolve() }
+      waking = Promise.race([p, new Promise((r) => setTimeout(r, 1200))]).then(done, done)
+    }
+    return waking
+  }
+  const hold = (fn) => {
+    if (muted || !ac || document.hidden || ac.state === 'running') return
+    const t0 = performance.now()
+    wake().then((ok) => { if (ok && performance.now() - t0 < 900 && !muted && !document.hidden) fn() })
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake() })
+  addEventListener('pageshow', () => { wake() })
+  addEventListener('focus', () => { wake() })
   const ready = () => !muted && ac && ac.state === 'running' && !document.hidden
   const env = (n, at, dur, v) => { const g = ac.createGain(); g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(v, at + Math.min(.012, dur / 4)); g.gain.exponentialRampToValueAtTime(.0001, at + dur); n.connect(g); g.connect(out) }
   const tone = (f, f2, dur, t = 0, type = 'sine', v = .25) => {
-    if (!ready()) return
+    if (!ready()) { hold(() => tone(f, f2, dur, t, type, v)); return }
     const o = ac.createOscillator(), at = ac.currentTime + t
     o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f2, at + dur)
     env(o, at, dur, v); o.start(at); o.stop(at + dur + .03)
   }
   const noise = (f, f2, dur, t = 0, v = .3, q = 1, type = 'bandpass') => {
-    if (!ready()) return
+    if (!ready()) { hold(() => noise(f, f2, dur, t, v, q, type)); return }
     const s = ac.createBufferSource(), b = ac.createBiquadFilter(), at = ac.currentTime + t
     s.buffer = nb; s.loop = true; b.type = type; b.Q.value = q
     b.frequency.setValueAtTime(f, at); b.frequency.exponentialRampToValueAtTime(f2, at + dur)

@@ -20,6 +20,28 @@
   }
   // iPhone hanya menganggap sentuhan sah saat jari DIANGKAT, bukan saat baru menempel
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, true)
+
+  // Konteks suara bisa tertidur lagi (tab di-background, layar terkunci, telepon masuk). Bangunkan saat halaman kembali,
+  // dan bunyi yang datang selagi masih tidur DITUNDA sebentar sampai bangun, bukan dibuang begitu saja.
+  let waking = null
+  const wake = () => {
+    if (!ac) return Promise.resolve(false)
+    if (ac.state === 'running') return Promise.resolve(true)
+    if (!waking) {
+      const done = () => { waking = null; return !!ac && ac.state === 'running' }
+      let p; try { p = ac.resume() } catch { p = Promise.resolve() }
+      waking = Promise.race([p, new Promise((r) => setTimeout(r, 1200))]).then(done, done)
+    }
+    return waking
+  }
+  const hold = (fn) => {
+    if (muted || !ac || document.hidden || ac.state === 'running') return
+    const t0 = performance.now()
+    wake().then((ok) => { if (ok && performance.now() - t0 < 900 && !muted && !document.hidden) fn() })
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake() })
+  addEventListener('pageshow', () => { wake() })
+  addEventListener('focus', () => { wake() })
   let pending = null // jingle akhir yang belum bisa berbunyi karena halaman belum disentuh
   function flush() {
     if (!pending || muted || ac.state !== 'running') return
@@ -37,7 +59,7 @@
   }
   // nada: meluncur dari f ke f2. t = jeda (detik)
   function tone(f, f2, dur, t = 0, type = 'sine', vol = .3) {
-    if (!ready()) return
+    if (!ready()) { hold(() => tone(f, f2, dur, t, type, vol)); return }
     const o = ac.createOscillator(), at = ac.currentTime + t
     o.type = type === 'sine' ? 'sine' : 'triangle'
     o.frequency.setValueAtTime(f, at)
@@ -46,7 +68,7 @@
   }
   // desis tersaring: angin, debu, benturan
   function noise(f, f2, dur, t = 0, vol = .3, type = 'bandpass') {
-    if (!ready()) return
+    if (!ready()) { hold(() => noise(f, f2, dur, t, vol, type)); return }
     const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), at = ac.currentTime + t
     s.buffer = noiseBuf; s.loop = true; fl.type = type
     fl.frequency.setValueAtTime(f, at)
@@ -106,6 +128,10 @@
     show(o)
     if (ready()) return jingle(o.kind)
     pending = o.kind // diputar begitu layar disentuh
+    if (ac && !muted) { // konteks suara sudah pernah dibuat tapi tertidur: coba bangunkan dulu, tanpa menunggu ketukan
+      wake().then((ok) => { if (ok && pending === o.kind) { pending = null; jingle(o.kind) } })
+      return
+    }
     if (!muted) {
       const hint = document.createElement('small')
       hint.textContent = 'Ketuk layar untuk mendengar suaranya'
