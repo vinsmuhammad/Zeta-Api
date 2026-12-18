@@ -3,9 +3,10 @@ window.BilSfx = (() => {
   'use strict'
   let ac = null, out = null, nb = null, muted = false, hum = null
   try { muted = localStorage.getItem('bil-mute') === '1' } catch {}
-  function unlock() { // browser baru mengizinkan suara setelah layar disentuh (iPhone: saat jari DIANGKAT)
+  const flushers = []
+  function make() { // buat mesin suara; boleh masih 'suspended' sampai layar disentuh
     const A = window.AudioContext || window.webkitAudioContext
-    if (!A) return
+    if (!A) return false
     if (!ac) {
       ac = new A()
       const comp = ac.createDynamicsCompressor()
@@ -13,10 +14,17 @@ window.BilSfx = (() => {
       nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate)
       const d = nb.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+      ac.onstatechange = () => { if (ac.state === 'running') flushers.forEach((f) => f()) }
     }
+    return true
+  }
+  function unlock() { // browser baru mengizinkan suara setelah layar disentuh (iPhone: saat jari DIANGKAT)
+    if (!make()) return
     if (ac.state !== 'running') ac.resume().catch(() => {})
+    try { const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0) } catch {} // buffer kosong: membuka kunci iOS
   }
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, true)
+  addEventListener('game-start', unlock) // ketukan "Mulai" di layar loading
 
   // Konteks suara bisa tertidur lagi (tab di-background, layar terkunci, telepon masuk). Bangunkan saat halaman kembali,
   // dan bunyi yang datang selagi masih tidur DITUNDA sebentar sampai bangun, bukan dibuang begitu saja.
@@ -31,10 +39,14 @@ window.BilSfx = (() => {
     }
     return waking
   }
-  const hold = (fn) => {
-    if (muted || !ac || document.hidden || ac.state === 'running') return
-    const t0 = performance.now()
-    wake().then((ok) => { if (ok && performance.now() - t0 < 900 && !muted && !document.hidden) fn() })
+  const pending = []
+  const flush = () => { if (!ac || ac.state !== 'running' || muted || document.hidden) { pending.length = 0; return } const now = performance.now(); while (pending.length) { const p = pending.shift(); if (now - p.t < 2500) p.fn() } }
+  flushers.push(flush)
+  const hold = (fn) => { // bunyi yang datang sebelum layar disentuh / selagi mesin tidur: ditunda, bukan dibuang
+    if (muted || document.hidden) return
+    if (!make()) return
+    pending.push({ t: performance.now(), fn }); if (pending.length > 40) pending.shift()
+    wake().then((ok) => { if (ok) flush() })
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake() })
   addEventListener('pageshow', () => { wake() })
