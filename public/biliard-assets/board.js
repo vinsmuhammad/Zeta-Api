@@ -2,7 +2,7 @@
 // pemutaran fisika (BilliardPhysics, sama dengan server) dan input sentuh / mouse. Semua digambar sendiri di canvas.
 window.BilBoard = (() => {
   'use strict'
-  const Ph = window.BilliardPhysics, { W, H, R, DT, POCKETS, HEAD, FOOT } = Ph
+  const Ph = window.BilliardPhysics, { W, H, R, DT, POCKETS, TIPS, TIPR, HEAD, FOOT } = Ph
   const F = 70 // lebar bingkai kayu (satuan meja)
   const TAU = Math.PI * 2
   const COL = [null, '#d9a21b', '#3a6ea5', '#b8432f', '#6b4a8a', '#d9772b', '#4f8a46', '#7a2a26', '#1b1b1d']
@@ -85,12 +85,22 @@ window.BilBoard = (() => {
     for (const [x, y] of [[HEAD.x, HEAD.y], [FOOT.x, FOOT.y], [W / 2, H / 2]]) { g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill() }
     g.globalAlpha = 1
     // lubang
-    for (const p of POCKETS) {
-      g.strokeStyle = '#2b1a0e'; g.lineWidth = 16; g.beginPath(); g.arc(p.x, p.y, p.r + 10, 0, TAU); g.stroke()
-      g.strokeStyle = '#b8975a'; g.globalAlpha = .55; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, p.y, p.r + 18, 0, TAU); g.stroke(); g.globalAlpha = 1
-      const pg = g.createRadialGradient(p.x, p.y, 4, p.x, p.y, p.r + 4); pg.addColorStop(0, '#000'); pg.addColorStop(.7, '#07090a'); pg.addColorStop(1, '#16110c')
-      g.fillStyle = pg; g.beginPath(); g.arc(p.x, p.y, p.r + 4, 0, TAU); g.fill()
-    }
+    // lubang: lubangnya kecil di dalam, mulutnya dibatasi dua bibir bantalan (TIPS) - bola hanya jatuh kalau pusatnya tepat di atas bagian hitam
+    POCKETS.forEach((p, k) => {
+      g.strokeStyle = '#2b1a0e'; g.lineWidth = 16; g.beginPath(); g.arc(p.x, p.y, p.r + 12, 0, TAU); g.stroke()
+      g.strokeStyle = '#b8975a'; g.globalAlpha = .55; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, p.y, p.r + 20, 0, TAU); g.stroke(); g.globalAlpha = 1
+      const fg = g.createRadialGradient(p.x, p.y, p.r * .5, p.x, p.y, p.rm + 22); fg.addColorStop(0, '#000'); fg.addColorStop(.55, '#0a1510e6'); fg.addColorStop(1, '#0a151000')
+      g.fillStyle = fg; g.beginPath(); g.arc(p.x, p.y, p.rm + 22, 0, TAU); g.fill() // bayangan corong di kain
+      const pg = g.createRadialGradient(p.x, p.y, 3, p.x, p.y, p.r + 3); pg.addColorStop(0, '#000'); pg.addColorStop(.7, '#07090a'); pg.addColorStop(1, '#16110c')
+      g.fillStyle = pg; g.beginPath(); g.arc(p.x, p.y, p.r + 3, 0, TAU); g.fill()
+      for (const t of [TIPS[k * 2], TIPS[k * 2 + 1]]) { // rahang karet dari bibir menuju lubang
+        const dx = p.x - t[0], dy = p.y - t[1], l = Math.sqrt(dx * dx + dy * dy), ex = t[0] + dx / l * (l - p.r + 2), ey = t[1] + dy / l * (l - p.r + 2)
+        g.lineCap = 'round'; g.strokeStyle = '#102a1c'; g.lineWidth = TIPR * 2 + 4; g.beginPath(); g.moveTo(t[0], t[1]); g.lineTo(ex, ey); g.stroke()
+        g.strokeStyle = '#9fe0b4'; g.globalAlpha = .28; g.lineWidth = 1.6; g.beginPath(); g.moveTo(t[0], t[1]); g.lineTo(ex, ey); g.stroke(); g.globalAlpha = 1
+        g.fillStyle = '#173826'; g.beginPath(); g.arc(t[0], t[1], TIPR + 2, 0, TAU); g.fill()
+        g.fillStyle = '#9fe0b4'; g.globalAlpha = .35; g.beginPath(); g.arc(t[0] - 1, t[1] - 1, 1.6, 0, TAU); g.fill(); g.globalAlpha = 1
+      }
+    })
     // berlian penanda di bingkai
     g.fillStyle = '#f3ecd2'; g.strokeStyle = '#22251f'; g.lineWidth = 1.5
     const dia = (x, y) => { g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 6, y); g.lineTo(x, y + 9); g.lineTo(x - 6, y); g.closePath(); g.fill(); g.stroke() }
@@ -395,7 +405,8 @@ window.BilBoard = (() => {
   function placeCue(x, y) {
     const cb = balls[0]
     x = clamp(x, R, W - R); y = clamp(y, R, H - R)
-    for (let k = 0; k < 4; k++) for (let i = 1; i < 16; i++) { // geser keluar dari bola lain
+    for (let k = 0; k < 4; k++) for (let i = 1; i < 16; i++) { // geser keluar dari bola lain dan dari mulut lubang
+      for (const p of POCKETS) { const px = x - p.x, py = y - p.y, pd = Math.sqrt(px * px + py * py), m = p.rm + 2; if (pd < m) { const u = pd || 1; x = p.x + (px / u || 1) * m; y = p.y + (py / u) * m } }
       const b = balls[i]
       if (!b.on) continue
       const dx = x - b.x, dy = y - b.y, d = Math.sqrt(dx * dx + dy * dy)
