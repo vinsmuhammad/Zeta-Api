@@ -1,10 +1,32 @@
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark"><title>Uno</title>
-<link rel="stylesheet" href="/catur-assets/style.css?v=13"><link rel="stylesheet" href="/ulartangga-assets/style.css?v=7"><link rel="stylesheet" href="/uno-assets/style.css?v=2"></head>
-<body><main><header><h1>Uno</h1><span id="role">Memuat…</span><button id="snd" aria-label="Suara">🔊</button></header>
-<section><div id="arena"><div id="seats"></div><div class="felt"><svg class="ring" viewBox="0 0 200 200"><g fill="none" stroke="#ffb02e" stroke-width="7" stroke-linecap="round"><path d="M30 100A70 70 0 0 1 150 50"/><path d="M170 100A70 70 0 0 1 50 150"/></g><path d="M150 30l5 28-28-5z M50 170l-5-28 28 5z" fill="#ffb02e"/></svg><div id="pile"></div><button id="deck" class="uc back" aria-label="Ambil kartu"></button></div><div id="flash"></div></div>
-<p id="status" aria-live="polite"></p><div id="hand"></div>
-<div id="pick" class="row hide"><button data-c="0">Merah</button><button data-c="1">Kuning</button><button data-c="2">Hijau</button><button data-c="3">Biru</button></div>
-<div class="row"><button id="pass" class="hide">Lewati</button><button id="join" class="pri hide">Ikut main</button><button id="start" class="pri hide">Mulai permainan</button><button id="resign" class="hide">Menyerah</button></div></section>
-<aside><div class="card"><b>Chat</b><div id="chat"></div><form id="say" class="row hide"><input id="msg" maxlength="200" placeholder="Tulis pesan…"><button>Kirim</button></form></div></aside>
-</main><script src="/uno-assets/app.js?v=2"></script></body></html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0b0b0c"><title>Uno</title>
+<link rel="stylesheet" href="/catur-assets/style.css?v=13"><link rel="stylesheet" href="/ulartangga-assets/style.css?v=9"><link rel="stylesheet" href="/uno-assets/style.css?v=3"></head>
+<body><main>
+<header><h1>🃏 Uno</h1><span><span id="role">Memuat…</span> <button id="mute" type="button" aria-label="Suara">🔊</button></span></header>
+<section>
+  <div id="players"></div>
+  <div id="arena">
+    <div id="seats"></div>
+    <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><path d="M30 100A70 70 0 0 1 150 50"/><path d="M170 100A70 70 0 0 1 50 150"/></g><path d="M150 30l5 28-28-5zM50 170l-5-28 28 5z" fill="currentColor"/></svg>
+    <div class="center"><button id="deck" class="uc back" aria-label="Ambil kartu"></button><div id="pile"></div></div>
+    <div id="pick" class="hide"><button data-c="0" style="--c:#b8432f" aria-label="Merah"></button><button data-c="1" style="--c:#d9a21b" aria-label="Kuning"></button><button data-c="2" style="--c:#4f8a46" aria-label="Hijau"></button><button data-c="3" style="--c:#3a6ea5" aria-label="Biru"></button></div>
+  </div>
+  <p id="status" aria-live="polite"></p>
+  <div id="hand"></div>
+  <div class="row"><button id="pass" class="hide">Lewati</button><button id="join" class="pri hide">Ikut main</button><button id="start" class="pri hide">Mulai permainan</button><button id="resign" class="hide">Menyerah</button></div>
+</section>
+<aside>
+  <form id="login" class="card hide">
+    <b>Login untuk bermain</b><small>Tanpa login kamu hanya bisa menonton.</small>
+    <input id="email" type="email" placeholder="Email akun" autocomplete="username">
+    <input id="pass2" type="password" placeholder="Password" autocomplete="current-password">
+    <input id="code" inputmode="numeric" placeholder="Kode 6 digit dari email" class="hide">
+    <button class="pri">Masuk</button><small id="lerr"></small>
+  </form>
+  <div class="card"><b>👁 Penonton (<span id="vcount">0</span>)</b><small id="viewers">Belum ada penonton</small></div>
+  <div class="card"><b>Chat</b><div id="chat"></div>
+    <form id="say" class="row hide"><input id="msg" maxlength="200" placeholder="Tulis pesan…"><button>Kirim</button></form>
+  </div>
+</aside>
+</main><script src="/catur-assets/end.js?v=11"></script><script src="/uno-assets/sfx.js?v=3"></script><script src="/uno-assets/fx.js?v=3"></script><script src="/uno-assets/app.js?v=3"></script></body></html>

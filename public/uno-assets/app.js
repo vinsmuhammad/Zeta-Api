@@ -1,134 +1,217 @@
 (() => {
+  'use strict'
   const $ = (id) => document.getElementById(id), room = location.pathname.split('/').filter(Boolean).pop()
-  const COL = ['#d72600', '#e8b500', '#379711', '#0956bf', '#171512'], NAME = ['Merah', 'Kuning', 'Hijau', 'Biru']
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  let st, prev, me = { you: null }, timer, wild = null, pend = false, pile = [], muted = false
-  // ---- suara (sintesis WebAudio, tanpa file) ----
-  let ac
-  const tone = (f, d, type = 'sine', v = .15, to = f, at = 0) => {
-    if (muted) return; ac ||= new (window.AudioContext || window.webkitAudioContext)()
-    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at
-    o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d)
-    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d)
-  }
-  const swish = (d = .15, hp = 2500) => {
-    if (muted) return; ac ||= new (window.AudioContext || window.webkitAudioContext)()
-    const b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate), x = b.getChannelData(0)
-    for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / x.length)
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain()
-    s.buffer = b; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = .25; s.connect(f).connect(g).connect(ac.destination); s.start()
-  }
-  const SFX = {
-    draw: () => swish(.14), turn: () => tone(660, .12, 'triangle', .1), play: () => { swish(.07, 1200); tone(170, .1, 'sine', .25, 80) },
-    skip: () => tone(320, .25, 'sawtooth', .1, 120), rev: () => tone(300, .3, 'triangle', .15, 900), plus: () => { tone(110, .2, 'square', .12, 60); tone(110, .2, 'square', .12, 60, .15) },
-    wild: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .18, 'triangle', .12, f, i * .07)), uno: () => { tone(880, .12, 'square', .08); tone(880, .12, 'square', .08, 880, .15) },
-    win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .3, 'triangle', .14, f, i * .11))
-  }
-  // ---- efek visual ----
-  const burst = (x, y, color, n = 14) => { if (calm) return; for (let i = 0; i < n; i++) { const d = document.createElement('i'), a = Math.random() * 6.28, r = 40 + Math.random() * 70; d.className = 'fx'; d.style.cssText = `left:${x}px;top:${y}px;background:${color}`; document.body.append(d); d.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) scale(.2)`, opacity: 0 }], { duration: 600 + Math.random() * 300, easing: 'ease-out' }).onfinish = () => d.remove() } }
-  const shake = () => !calm && $('arena').animate([{ translate: '0' }, { translate: '-7px 3px' }, { translate: '6px -3px' }, { translate: '-4px 2px' }, { translate: '0' }], { duration: 380 })
-  const flash = (c) => { $('flash').style.background = c; $('flash').animate([{ opacity: .55 }, { opacity: 0 }], { duration: 650 }) }
-  const fly = (node, a, b, ms, done, rot = 0) => {
-    node.style.cssText += `;position:fixed;left:${b.x}px;top:${b.y}px;width:${b.width}px;height:${b.height}px;z-index:50;pointer-events:none;margin:0`
-    document.body.append(node)
-    if (calm) { node.remove(); return done?.() }
-    node.animate([{ transform: `translate(${a.x + a.width / 2 - b.x - b.width / 2}px,${a.y + a.height / 2 - b.y - b.height / 2}px) scale(${a.width / b.width}) rotate(${-rot}deg)` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => { node.remove(); done?.() }
-  }
-  const api = async (url, body) => {
-    try { return await (await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: body && JSON.stringify(body), cache: 'no-store', credentials: 'same-origin' })).json() }
-    catch { return { ok: false, error: 'Koneksi bermasalah…' } }
-  }
-  const card = (k, tag = 'div') => { const d = document.createElement(tag), v = k[1]; d.className = 'uc'; d.style.setProperty('--c', COL[k[0]]); d.dataset.v = v; d.innerHTML = `<i>${v}</i><span>${v}</span><i class="b">${v}</i>`; return d }
-  const back = () => { const d = document.createElement('div'); d.className = 'uc back'; return d }
-  async function send(type, extra) {
-    if (pend) return
-    pend = true; SFX.play()
-    const j = await api('/api/game?a=act', { id: room, type, cid: Math.random().toString(36).slice(2, 12).padEnd(8, '0'), ...extra })
-    pend = false; wild = null
-    if (!j.ok) $('status').textContent = j.error; else poll()
-  }
+  const COL = ['#b8432f', '#d9a21b', '#4f8a46', '#3a6ea5', '#22251f'], NAME = ['Merah', 'Kuning', 'Hijau', 'Biru']
+  const VN = { '⊘': 'Lewati', '⇄': 'Balik arah', '+2': 'Ambil 2', '+4': 'Ambil 4', '★': 'Pilih warna' }
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  const newId = () => Math.random().toString(36).slice(2, 12).padEnd(8, '0')
+  let guest = ''
+  try { guest = sessionStorage.getItem('zeta-guest') || '' } catch {}
+  if (!guest) { guest = newId(); try { sessionStorage.setItem('zeta-guest', guest) } catch {} }
+  let st = null, prev = null, me = { you: null, loggedIn: false, canJoin: false }, ticket = '', timer = null, closer = null
+  let run = 0, over = false, done = false, finale = false, pend = '', armed = 0, wild = null, wildEl = null
+  let pile = [], pileN = -1, flying = 0, mineN = -1, ready = false
+  const nodes = new Map(), holds = []
   const rect = (el) => el.getBoundingClientRect()
-  function slots(n) { return n === 2 ? ['top'] : n === 3 ? ['left', 'right'] : ['left', 'top', 'right'] }
-  function layoutSeats(you, on) {
-    const n = st.players.length, sl = slots(n), box = $('seats'); box.replaceChildren()
-    st.players.forEach((p, i) => {
-      if (i === you) return
-      const s = document.createElement('div'), rel = (i - (you ?? 0) + n) % n
-      s.id = 'seat' + i; s.className = `seat ${sl[rel - 1]}` + (on && st.turn === i ? ' turn' : '') + (p.out ? ' out' : '')
-      s.innerHTML = `<b></b><em>${p.count}</em><div class="fan"></div>`; s.firstChild.textContent = p.name
-      const fan = s.lastChild; for (let k = 0; k < Math.min(p.count, 8); k++) { const c = back(); c.style.setProperty('--r', (k - (Math.min(p.count, 8) - 1) / 2) * 7 + 'deg'); fan.append(c) }
-      box.append(s)
-    })
+  async function api(url, body) {
+    try { return await (await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'X-Zeta-Client': '1' }, body: body && JSON.stringify(body), cache: 'no-store', credentials: 'same-origin' })).json() }
+    catch { return { ok: false, code: 'NET', error: 'Koneksi bermasalah…' } }
   }
-  function layoutHand(you, mine) {
-    const h = $('hand'), cards = me.you?.hand || [], n = cards.length, W = h.clientWidth, cw = 66
-    const step = n > 1 ? Math.min(46, (W - cw - 10) / (n - 1)) : 0, x0 = (W - (cw + step * (n - 1))) / 2
-    h.replaceChildren(...cards.map((k, at) => {
-      const b = card(k, 'button'), ok = mine && (k[0] === 4 || k[0] === st.color || k[1] === st.top[1]) && (!st.drawn || at === n - 1), a = (at - (n - 1) / 2) * Math.min(5, 40 / n)
-      b.style.cssText += `;left:${x0 + step * at}px;rotate:${a}deg;translate:0 ${Math.abs(a) * 1.2 - (ok ? 16 : 0)}px;z-index:${at}`
-      b.disabled = !ok; b.classList.toggle('ok', ok)
-      b.onclick = () => { if (k[0] === 4) { wild = at; render() } else { burst(rect(b).x + 33, rect(b).y + 20, COL[k[0]], 8); send('draw', { from: at }) } }
-      return b
-    }))
+  // ---- kartu (SVG untuk simbol aksi, tanpa emoji) ----
+  const P = (d, w, k) => `<path class="k" d="${d}" fill="none" stroke="#22251f" stroke-width="${w + 3}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
+  const ICON = {
+    '⊘': () => `<svg viewBox="0 0 24 24"><circle class="k" cx="12" cy="12" r="8" fill="none" stroke="#22251f" stroke-width="6.4"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3.4"/>${P('M6.5 17.5 17.5 6.5', 3.4)}</svg>`,
+    '⇄': () => `<svg viewBox="0 0 24 24">${P('M4 8.5h14M14 4.5l4 4-4 4M20 15.5H6M10 11.5l-4 4 4 4', 3)}</svg>`,
+    '★': () => '<svg viewBox="0 0 24 24"><path d="M12 12V3a9 9 0 0 1 9 9z" fill="#b8432f"/><path d="M12 12h9a9 9 0 0 1-9 9z" fill="#3a6ea5"/><path d="M12 12v9a9 9 0 0 1-9-9z" fill="#d9a21b"/><path d="M12 12H3a9 9 0 0 1 9-9z" fill="#4f8a46"/><circle cx="12" cy="12" r="9" fill="none" stroke="#fff" stroke-width="1.4"/></svg>'
+  }
+  const glyph = (v, corner) => ICON[v] && !(v === '★' && !corner) ? ICON[v]() : v === '★' ? '' : v
+  const card = (k, tag = 'div') => {
+    const d = document.createElement(tag), v = k[1]
+    d.className = 'uc'; d.style.setProperty('--c', COL[k[0]]); d.dataset.c = k[0]; d.dataset.v = v
+    d.setAttribute('aria-label', `${k[0] === 4 ? '' : NAME[k[0]] + ' '}${VN[v] || v}`)
+    d.innerHTML = `<i class="c">${glyph(v, 1)}</i><span class="m">${glyph(v)}</span><i class="c b">${glyph(v, 1)}</i>`
+    return d
+  }
+  const back = () => { const d = document.createElement('div'); d.className = 'uc back'; return d }
+  // ---- animasi kartu terbang (busur + putar balik), memakai Web Animations ----
+  function fly({ face, from, to, ms = 520, flip, r0 = 0, r1 = 0, arc = 46, done }) {
+    if (calm()) return done?.()
+    const w = document.createElement('div'), inn = document.createElement('div')
+    w.className = 'fl3'; w.style.cssText = `left:${to.x}px;top:${to.y}px;width:${to.width}px;height:${to.height}px`
+    inn.className = 'in' + (flip ? ' flip' : ''); inn.append(face ? card(face) : back()); if (flip) inn.append(back())
+    w.append(inn); document.body.append(w)
+    const dx = from.x + from.width / 2 - to.x - to.width / 2, dy = from.y + from.height / 2 - to.y - to.height / 2, s = from.width / to.width
+    w.animate([{ transform: `translate(${dx}px,${dy}px) scale(${s}) rotate(${r0}deg)` }, { transform: `translate(${dx * .45}px,${dy * .45 - arc}px) scale(1.14) rotate(${(r0 + r1) / 2}deg)`, offset: .5 }, { transform: `rotate(${r1}deg)` }], { duration: ms, easing: 'cubic-bezier(.3,.75,.3,1)' }).onfinish = () => { w.remove(); done?.() }
+    if (flip) inn.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(180deg)' }], { duration: ms * .75, delay: ms * .12, fill: 'both', easing: 'ease-in-out' })
+  }
+  const float = (x, y, text, color) => {
+    if (calm()) return
+    const d = document.createElement('div'); d.className = 'ftxt'; d.textContent = text; d.style.cssText = `left:${x}px;top:${y}px;--c:${color}`; document.body.append(d)
+    d.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.2)', offset: .25 }, { opacity: 0, transform: 'translateY(-60px) scale(1)' }], { duration: 1100, easing: 'ease-out' }).onfinish = () => d.remove()
+  }
+  const shake = () => calm() || $('arena').animate([{ translate: '0' }, { translate: '-7px 3px' }, { translate: '6px -3px' }, { translate: '-4px 2px' }, { translate: '0' }], { duration: 400 })
+  function impact(k, col, uno, who) { // tepat saat kartu mendarat di tumpukan
+    const c = rect($('pile')), x = c.x + c.width / 2, y = c.y + c.height / 2, v = k[1], cc = COL[k[0] === 4 ? col : k[0]]
+    UnoSfx.play(); UnoFX.ring(x, y, cc); UnoFX.sparks(x, y, cc, 14)
+    if (v === '+2' || v === '+4') { shake(); UnoSfx.plus(v === '+4' ? 4 : 2); UnoFX.shards(x, y, [cc, '#f3ecd2'], 16); float(x, y - 50, v, cc); hit(who) }
+    else if (v === '⊘') { UnoSfx.skip(); float(x, y - 50, 'Lewati!', cc); hit(who) }
+    else if (v === '⇄') { UnoSfx.rev(); float(x, y - 50, 'Balik!', cc) }
+    if (k[0] === 4) { UnoSfx.wild(); UnoFX.wash(x, y, COL[col]) }
+    if (uno) setTimeout(() => { UnoSfx.uno(); float(x, y + 70, 'UNO!', '#d9a21b'); UnoFX.sparks(x, y, '#ffd45e', 22, 0, 150) }, 380)
+  }
+  const hit = (who) => { const s = $('seat' + (((who ?? 0) + st.dir + st.players.length) % st.players.length)); if (s && !calm()) { s.classList.remove('hit'); void s.offsetWidth; s.classList.add('hit') } }
+  const target = (i, you) => { const r = i === you ? rect($('hand')) : rect($('seat' + i)?.querySelector('.fan') || $('arena')); return { x: r.x + r.width / 2 - 20, y: r.y + (i === you ? 36 : 0), width: 40, height: 60 } }
+  function flyPlay(k, from, col, r, flip, onland, uno, who) {
+    const c = rect($('pile')); flying++
+    fly({ face: k, from, to: { x: c.x, y: c.y, width: 66, height: 98 }, flip, r0: flip ? -18 : 0, r1: r, done: () => { onland?.(); flying--; renderPile(); impact(k, col, uno, who) } })
+  }
+  function drawTo(i, you, deal) {
+    deal ? UnoSfx.deal() : UnoSfx.draw()
+    const d = rect($('deck')), mineHand = i === you
+    const reveal = () => { if (mineHand) holds.shift()?.classList.remove('hold') }
+    fly({ from: d, to: target(i, you), ms: deal ? 380 : 480, flip: mineHand && !deal, r1: mineHand ? 0 : 8, arc: 30, done: reveal })
   }
   function events(you) {
-    const n = st.players.length, deck = rect($('deck')), center = rect($('pile'))
-    const seatRect = (i) => (i === you || you === null && i === 0 ? rect($('hand')) : rect($('seat' + i)?.querySelector('.fan') || $('arena')))
-    if (st.plays > prev.plays && st.top) {
-      const v = st.top[1], from = seatRect(st.last), tl = $('pile').lastChild
-      tl?.classList.add('incoming'); const f = card(st.top)
-      f.style.setProperty('--rot', '0deg'); SFX.play()
-      fly(f, { x: from.x + from.width / 2 - 30, y: from.y, width: 60, height: 90 }, { x: center.x + center.width / 2 - 33, y: center.y + center.height / 2 - 49, width: 66, height: 98 }, 480, () => {
-        tl?.classList.remove('incoming'); burst(center.x + center.width / 2, center.y + center.height / 2, COL[st.top[0]] === COL[4] ? '#ffd45e' : COL[st.top[0]], 16)
-        if (v === '+2' || v === '+4') { shake(); SFX.plus() } else if (v === '⊘') SFX.skip(); else if (v === '⇄') SFX.rev()
-        if (st.top[0] === 4) { SFX.wild(); flash(COL[st.color]) }
-        if (st.players[st.last]?.count === 1) { SFX.uno(); burst(center.x + 33, center.y - 10, '#ffd45e', 20) }
-      }, 12)
+    if (!prev || st.status === 'waiting') return
+    if (prev.status === 'waiting' && st.status === 'playing') {
+      UnoSfx.shuffle(); let t = 300
+      for (let r = 0; r < 7; r++) st.players.forEach((_, i) => { setTimeout(() => drawTo(i, you, true), t); t += 85 })
+      return
+    }
+    let delay = 0
+    const played = st.plays > prev.plays && st.top
+    if (played && !(st.last === you && mineN === st.plays)) {
+      const f = target(st.last, you), r = pile.at(-1)?.r ?? 0
+      flyPlay(st.top, f, st.color, r, true, null, st.players[st.last]?.count === 1, st.last); delay = 560
     }
     st.players.forEach((p, i) => {
-      const was = prev.players[i]?.count ?? p.count, more = Math.min(p.count - was, 4)
-      for (let k = 0; k < more; k++) setTimeout(() => {
-        const to = seatRect(i), a = rect($('deck')); SFX.draw()
-        const t = { x: to.x + to.width / 2 - 20, y: to.y + (i === you ? 0 : 6), width: 40, height: 60 }
-        fly(back(), a, t, 420)
-      }, k * 160 + (st.plays > prev.plays ? 500 : 0))
+      const want = p.count - (prev.players[i]?.count ?? p.count) + (played && st.last === i ? 1 : 0)
+      for (let k = 0; k < Math.min(want, 5); k++) setTimeout(() => drawTo(i, you), delay + k * 150)
     })
-    if (st.turn !== prev.turn && st.turn === you && st.status === 'playing') setTimeout(SFX.turn, 600)
-    if (st.status === 'over' && prev.status !== 'over') { SFX.win(); if (!calm) for (let k = 0; k < 6; k++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * .4, COL[k % 4], 24), k * 220) }
+    if (st.turn !== prev.turn && st.turn === you && st.status === 'playing') setTimeout(UnoSfx.turn, delay + 300)
+  }
+  // ---- aksi pemain ----
+  async function send(type, extra) {
+    const cid = newId()
+    if (type !== 'chat') { pend = cid; setTimeout(() => { if (pend === cid) { pend = ''; render(); $('status').textContent = 'Belum diterima bot. Coba lagi.' } }, 10000) }
+    const j = await api('/api/game?a=act', { id: room, type, cid, ...extra })
+    if (!j.ok) { if (pend === cid) pend = ''; render(); $('status').textContent = j.error } else poll()
+    return j.ok
+  }
+  async function play(at, el, to) {
+    if (pend) return
+    const k = me.you.hand[at], from = rect(el), r = Math.random() * 50 - 25, col = to ?? k[0], uno = me.you.hand.length === 2
+    mineN = st.plays + 1; wild = null; el.remove(); nodes.delete(el.dataset.key); me.you.hand.splice(at, 1)
+    const was = ready; ready = false; render(); ready = was
+    flyPlay(k, from, col, r, false, () => { if (pileN < mineN) { pile.push({ k, r, n: mineN }); pile = pile.slice(-4); pileN = mineN } }, uno, me.you.i)
+    if (!(await send('draw', { from: at, ...(to != null && { to }) }))) {
+      me.you.hand.splice(at, 0, k); if (pileN === mineN) { pile.pop(); pileN = st.plays } mineN = -1; render(); UnoSfx.deny()
+    }
+  }
+  // ---- tampilan ----
+  function renderPile() { $('pile').replaceChildren(...pile.map((p, i) => { const c = card(p.k); c.style.rotate = p.r + 'deg'; if (flying && i === pile.length - 1) c.classList.add('incoming'); return c })) }
+  function layoutSeats(you, on) {
+    const n = st.players.length, sl = n === 2 ? ['top'] : n === 3 ? ['left', 'right'] : ['left', 'top', 'right'], box = $('seats'); box.replaceChildren()
+    st.players.forEach((p, i) => {
+      if (i === you) return
+      const s = document.createElement('div'), rel = (i - (you ?? 0) + n) % n, nm = document.createElement('div'), em = document.createElement('em'), fan = document.createElement('div')
+      s.id = 'seat' + i; s.className = `seat ${sl[rel - 1]}` + (on && st.turn === i ? ' turn' : '') + (p.out ? ' out' : '')
+      nm.className = 'nm'; nm.textContent = p.name; em.textContent = p.count; nm.append(em); fan.className = 'fan'
+      const m = Math.min(p.count, 8); for (let k = 0; k < m; k++) { const c = back(); c.style.setProperty('--r', (k - (m - 1) / 2) * 7 + 'deg'); fan.append(c) }
+      s.append(nm, fan); box.append(s)
+    })
+  }
+  function layoutHand(mine) {
+    const h = $('hand'), cards = me.you?.hand || [], n = cards.length, W = h.clientWidth, cw = 66
+    const step = n > 1 ? Math.min(46, (W - cw - 10) / (n - 1)) : 0, x0 = (W - (cw + step * (n - 1))) / 2, seen = {}, keep = new Set()
+    cards.forEach((k, at) => {
+      const base = k[0] + '.' + k[1], key = base + '.' + (seen[base] = (seen[base] ?? -1) + 1); keep.add(key)
+      let b = nodes.get(key)
+      if (!b) { b = card(k, 'button'); nodes.set(key, b); b.dataset.key = key; h.append(b); if (ready && !calm()) { b.classList.add('hold'); holds.push(b) } }
+      const ok = mine && !pend && (k[0] === 4 || k[0] === st.color || k[1] === st.top[1]) && (!st.drawn || at === n - 1), a = (at - (n - 1) / 2) * Math.min(5, 40 / n)
+      b.style.left = x0 + step * at + 'px'; b.style.rotate = a + 'deg'; b.style.translate = `0 ${Math.abs(a) * 1.2 - (ok ? 16 : 0)}px`; b.style.zIndex = at
+      b.disabled = !ok; b.classList.toggle('ok', ok); b.classList.toggle('dim', mine && !ok)
+      b.onclick = () => { if (k[0] === 4) { wild = at; wildEl = b; UnoSfx.pick(); render() } else play(at, b) }
+    })
+    for (const [key, b] of nodes) if (!keep.has(key)) { b.remove(); nodes.delete(key) }
+    setTimeout(() => holds.splice(0).forEach((b) => b.classList.remove('hold')), 1800)
+  }
+  function renderChat() {
+    const box = $('chat'), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40
+    box.replaceChildren(...st.chat.map((c) => { const d = document.createElement('div'), who = document.createElement('b'); if (!c.n) d.className = 'sys'; who.textContent = c.n ? c.n + ': ' : ''; d.append(who, c.t); return d }))
+    if (stick) box.scrollTop = box.scrollHeight
   }
   function render() {
-    const you = me.you?.i ?? null, on = st.status === 'playing', mine = on && st.turn === you
-    if (st.top && (!pile.length || st.plays !== (prev?.plays ?? st.plays) || !prev)) { pile.push({ k: st.top, r: Math.random() * 50 - 25 }); pile = pile.slice(-4) }
+    if (!st) return
+    const you = me.you?.i ?? null, on = st.status === 'playing', ended = st.status === 'over', mine = on && st.turn === you, alive = you !== null && !st.players[you]?.out
+    if (st.top && st.plays > pileN) { pile.push({ k: st.top, r: Math.random() * 50 - 25, n: st.plays }); pile = pile.slice(-4); pileN = st.plays }
+    if (!mine) wild = null
     $('role').textContent = you === null ? 'Menonton' : 'Kamu pemain'
-    layoutSeats(you, on); layoutHand(you, mine)
-    $('pile').replaceChildren(...pile.map((p) => { const c = card(p.k); c.style.rotate = p.r + 'deg'; return c }))
-    $('arena').style.setProperty('--now', COL[st.top ? st.color : 4])
-    $('arena').classList.toggle('rev', st.dir < 0); $('arena').classList.toggle('myturn', mine)
+    $('players').replaceChildren(...st.players.map((p, i) => {
+      const d = document.createElement('span'), dot = document.createElement('i')
+      d.className = 'chip' + (on && st.turn === i ? ' turn' : '') + (p.out ? ' out' : ''); dot.style.background = COL[i]
+      d.append(dot, `${p.name}${you === i ? ' (kamu)' : ''} · ${p.count}`); return d
+    }))
+    layoutSeats(you, on); layoutHand(mine); renderPile(); ready = true
+    const a = $('arena'); a.style.setProperty('--now', COL[st.top ? st.color : 4])
+    a.classList.toggle('rev', st.dir < 0); a.classList.toggle('myturn', mine)
     const free = ![...$('hand').children].some((b) => !b.disabled)
-    $('deck').disabled = !mine || st.drawn; $('deck').classList.toggle('blink', mine && !st.drawn && free)
+    $('deck').disabled = !mine || st.drawn || !!pend; $('deck').classList.toggle('blink', mine && !st.drawn && free && !pend)
     $('pass').classList.toggle('hide', !(mine && st.drawn)); $('pick').classList.toggle('hide', !(mine && wild !== null))
-    $('join').classList.toggle('hide', !me.canJoin)
-    $('start').classList.toggle('hide', !(st.status === 'waiting' && you === 0 && st.players.length > 1))
-    $('resign').classList.toggle('hide', you === null || st.status === 'over'); $('say').classList.toggle('hide', you === null || st.status === 'over')
-    $('status').textContent = st.status === 'over' ? st.result.text : !on ? `Menunggu pemain (${st.players.length}/4)`
+    $('join').classList.toggle('hide', !me.canJoin); $('start').classList.toggle('hide', !(st.status === 'waiting' && you === 0 && st.players.length > 1))
+    $('resign').classList.toggle('hide', !alive || ended); $('resign').textContent = on ? 'Menyerah' : you === 0 ? 'Batalkan ruang' : 'Keluar'
+    $('login').classList.toggle('hide', me.loggedIn || ended); $('say').classList.toggle('hide', you === null || ended)
+    $('status').textContent = ended ? st.result.text : !on ? `Menunggu pemain (${st.players.length}/${st.max})${st.invited ? ' — mengundang ' + st.invited : ''}`
       : (mine ? 'Giliranmu!' : `Giliran ${st.players[st.turn].name}.`) + (st.top[0] === 4 ? ` Warna: ${NAME[st.color]}` : '')
-    $('chat').replaceChildren(...st.chat.map((c) => { const d = document.createElement('div'); d.textContent = (c.n ? c.n + ': ' : '') + c.t; return d }))
+    renderChat(); ending()
+  }
+  function ending() { // layar menang / kalah (sama dengan game lain)
+    if (finale || st.status !== 'over') return
+    finale = true
+    const w = st.result.winner, kind = w === null ? 'draw' : me.you !== null && me.you !== w ? 'lose' : 'win'
+    const title = w === null ? 'Permainan berakhir' : me.you === null ? 'Kita punya pemenang' : me.you === w ? 'Kamu menang!' : 'Kamu kalah'
+    $('arena').classList.add(kind === 'win' ? 'won' : kind === 'lose' ? 'lost' : 'x')
+    if (kind === 'win') UnoFX.confetti(COL.slice(0, 4))
+    setTimeout(() => { if (done) return; kind === 'lose' ? UnoSfx.lose() : UnoSfx.win(); CaturEnd.show({ kind, title, name: w === null ? '' : 'Pemenang: ' + st.result.name, reason: st.result.text, button: 'Lihat meja' }) }, 1100)
+  }
+  function closed(j) {
+    over = done = true; document.querySelector('main').classList.add('hide'); const n = j.note
+    CaturEnd.show(n ? { kind: n.winner ? 'win' : 'draw', title: 'Sesi permainan telah selesai', name: n.winner ? 'Pemenang: ' + n.winner : 'Berakhir tanpa pemenang', reason: n.text }
+      : { kind: 'draw', title: 'Link sudah tidak valid', reason: 'Data permainan ini sudah dihapus. Buat ruang baru lewat bot.' })
   }
   async function poll() {
-    clearTimeout(timer)
-    const j = await api(`/api/game?a=state&id=${encodeURIComponent(room)}&v=${st ? st.rev : -1}&w=u${room.slice(0, 8)}`)
+    clearTimeout(timer); const mineRun = ++run
+    const j = await api(`/api/game?a=state&id=${encodeURIComponent(room)}&v=${st ? st.rev : -1}&w=${guest}`)
+    if (mineRun !== run) return
     if (j.ok) {
-      const changed = !j.same || JSON.stringify(me.you) !== JSON.stringify(j.you)
-      me = j; if (j.state) { prev = st; st = j.state }
-      if (changed && st) { render(); if (prev && st.status !== 'waiting') requestAnimationFrame(() => events(me.you?.i ?? null)) }
-    } else $('status').textContent = j.error
-    if (!['ended', 'gone'].includes(j.code) && st?.status !== 'over') timer = setTimeout(poll, j.wait || 1500)
+      if (j.viewers) { $('vcount').textContent = j.viewers.total; $('viewers').textContent = [...j.viewers.names, ...(j.viewers.guests ? [`${j.viewers.guests} tamu (belum login)`] : [])].join(', ') || 'Belum ada penonton' }
+      const changed = !j.same || JSON.stringify(me.you) !== JSON.stringify(j.you) || me.canJoin !== j.canJoin || me.loggedIn !== j.loggedIn
+      me = { you: j.you, loggedIn: j.loggedIn, canJoin: j.canJoin }
+      if (j.state) { prev = st; st = j.state; if (pend && st.ack.includes(pend)) pend = '' }
+      if (changed && st) { render(); if (j.state) requestAnimationFrame(() => events(me.you?.i ?? null)) }
+      if (j.closeIn && !closer) closer = setTimeout(poll, j.closeIn * 1000 + 1500)
+      over = st && st.status === 'over'
+    } else { $('status').textContent = j.error; if (j.code === 'ended' || j.code === 'gone') return closed(j) }
+    if (!over && !document.hidden) timer = setTimeout(poll, pend ? 350 : j.wait || 1500)
   }
-  $('deck').onclick = $('pass').onclick = () => send('roll')
-  for (const b of $('pick').children) b.onclick = () => send('draw', { from: wild, to: Number(b.dataset.c) })
-  for (const k of ['join', 'start', 'resign']) $(k).onclick = () => { if (k !== 'resign' || confirm('Yakin menyerah?')) send(k) }
-  $('snd').onclick = () => { muted = !muted; $('snd').textContent = muted ? '🔇' : '🔊' }
-  $('say').onsubmit = (e) => { e.preventDefault(); const text = $('msg').value.trim(); if (text) { $('msg').value = ''; send('chat', { text }) } }
+  // ---- tombol ----
+  $('deck').onclick = $('pass').onclick = () => { if (!pend) send('roll') }
+  for (const b of $('pick').children) b.onclick = () => { const c = Number(b.dataset.c), at = wild, el = wildEl; UnoSfx.color(c); if (at !== null && el) play(at, el, c) }
+  $('arena').onclick = (e) => { if (wild !== null && !e.target.closest('#pick')) { wild = null; render() } }
+  $('join').onclick = () => { $('status').textContent = 'Bergabung…'; send('join') }
+  $('start').onclick = () => send('start')
+  $('resign').onclick = () => { if (Date.now() - armed < 4000) return send('resign'); armed = Date.now(); $('resign').textContent = 'Tekan lagi untuk yakin' }
+  $('say').onsubmit = async (e) => { e.preventDefault(); const text = $('msg').value.trim(); if (!text) return; $('msg').value = ''; if (!(await send('chat', { text }))) $('msg').value = text }
+  $('login').onsubmit = async (e) => {
+    e.preventDefault(); $('lerr').textContent = 'Memeriksa…'
+    const j = ticket ? await api('/api/account?a=verify', { ticket, code: $('code').value }) : await api('/api/account?a=login', { email: $('email').value, password: $('pass2').value })
+    if (!j.ok) { if (j.code === 'expired') { ticket = ''; $('code').classList.add('hide') } $('lerr').textContent = j.error; return }
+    if (j.needCode) { ticket = j.ticket; $('code').classList.remove('hide'); $('lerr').textContent = 'Kode dikirim ke ' + j.email; return }
+    ticket = ''; $('pass2').value = ''; $('lerr').textContent = ''; over = false; poll()
+  }
+  const icon = () => { $('mute').textContent = UnoSfx.muted ? '🔇' : '🔊' }
+  $('mute').onclick = () => { UnoSfx.toggle(); icon() }; icon()
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !over) poll() })
   addEventListener('resize', () => st && render())
   poll()
 })()
