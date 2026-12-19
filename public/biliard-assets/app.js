@@ -94,7 +94,7 @@
     if (on && mine && lastTurn !== st.shot?.seq && started && !busy) { lastTurn = st.shot?.seq ?? 0; SFX.turn(); if (st.hand) FX.text(innerWidth / 2, 130, 'Bola di tangan', '#ffd45e') }
   }
   function ending() { // layar akhir: satu sumber hasil (verdict) untuk animasi, suara, dan tulisan
-    if (finale || st.status !== 'over') return
+    if (finale || st.status !== 'over' || B.busy()) return
     finale = true
     const v = CaturEnd.verdict({ result: st.result, you: seat, names: st.players.map((p) => p.name) }), k = v.kind
     $('felt').classList.add(k === 'win' ? 'won' : k === 'lose' ? 'lost' : 'x')
