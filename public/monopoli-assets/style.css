@@ -159,11 +159,9 @@
 @media (prefers-reduced-motion: reduce) { #cpic svg, #flip.open .front::after { animation: none } }
 
 /* dadu: gaya sama dengan Ludo — kubus miring di atas meja kain hijau, dilempar & memantul */
-.mtray { position: relative; width: min(210px, 86%); height: 98px; flex: none; perspective: 420px; display: grid; grid-auto-flow: column; justify-content: center; align-items: center; gap: 30px; padding-top: 6px; border: 5px solid #5a371f; border-radius: 6px; box-shadow: 0 0 0 1px #b8975a, 0 6px 14px #0007; overflow: hidden;
-  background: radial-gradient(ellipse at 50% 45%, #3f7a52, #2a5a3b 55%, #173826) }
-.mtray::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(92deg, #ffffff08 0 2px, #0000 2px 7px), radial-gradient(ellipse at 50% 50%, #0000 55%, #0007) }
+.mtray { position: relative; width: min(210px, 86%); height: 98px; flex: none; perspective: 420px; display: grid; grid-auto-flow: column; justify-content: center; align-items: center; gap: 30px; padding-top: 6px }
 .mdie { position: relative; width: 46px; height: 46px; margin-top: 8px }
-.mshade { position: absolute; left: 50%; bottom: -16px; width: 52px; height: 12px; margin-left: -26px; border-radius: 50%; background: radial-gradient(#000c, #0000 70%); opacity: .5 }
+.mshade { position: absolute; left: 50%; bottom: -16px; width: 52px; height: 12px; margin-left: -26px; border-radius: 50%; background: radial-gradient(#0009, #0000 70%); opacity: .5 }
 .mtilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(-26deg) }
 .mcube { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform }
 .mface { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; padding: 6px; border-radius: 9px; backface-visibility: hidden;
