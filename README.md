@@ -3,7 +3,14 @@
 Satu project untuk bot WhatsApp: **kirim email** (`/api/email`), **daftar / login akun, ganti password & email** (`/api/verify`) dan **website pengaturan** profile / welcome.
 Semua pakai **satu APIKEY** dan **tanpa environment variable** — isi `config.js`.
 
-## 🎱 Biliard (8-ball) — baru
+## ⚽ Football — baru
+- Halaman `/football` (juga `/football/apa-saja`). Game 2D pandangan samping bergaya stik, **dimainkan di browser** (tanpa room/bot, tanpa login), jadi tidak memakai kuota database.
+- Mode: Pertandingan Cepat (3 lawan 3 vs komputer), Turnamen (semifinal + final, seri → adu penalti), Adu Penalti, 2 Pemain (satu layar).
+- **Selalu landscape** di semua perangkat: HP yang dipegang berdiri otomatis diputar lewat CSS, tombol layar penuh mengunci orientasi di Android.
+- Kontrol: sentuh (pad kiri + tombol lompat/tendang), keyboard (`A D W F`/Spasi, panah + Enter untuk pemain 2, `P` jeda), mouse untuk membidik penalti.
+- File: `public/football.html`, `public/football-assets/` (`game.js` mesin, `art.js` gambar, `sfx.js` suara Web Audio, `fx.js` efek, `app.js` UI/kontrol, `style.css`). Semua suara & efek dibuat dengan kode, tanpa file gambar/audio.
+
+## 🎱 Biliard (8-ball)
 - Halaman `/biliard/<id>`, game `biliard` di `lib/rooms.js`. Bot membuat ruang seperti game lain: `POST /api/game { action:'open', game:'biliard', number, name, mode:'public'|'teman'|'bot', level:'mudah'|'sedang'|'susah', invite }` → `{ path }`.
 - 2 pemain atau lawan bot. Server yang menghitung fisika & aturan (`lib/games/billiard-physics.js`, `lib/games/biliard.js`); browser hanya mengirim arah, daya, dan spin lalu memutar ulang animasinya.
 - Aturan: meja terbuka sampai ada bola masuk sah, foul (bola putih masuk / tidak kena bola / kena bola lawan atau 8 lebih dulu / tidak ada yang kena bantalan) = lawan boleh menaruh bola putih di mana saja, bola 8 masuk terlalu cepat atau saat foul = kalah. Batas waktu 90 detik per giliran.

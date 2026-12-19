@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0b0b0c"><title>Football</title>
+<link rel="stylesheet" href="/game-theme.css?v=1"><link rel="stylesheet" href="/game-icons.css?v=1"><link rel="stylesheet" href="/football-assets/style.css?v=1">
+<script src="/game-icons.js?v=1"></script><script src="/game-assets/loader.js?v=4"></script></head>
+<body>
+<div id="stage">
+  <div id="box"><canvas id="cv" aria-label="Lapangan sepak bola"></canvas></div>
+
+  <div id="hud" class="hide">
+    <div id="sb" aria-live="polite">
+      <div class="tm t0"><i></i><span id="n0">Elang</span></div>
+      <b id="s0">0</b><span id="clk">0'</span><b id="s1">0</b>
+      <div class="tm t1"><span id="n1">Banteng</span><i></i></div>
+    </div>
+    <div id="marks" class="hide"><div id="m0"></div><div id="m1"></div></div>
+    <div id="tl"><button id="bpause" class="ib" type="button" aria-label="Jeda"></button></div>
+    <div id="tr"><button id="bmute" class="ib" type="button" aria-label="Suara"></button><button id="bfs" class="ib" type="button" aria-label="Layar penuh"></button></div>
+    <div id="toast" class="hide"></div>
+  </div>
+
+  <div id="pad" class="hide">
+    <div class="dp" data-p="0"><span class="l"></span><span class="r"></span></div>
+    <button class="pb bj" data-p="0" type="button" aria-label="Lompat"></button>
+    <button class="pb bk" data-p="0" type="button" aria-label="Tendang"></button>
+    <div class="dp" data-p="1"><span class="l"></span><span class="r"></span></div>
+    <button class="pb bj" data-p="1" type="button" aria-label="Lompat pemain 2"></button>
+    <button class="pb bk" data-p="1" type="button" aria-label="Tendang pemain 2"></button>
+  </div>
+
+  <div id="menu" class="ov">
+    <div class="card2 menu">
+      <header><h1><i class="gi" data-gi="ball"></i>Football</h1><span class="sp"></span><button id="mmute" class="ib" type="button" aria-label="Suara"></button><button id="mfs" class="ib" type="button" aria-label="Layar penuh"></button></header>
+      <p class="lead">Sepak bola 2D bergaya stik. Mainkan satu layar, di HP maupun komputer.</p>
+      <div class="cols">
+        <div class="modes">
+          <button class="mode pri" data-mode="quick" type="button"><b>Pertandingan Cepat</b><small>Lawan komputer, 3 lawan 3</small></button>
+          <button class="mode" data-mode="tourn" type="button"><b>Turnamen</b><small>Semifinal lalu final</small></button>
+          <button class="mode" data-mode="pen" type="button"><b>Adu Penalti</b><small>Menendang dan menepis</small></button>
+          <button class="mode" data-mode="two" type="button"><b>2 Pemain</b><small>Berdua di satu layar</small></button>
+        </div>
+        <div class="opts">
+          <div class="opt"><label>Tim kamu</label><div id="teams" class="teams"></div></div>
+          <div class="opt"><label>Level komputer</label><div class="seg" id="lvl"><button data-v="mudah" type="button">Mudah</button><button data-v="sedang" type="button">Sedang</button><button data-v="susah" type="button">Susah</button></div></div>
+          <div class="opt"><label>Lama main</label><div class="seg" id="dur"><button data-v="60" type="button">Singkat</button><button data-v="90" type="button">Normal</button><button data-v="150" type="button">Panjang</button></div></div>
+          <p class="keys" id="keys"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="intro" class="ov hide"><div class="card2 intro"><small id="istage"></small>
+    <div class="vs"><div class="side"><i id="ib0"></i><b id="in0"></b><small id="ir0"></small></div><span>lawan</span><div class="side"><i id="ib1"></i><b id="in1"></b><small id="ir1"></small></div></div>
+    <p id="ihint"></p><div class="row"><button id="igo" class="pri" type="button">Mulai</button><button id="iback" type="button">Kembali</button></div></div></div>
+
+  <div id="pause" class="ov hide"><div class="card2 small"><h2>Jeda</h2><div class="col"><button id="pres" class="pri" type="button">Lanjutkan</button><button id="prst" type="button">Ulangi</button><button id="pmenu" type="button">Menu utama</button></div></div></div>
+
+  <div id="res" class="ov hide"><canvas id="conf" aria-hidden="true"></canvas><div class="card2 result"><div id="trophy"></div><h2 id="rt"></h2><div class="score"><span id="rn0"></span><b id="rs"></b><span id="rn1"></span></div><p id="rsub"></p><div class="row"><button id="rnext" class="pri" type="button">Main lagi</button><button id="rmenu" type="button">Menu</button></div></div></div>
+</div>
+<script src="/football-assets/game.js?v=1"></script><script src="/football-assets/sfx.js?v=1"></script><script src="/football-assets/fx.js?v=1"></script><script src="/football-assets/art.js?v=1"></script><script src="/football-assets/app.js?v=1"></script>
+</body></html>

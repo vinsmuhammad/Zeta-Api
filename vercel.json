@@ -9,6 +9,14 @@
   },
   "rewrites": [
     {
+      "source": "/football",
+      "destination": "/football.html"
+    },
+    {
+      "source": "/football/:t",
+      "destination": "/football.html"
+    },
+    {
       "source": "/biliard/:t",
       "destination": "/biliard.html"
     },
@@ -92,7 +100,7 @@
       ]
     },
     {
-      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga|monopoli|uno|biliard)/(.*)",
+      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga|monopoli|uno|biliard|football)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
