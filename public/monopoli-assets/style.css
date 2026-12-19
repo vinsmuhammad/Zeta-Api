@@ -47,7 +47,7 @@
 .info:empty { display: none }
 .pawn { width: 5.2cqw; border: 0; border-radius: 0; background: none; box-shadow: none }
 .pawn svg { width: 100%; height: 100%; fill: var(--c); stroke: #fff; stroke-width: 2; paint-order: stroke; filter: drop-shadow(0 2px 2px #000a) }
-#mute svg { width: 18px; height: 18px; vertical-align: middle; fill: currentColor }
+
 
 /* v3: tema kayu & perkamen; kalahkan "#field svg" milik ular tangga */
 #field .ico svg { width: 4.4cqw; height: 4.4cqw } #field .corner .ico svg { width: 7cqw; height: 7cqw } #field .deck svg { width: 6cqw; height: 6cqw } #field .pic svg { width: 11cqw; height: 11cqw }

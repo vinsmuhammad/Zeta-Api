@@ -17,12 +17,31 @@ window.GIcon = (() => {
     dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="8.5" r="1.3"/><circle cx="15.5" cy="8.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="8.5" cy="15.5" r="1.3"/><circle cx="15.5" cy="15.5" r="1.3"/></g>',
     ball: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.6"/><path d="M6.4 8.2a7 7 0 0 1 3-2.4"/>',
     cards: '<rect x="6.5" y="3.5" width="11" height="17" rx="2.6"/><ellipse cx="12" cy="12" rx="2.8" ry="5.4" transform="rotate(32 12 12)"/>',
+    // pesan sistem di chat
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    door: '<path d="M6 20V5.5A1.5 1.5 0 0 1 7.5 4h9A1.5 1.5 0 0 1 18 5.5V20"/><path d="M4 20h16"/><circle cx="14.6" cy="12.5" r=".7"/>',
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
+    warn: '<path d="M12 4 3 19.5h18z"/><path d="M12 10v4.5M12 17v.2"/>',
+    swap: '<path d="M4 9h13l-3.5-3.5M20 15H7l3.5 3.5"/>',
+    bot: '<rect x="5" y="8" width="14" height="10.5" rx="3"/><path d="M12 8V4.5"/><circle cx="9.3" cy="13" r=".8"/><circle cx="14.7" cy="13" r=".8"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
     house: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>'
+  }
+  // emoji di awal pesan sistem (dibuat server) -> ikon buatan sendiri; emoji lain dibuang. Pesan pemain tidak disentuh.
+  const SYS = { '🎲': 'dice', '🚪': 'door', '⏱': 'clock', '⏳': 'clock', '🎯': 'target', '🎱': 'ball', '⚠': 'warn', '🤝': 'swap', '🤖': 'bot', '➕': 'plus', '⚔': 'play' }
+  const EMO = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu
+  const sys = (text) => {
+    const t = String(text ?? ''), m = t.match(/^\s*(\p{Extended_Pictographic})\uFE0F?\s*/u), out = []
+    const name = m && SYS[m[1]]
+    if (name) { const i = document.createElement('i'); i.className = 'gi'; i.innerHTML = html(name); out.push(i) }
+    out.push(t.slice(m ? m[0].length : 0).replace(EMO, '').replace(/\s+([,.!?])/g, '$1').trim())
+    return out
   }
   const html = (name) => wrap(ICON[name] || '')
   const mute = (muted) => html(muted ? 'off' : 'on')
   // isi semua <i class="gi" data-gi="nama">
   const fill = (root = document) => root.querySelectorAll('[data-gi]').forEach((el) => { if (!el.firstChild) el.innerHTML = html(el.dataset.gi) })
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => fill()); else fill()
-  return { html, mute, fill }
+  return { html, mute, fill, sys }
 })()

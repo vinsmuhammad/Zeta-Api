@@ -148,10 +148,8 @@
     check = now
   }).observe(status, { childList: true, characterData: true, subtree: true })
   // tombol suara nyala / mati
-  const btn = document.createElement('button')
-  btn.type = 'button'
-  const label = () => { btn.textContent = muted ? 'Suara: mati' : 'Suara: nyala'; btn.setAttribute('aria-pressed', String(!muted)) }
+  const btn = document.getElementById('mute')
+  const label = () => { btn.innerHTML = GIcon.mute(muted); btn.setAttribute('aria-pressed', String(!muted)) }
   btn.onclick = () => { muted = !muted; try { localStorage.setItem('catur-mute', muted ? '1' : '0') } catch {} label(); if (!muted) { unlock(); setTimeout(() => chime([660, 990]), 60) } }
   label()
-  document.querySelector('header').insertBefore(btn, document.getElementById('role'))
 })()

@@ -138,7 +138,7 @@
   }
   function renderChat() {
     const box = $('chat'), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40
-    box.replaceChildren(...st.chat.map((c) => { const d = document.createElement('div'), who = document.createElement('b'); if (!c.n) d.className = 'sys'; who.textContent = c.n ? c.n + ': ' : ''; d.append(who, c.t); return d }))
+    box.replaceChildren(...st.chat.map((c) => { const d = document.createElement('div'), who = document.createElement('b'); if (!c.n) d.className = 'sys'; who.textContent = c.n ? c.n + ': ' : ''; d.append(who, ...(c.n ? [c.t] : GIcon.sys(c.t))); return d }))
     if (stick) box.scrollTop = box.scrollHeight
   }
   function render() {
@@ -208,7 +208,7 @@
     if (j.needCode) { ticket = j.ticket; $('code').classList.remove('hide'); $('lerr').textContent = 'Kode dikirim ke ' + j.email; return }
     ticket = ''; $('pass2').value = ''; $('lerr').textContent = ''; over = false; poll()
   }
-  const icon = () => { $('mute').textContent = UnoSfx.muted ? '🔇' : '🔊' }
+  const icon = () => { $('mute').innerHTML = GIcon.mute(UnoSfx.muted) }
   $('mute').onclick = () => { UnoSfx.toggle(); icon() }; icon()
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !over) poll() })
   addEventListener('resize', () => st && render())

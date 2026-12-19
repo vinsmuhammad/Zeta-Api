@@ -66,7 +66,7 @@
       const d = document.createElement('div'), who = document.createElement('b')
       if (!c.n) d.className = 'sys'
       who.textContent = c.n ? c.n + ': ' : ''
-      d.append(who, c.t)
+      d.append(who, ...(c.n ? [c.t] : GIcon.sys(c.t)))
       return d
     }))
     if (stick) box.scrollTop = box.scrollHeight
@@ -143,7 +143,7 @@
     if (!j.ok) { if (pend === cid) pend = ''; render(); $('status').textContent = j.error } else poll()
     return j.ok
   }
-  const muteIcon = () => { $('mute').textContent = UTSfx.muted ? '🔇' : '🔊' }
+  const muteIcon = () => { $('mute').innerHTML = GIcon.mute(UTSfx.muted) }
   $('mute').onclick = () => { UTSfx.toggle(); muteIcon() }
   muteIcon()
   $('roll').onclick = () => { if (!pend) { send('roll'); $('roll').disabled = true } }
