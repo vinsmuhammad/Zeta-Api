@@ -245,8 +245,7 @@
       d.className = !c.n && !mine ? 'sys' : mine ? (c.failed ? 'fail' : 'wait') : ''
       const who = document.createElement('b')
       who.textContent = mine ? 'Kamu: ' : c.n ? c.n + ': ' : ''
-      const wait = mine && !c.failed ? (() => { const i = document.createElement('i'); i.className = 'gi'; i.innerHTML = GIcon.html('clock'); return i })() : ''
-      d.replaceChildren(...[who, ...(c.n || mine ? [c.t + (mine && c.failed ? ' (gagal, ketuk untuk ulangi)' : '')] : GIcon.sys(c.t)), wait].filter(Boolean))
+      d.replaceChildren(who, c.t + (mine ? (c.failed ? ' (gagal, ketuk untuk ulangi)' : ' 🕓') : ''))
       d.onclick = c.failed ? () => sendChat(c) : null
       return d
     })

@@ -58,7 +58,7 @@
   }
   function renderChat() {
     const box = $('chat'), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40
-    box.replaceChildren(...st.chat.map((c) => { const d = document.createElement('div'), who = document.createElement('b'); if (!c.n) d.className = 'sys'; who.textContent = c.n ? c.n + ': ' : ''; d.append(who, ...(c.n ? [c.t] : GIcon.sys(c.t))); return d }))
+    box.replaceChildren(...st.chat.map((c) => { const d = document.createElement('div'), who = document.createElement('b'); if (!c.n) d.className = 'sys'; who.textContent = c.n ? c.n + ': ' : ''; d.append(who, c.t); return d }))
     if (stick) box.scrollTop = box.scrollHeight
   }
 
@@ -214,7 +214,7 @@
   $('ff').onclick = () => { B.setSpeed(3); $('ff').classList.add('hide') }
 
   // ---------- tombol ----------
-  const icon = () => { $('mute').innerHTML = GIcon.mute(SFX.muted) }
+  const icon = () => { $('mute').textContent = SFX.muted ? '🔇' : '🔊' }
   $('mute').onclick = () => { SFX.toggle(); icon() }; icon()
   $('join').onclick = () => { $('status').textContent = 'Bergabung…'; send('join') }
   $('start').onclick = () => send('start')
