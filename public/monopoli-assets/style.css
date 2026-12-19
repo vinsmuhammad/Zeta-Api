@@ -157,3 +157,19 @@
 .amt { display: block; margin-top: 4px; padding: 1px 12px; border-radius: 99px; color: #fff; font-size: 20px; border: 2px solid #0004; text-shadow: 0 2px 0 #0004 }
 .amt.pos { background: linear-gradient(#35c46a, #168a45) } .amt.neg { background: linear-gradient(#ee5a5a, #b31d25) }
 @media (prefers-reduced-motion: reduce) { #cpic svg, #flip.open .front::after { animation: none } }
+
+/* dadu: gaya sama dengan Ludo — kubus miring di atas meja kain hijau, dilempar & memantul */
+.mtray { position: relative; width: min(210px, 86%); height: 98px; flex: none; perspective: 420px; display: grid; grid-auto-flow: column; justify-content: center; align-items: center; gap: 30px; padding-top: 6px; border: 5px solid #5a371f; border-radius: 6px; box-shadow: 0 0 0 1px #b8975a, 0 6px 14px #0007; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, #3f7a52, #2a5a3b 55%, #173826) }
+.mtray::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(92deg, #ffffff08 0 2px, #0000 2px 7px), radial-gradient(ellipse at 50% 50%, #0000 55%, #0007) }
+.mdie { position: relative; width: 46px; height: 46px; margin-top: 8px }
+.mshade { position: absolute; left: 50%; bottom: -16px; width: 52px; height: 12px; margin-left: -26px; border-radius: 50%; background: radial-gradient(#000c, #0000 70%); opacity: .5 }
+.mtilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(-26deg) }
+.mcube { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform }
+.mface { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; padding: 6px; border-radius: 9px; backface-visibility: hidden;
+  background: linear-gradient(145deg, #fffaf0, #eadfbd 70%, #d6c79b); box-shadow: inset 0 0 0 2px #b9975a, inset 0 0 7px #8a6c3a88 }
+.mpip { width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4a4a44, #22251f 70%); box-shadow: inset 0 1px 2px #000a, 0 1px 0 #fff9 }
+.mpip.big { width: 14px; height: 14px; background: radial-gradient(circle at 35% 30%, #ff9a8a, #d3232a 65%); box-shadow: inset 0 -2px 3px #0005, 0 1px 0 #fff9 }
+.mf1 { transform: translateZ(23px) } .mf6 { transform: rotateY(180deg) translateZ(23px) }
+.mf3 { transform: rotateY(90deg) translateZ(23px) } .mf4 { transform: rotateY(-90deg) translateZ(23px) }
+.mf2 { transform: rotateX(90deg) translateZ(23px) } .mf5 { transform: rotateX(-90deg) translateZ(23px) }

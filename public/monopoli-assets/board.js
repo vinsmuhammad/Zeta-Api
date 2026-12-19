@@ -37,7 +37,7 @@ window.MPBoard = (() => {
   const rc = (n) => n <= 10 ? [11, 11 - n] : n <= 20 ? [21 - n, 1] : n <= 30 ? [1, n - 19] : [n - 29, 11]
   const mid = (c) => (c === 1 ? .75 : c === 11 ? 11.25 : c) / 12 * 100 + '%'
   let grid, info, tiles, st, you, sel = null, onBuild
-  const cells = [], pawns = [], dice = [], spins = [0, 0]
+  const cells = [], pawns = [], dice = []
 
   function build(field, list, build) {
     tiles = list; onBuild = build
@@ -59,11 +59,11 @@ window.MPBoard = (() => {
     el('deck chance', center).innerHTML = ICON.chance + '<span>Kesempatan</span>'
     el('title', center, 'MONOPOLI')
     el('deck chest', center).innerHTML = ICON.chest + '<span>Dana Umum</span>'
-    const tray = el('tray', center)
+    const tray = el('mtray', center)
     for (let k = 0; k < 2; k++) {
-      const die = el('die', tray), cube = el('cube', die)
-      PIPS.forEach((pips, f) => { const face = el(`face f${f + 1}`, cube); pips.forEach((p) => { el('pip', face).style.gridArea = `${Math.ceil(p / 3)}/${(p - 1) % 3 + 1}` }) })
-      dice.push(cube)
+      const wrap = el('mdie', tray), shade = el('mshade', wrap), tilt = el('mtilt', wrap), cube = el('mcube', tilt)
+      PIPS.forEach((pips, f) => { const face = el(`mface mf${f + 1}`, cube); pips.forEach((p) => { el(f === 0 ? 'mpip big' : 'mpip', face).style.gridArea = `${Math.ceil(p / 3)}/${(p - 1) % 3 + 1}` }) })
+      dice.push({ wrap, cube, shade })
     }
     info = el('info'); field.after(info)
     COLORS.forEach((color, i) => { const p = el('pawn hide', grid); p.innerHTML = svg(`<defs><radialGradient id="pg${i}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="${color}"/><stop offset="1" stop-color="#1d120a"/></radialGradient></defs><ellipse cx="12" cy="21.500" rx="9" ry="2.500" fill="#0005"/><path d="M9.500 9h5c0 5 1.500 8 4.500 10v3H5v-3c3-2 4.500-5 4.500-10z" fill="url(#pg${i})" stroke="#1d120a"/><circle cx="12" cy="6.500" r="5" fill="url(#pg${i})" stroke="#1d120a"/>`); p.style.setProperty('--c', color); pawns[i] = p })
@@ -113,12 +113,36 @@ window.MPBoard = (() => {
     }
     detail()
   }
-  function face(values, spin) {
-    values.forEach((v, k) => {
-      if (spin) spins[k] += 720 + k * 360
-      const [x, y] = TURN[v - 1]
-      dice[k].style.transform = `rotateX(${x + spins[k]}deg) rotateY(${y + spins[k]}deg)`
-    })
+  const rnd = (a, b) => a + Math.random() * (b - a)
+  const tf = (x, y) => `rotateX(${x}deg) rotateY(${y}deg)`
+  function face(values) { values.forEach((v, k) => { if (dice[k]) dice[k].cube.style.transform = tf(...TURN[v - 1]) }) }
+  /** dadu dilempar ke atas, berputar, jatuh, memantul dua kali, lalu berhenti di angka dari server */
+  async function throwDice(values) {
+    if (calm) return face(values)
+    const T = 1050
+    await Promise.all(values.map(async (v, k) => {
+      const d = dice[k]; if (!d) return
+      const [fx, fy] = TURN[v - 1], dir = () => (Math.random() < .5 ? -1 : 1)
+      const sx = fx + 360 * (2 + ((Math.random() * 2) | 0)) * dir(), sy = fy + 360 * (2 + ((Math.random() * 3) | 0)) * dir(), dx = rnd(-22, 22) + (k ? 14 : -14)
+      await sleep(k * 90)
+      const a = d.wrap.animate([
+        { transform: 'translate(0,0) scale(1)', easing: 'cubic-bezier(.2,.7,.3,1)' },
+        { transform: `translate(${dx * .5}px,-74px) scale(1.14)`, offset: .27, easing: 'cubic-bezier(.6,0,.9,.4)' },
+        { transform: `translate(${dx}px,0) scale(1)`, offset: .54, easing: 'cubic-bezier(.2,.7,.3,1)' },
+        { transform: `translate(${dx * .6}px,-26px)`, offset: .68, easing: 'cubic-bezier(.6,0,.9,.4)' },
+        { transform: `translate(${dx * .3}px,0)`, offset: .8, easing: 'cubic-bezier(.2,.7,.3,1)' },
+        { transform: `translate(${dx * .1}px,-8px)`, offset: .9, easing: 'cubic-bezier(.6,0,.9,.4)' },
+        { transform: 'translate(0,0)' }
+      ], { duration: T, fill: 'forwards' })
+      d.cube.animate([{ transform: tf(sx, sy) }, { transform: tf(fx, fy) }], { duration: T * .8, easing: 'cubic-bezier(.25,.6,.35,1)', fill: 'forwards' })
+      d.shade.animate([
+        { scale: '1', opacity: .5 }, { scale: '.5', opacity: .18, offset: .27 }, { scale: '1', opacity: .5, offset: .54 },
+        { scale: '.75', opacity: .32, offset: .68 }, { scale: '1', opacity: .5, offset: .8 }, { scale: '.9', opacity: .42, offset: .9 }, { scale: '1', opacity: .5 }
+      ], { duration: T, fill: 'forwards' })
+      await new Promise((r) => setTimeout(r, T + 30))
+      face(values)
+      a.cancel(); d.wrap.style.transform = ''; d.cube.getAnimations().forEach((x) => x.cancel()); d.shade.getAnimations().forEach((x) => x.cancel())
+    }))
   }
   function float(n, text, color) {
     const [row, col] = rc(n), f = el('float', grid, text)
@@ -137,8 +161,8 @@ window.MPBoard = (() => {
   async function play(ev) {
     const i = ev.player
     if (ev.dice) {
-      S.shake(); face(ev.dice, true)
-      await sleep(900); S.clack(); setTimeout(() => S.clack(.6), 90)
+      S.shake(); setTimeout(() => S.clack(), 570); setTimeout(() => S.clack(.6), 880); setTimeout(() => S.clack(.4), 1030)
+      await throwDice(ev.dice)
       if (ev.dice[0] === ev.dice[1]) S.six()
     }
     for (let k = 0; k < ev.path.length; k++) {
