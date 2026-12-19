@@ -245,7 +245,8 @@
       d.className = !c.n && !mine ? 'sys' : mine ? (c.failed ? 'fail' : 'wait') : ''
       const who = document.createElement('b')
       who.textContent = mine ? 'Kamu: ' : c.n ? c.n + ': ' : ''
-      d.replaceChildren(who, c.t + (mine ? (c.failed ? ' (gagal, ketuk untuk ulangi)' : ' 🕓') : ''))
+      const clk = document.createElement('i'); clk.className = 'gi'; clk.innerHTML = GIcon.html('clock')
+      d.replaceChildren(who, ...(mine ? [c.t + (c.failed ? ' (gagal, ketuk untuk ulangi)' : ' '), ...(c.failed ? [] : [clk])] : c.n ? [c.t] : GIcon.sys(c.t)))
       d.onclick = c.failed ? () => sendChat(c) : null
       return d
     })
