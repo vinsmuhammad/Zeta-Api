@@ -81,7 +81,7 @@
       const d = document.createElement('span'), dot = document.createElement('i')
       d.className = 'chip' + (playing && st.turn === i ? ' turn' : '') + (p.out ? ' out' : '')
       dot.style.background = COLORS[i]
-      d.append(dot, `${p.name}${you === i ? ' (kamu)' : ''} · ${busy ? '…' : p.pos || 'start'}`)
+      d.append(dot, `${p.name}${you === i ? ' (kamu)' : ''} · ${busy ? '…' : p.pos > 1 ? p.pos : 'start'}`)
       return d
     }))
     $('role').textContent = you === null ? 'Menonton' : 'Kamu pemain'
