@@ -125,13 +125,14 @@ window.MPBoard = (() => {
       const [fx, fy] = TURN[v - 1], dir = () => (Math.random() < .5 ? -1 : 1)
       const sx = fx + 360 * (2 + ((Math.random() * 2) | 0)) * dir(), sy = fy + 360 * (2 + ((Math.random() * 3) | 0)) * dir(), dx = rnd(-22, 22) + (k ? 14 : -14)
       await sleep(k * 90)
+      const u = d.wrap.offsetWidth / 46
       const a = d.wrap.animate([
         { transform: 'translate(0,0) scale(1)', easing: 'cubic-bezier(.2,.7,.3,1)' },
-        { transform: `translate(${dx * .5}px,-74px) scale(1.14)`, offset: .27, easing: 'cubic-bezier(.6,0,.9,.4)' },
-        { transform: `translate(${dx}px,0) scale(1)`, offset: .54, easing: 'cubic-bezier(.2,.7,.3,1)' },
-        { transform: `translate(${dx * .6}px,-26px)`, offset: .68, easing: 'cubic-bezier(.6,0,.9,.4)' },
-        { transform: `translate(${dx * .3}px,0)`, offset: .8, easing: 'cubic-bezier(.2,.7,.3,1)' },
-        { transform: `translate(${dx * .1}px,-8px)`, offset: .9, easing: 'cubic-bezier(.6,0,.9,.4)' },
+        { transform: `translate(${dx * .5 * u}px,${-56 * u}px) scale(1.14)`, offset: .27, easing: 'cubic-bezier(.6,0,.9,.4)' },
+        { transform: `translate(${dx * u}px,0) scale(1)`, offset: .54, easing: 'cubic-bezier(.2,.7,.3,1)' },
+        { transform: `translate(${dx * .6 * u}px,${-20 * u}px)`, offset: .68, easing: 'cubic-bezier(.6,0,.9,.4)' },
+        { transform: `translate(${dx * .3 * u}px,0)`, offset: .8, easing: 'cubic-bezier(.2,.7,.3,1)' },
+        { transform: `translate(${dx * .1 * u}px,${-6 * u}px)`, offset: .9, easing: 'cubic-bezier(.6,0,.9,.4)' },
         { transform: 'translate(0,0)' }
       ], { duration: T, fill: 'forwards' })
       d.cube.animate([{ transform: tf(sx, sy) }, { transform: tf(fx, fy) }], { duration: T * .8, easing: 'cubic-bezier(.25,.6,.35,1)', fill: 'forwards' })

@@ -158,16 +158,21 @@
 .amt.pos { background: linear-gradient(#35c46a, #168a45) } .amt.neg { background: linear-gradient(#ee5a5a, #b31d25) }
 @media (prefers-reduced-motion: reduce) { #cpic svg, #flip.open .front::after { animation: none } }
 
-/* dadu: gaya sama dengan Ludo — kubus miring di atas meja kain hijau, dilempar & memantul */
-.mtray { position: relative; width: min(210px, 86%); height: 98px; flex: none; perspective: 420px; display: grid; grid-auto-flow: column; justify-content: center; align-items: center; gap: 30px; padding-top: 6px }
-.mdie { position: relative; width: 46px; height: 46px; margin-top: 8px }
-.mshade { position: absolute; left: 50%; bottom: -16px; width: 52px; height: 12px; margin-left: -26px; border-radius: 50%; background: radial-gradient(#0009, #0000 70%); opacity: .5 }
+/* dadu: gaya sama dengan Ludo — kubus miring, dilempar & memantul. Ukuran ikut lebar papan (cqw) supaya tidak menabrak isi tengah */
+.center { display: grid; grid-template: 'c k' auto 'tt tt' auto 'd d' auto / 1fr 1fr; align-content: space-evenly; justify-items: center; align-items: center; row-gap: 2cqw; padding: 3cqw 2cqw }
+.center .deck { width: 19cqw; margin: 0; align-self: center; z-index: 1 }
+.center .deck.chance { grid-area: c; rotate: -7deg } .center .deck.chest { grid-area: k; rotate: 7deg }
+.center .deck.blink { z-index: 6 }
+.center .title { grid-area: tt; font-size: 7.5cqw; rotate: -4deg; margin: 1.5cqw 0; z-index: 2 }
+.mtray { --d: 11cqw; grid-area: d; position: relative; z-index: 5; display: flex; justify-content: center; align-items: center; gap: 8cqw; height: calc(var(--d) * 1.9); perspective: 420px }
+.mdie { position: relative; width: var(--d); height: var(--d); margin-top: calc(var(--d) * .3) }
+.mshade { position: absolute; left: 50%; bottom: calc(var(--d) * -.34); width: calc(var(--d) * 1.1); height: calc(var(--d) * .26); margin-left: calc(var(--d) * -.55); border-radius: 50%; background: radial-gradient(#0009, #0000 70%); opacity: .5 }
 .mtilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(-26deg) }
 .mcube { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform }
-.mface { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; padding: 6px; border-radius: 9px; backface-visibility: hidden;
+.mface { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; padding: 13%; border-radius: 20%; backface-visibility: hidden;
   background: linear-gradient(145deg, #fffaf0, #eadfbd 70%, #d6c79b); box-shadow: inset 0 0 0 2px #b9975a, inset 0 0 7px #8a6c3a88 }
-.mpip { width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4a4a44, #22251f 70%); box-shadow: inset 0 1px 2px #000a, 0 1px 0 #fff9 }
-.mpip.big { width: 14px; height: 14px; background: radial-gradient(circle at 35% 30%, #ff9a8a, #d3232a 65%); box-shadow: inset 0 -2px 3px #0005, 0 1px 0 #fff9 }
-.mf1 { transform: translateZ(23px) } .mf6 { transform: rotateY(180deg) translateZ(23px) }
-.mf3 { transform: rotateY(90deg) translateZ(23px) } .mf4 { transform: rotateY(-90deg) translateZ(23px) }
-.mf2 { transform: rotateX(90deg) translateZ(23px) } .mf5 { transform: rotateX(-90deg) translateZ(23px) }
+.mpip { width: 70%; height: 70%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4a4a44, #22251f 70%); box-shadow: inset 0 1px 2px #000a, 0 1px 0 #fff9 }
+.mpip.big { width: 130%; height: 130%; background: radial-gradient(circle at 35% 30%, #ff9a8a, #d3232a 65%); box-shadow: inset 0 -2px 3px #0005, 0 1px 0 #fff9 }
+.mf1 { transform: translateZ(calc(var(--d) / 2)) } .mf6 { transform: rotateY(180deg) translateZ(calc(var(--d) / 2)) }
+.mf3 { transform: rotateY(90deg) translateZ(calc(var(--d) / 2)) } .mf4 { transform: rotateY(-90deg) translateZ(calc(var(--d) / 2)) }
+.mf2 { transform: rotateX(90deg) translateZ(calc(var(--d) / 2)) } .mf5 { transform: rotateX(-90deg) translateZ(calc(var(--d) / 2)) }
