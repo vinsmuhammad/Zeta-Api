@@ -1,5 +1,6 @@
 // FOOTBALL — mesin permainan (fisika, AI, aturan). Murni logika: tidak menyentuh DOM, jadi bisa diuji di Node.
-// Dunia 1280 x 640, pandangan samping 2D. Tim 0 membela gawang kiri & menyerang ke kanan; tim 1 sebaliknya.
+// Dunia 3D: x = panjang lapangan (0..1280), h = tinggi, z = lebar lapangan (kedalaman, -170..170). Tumbukan & aturan tetap dihitung pada bidang x–h,
+// z dipakai untuk posisi 3D (pemain menyesuaikan jalur dengan bola). Tim 0 membela gawang kiri & menyerang ke kanan; tim 1 sebaliknya.
 ;(function (root) {
   'use strict'
   const W = 1280, H = 640, GY = 560, GL = 64, BR = 14, BAR = GY - 160, DT = 1 / 120
@@ -23,18 +24,18 @@
     sedang: { spd: .92, think: .1, gk: .8, acc: .62, jump: .55, aggr: .8, shootD: 450 },
     susah: { spd: 1.03, think: .05, gk: .96, acc: .88, jump: .85, aggr: 1, shootD: 540 }
   }
-  const SPEED = 330, JUMP = 720, CHARGE = .55
+  const SPEED = 330, JUMP = 720, CHARGE = .55, ZMAX = 170, ZGOAL = 96
 
   // ======================================================= PERTANDINGAN =======================================================
   function mkPlayer(team, k, gk) {
-    return { team, k, gk, x: 0, h: 0, vx: 0, vh: 0, face: team ? -1 : 1, phase: 0, kt: -1, kch: 0, kHit: false, chg: 0, cd: 0, dir: 0, cel: 0, dive: 0,
+    return { team, k, gk, x: 0, z: 0, lz: 0, h: 0, vx: 0, vh: 0, face: team ? -1 : 1, phase: 0, kt: -1, kch: 0, kHit: false, chg: 0, cd: 0, dir: 0, cel: 0, dive: 0,
       skin: pick(SKIN), hair: pick(HAIR), ai: { t: 0, tx: 0, plan: null, jump: false }, j: null, sp: SPEED }
   }
   function create(o) {
     const g = {
       kind: 'match', teams: o.teams, human: o.human || [false, false], lv: LV[o.level] || LV.sedang, T: o.secs || 90, theme: o.theme || 'siang',
       on: o.on || (() => {}), t: 0, acc: 0, ts: 1, phase: 'ready', pt: 0, clock: 0, half: 0, score: [0, 0], last: null, lastKick: 0, stall: 0,
-      ball: { x: 640, y: GY - BR, vx: 0, vy: 0, ang: 0, sp: 0 }, P: [], field: [[], []], gk: [], act: [null, null], swCd: [0, 0], chaser: [null, null],
+      ball: { x: 640, y: GY - BR, z: 0, vz: 0, vx: 0, vy: 0, ang: 0, sp: 0 }, P: [], field: [[], []], gk: [], act: [null, null], swCd: [0, 0], chaser: [null, null],
       ctrl: [{ dir: 0, jb: 0, kick: false, was: false }, { dir: 0, jb: 0, kick: false, was: false }], rolesT: 0, rip: [0, 0], excite: 0, cdn: 0, sfxCd: {}
     }
     for (let t = 0; t < 2; t++) {
@@ -47,11 +48,12 @@
   const emit = (g, n, d) => { try { g.on(n, d) } catch (e) {} }
   function kickoff(g, team, quiet) {
     g.phase = 'ready'; g.pt = 0; g.stall = 0
-    Object.assign(g.ball, { x: 640, y: GY - BR, vx: 0, vy: 0 })
+    Object.assign(g.ball, { x: 640, y: GY - BR, z: 0, vz: 0, vx: 0, vy: 0 })
     for (let t = 0; t < 2; t++) {
       const s = t ? -1 : 1, kick = t === team
       const [a, b] = g.field[t], k = g.gk[t]
       a.x = 640 - s * (kick ? 42 : 150); b.x = 640 - s * (kick ? 300 : 360); k.x = t ? W - GL - 62 : GL + 62
+      a.lz = a.z = -42; b.lz = b.z = 58; k.lz = k.z = 0
       for (const p of [a, b, k]) { p.h = p.vx = p.vh = 0; p.kt = -1; p.chg = 0; p.cd = 0; p.cel = 0; p.dive = 0; p.face = s; p.dir = 0; p.ai.t = 0; p.ai.jump = false }
       g.act[t] = a; g.chaser[t] = a
     }
@@ -106,6 +108,7 @@
     if (air) ang -= .12
     const sp = lerp(500, 960, ch)
     b.vx = p.face * Math.cos(ang) * sp + p.vx * .3; b.vy = -Math.sin(ang) * sp - (p.vh > 0 && air ? 0 : 0)
+    b.vz = -b.z * 1.3 + rnd(-1, 1) * (30 + 130 * ch)
     g.last = p; g.lastKick = g.t; p.kHit = true
     emit(g, 'kick', { p, ch, x: foot[0], y: foot[1], sp })
   }
@@ -120,7 +123,7 @@
     if (vn < 0) {
       const jj = -(1 + e) * vn; b.vx += nx * jj; b.vy += ny * jj
       if (kind === 'h' && p.h > 8) { b.vx += (p.team ? -1 : 1) * 190; b.vy -= 70 } // sundulan selalu mengarah ke gawang lawan
-      g.last = p
+      g.last = p; b.vz += rnd(-1, 1) * Math.min(60, -vn * .12)
       if (-vn > 90 && g.t - (g.sfxCd[kind] || 0) > .09) { g.sfxCd[kind] = g.t; emit(g, kind === 'h' ? 'head' : kind === 'g' ? 'save' : 'touch', { p, v: -vn, x: cx + nx * r, y: cy + ny * r }) }
     }
     return true
@@ -265,12 +268,23 @@
       if (grounded && Math.abs(p.vx) > 25) p.phase += Math.abs(p.vx) * dt * .036
       else if (!grounded) p.phase += dt * 4
       if (p.cel > 0 && grounded && Math.random() < .02) p.vh = 380
+      // jalur (z): dekat bola -> sejajar bola, jauh -> kembali ke jalur masing-masing
+      {
+        const dxb = Math.abs(p.x - b.x), bz = b.z
+        let tz
+        if (p.gk) tz = clamp(bz * .55, -64, 64)
+        else if (hum) tz = dxb < 300 ? bz : p.lz + (bz - p.lz) * .35
+        else if (g.chaser[p.team] === p || dxb < 120) tz = bz
+        else tz = p.lz + (bz - p.lz) * clamp(1 - dxb / 560, 0, .8) * .65
+        p.z += clamp(tz - p.z, -230 * dt, 230 * dt)
+        if (g.phase === 'goal' || g.phase === 'end') p.z += (p.lz * 1.5 - p.z) * Math.min(1, 1.2 * dt)
+      }
       pose(p)
     }
     // pemain saling dorong
     for (let i = 0; i < g.P.length; i++) for (let j = i + 1; j < g.P.length; j++) {
       const p = g.P[i], q = g.P[j], dx = q.x - p.x
-      if (Math.abs(dx) < 26 && Math.abs(p.h - q.h) < 80) { const push = (26 - Math.abs(dx)) * .5 * (dx >= 0 ? 1 : -1); p.x -= push; q.x += push; const m = (p.vx + q.vx) / 2; p.vx = lerp(p.vx, m, .2); q.vx = lerp(q.vx, m, .2) }
+      if (Math.abs(dx) < 26 && Math.abs(p.h - q.h) < 80 && Math.abs(p.z - q.z) < 60) { const push = (26 - Math.abs(dx)) * .5 * (dx >= 0 ? 1 : -1); p.x -= push; q.x += push; const m = (p.vx + q.vx) / 2; p.vx = lerp(p.vx, m, .2); q.vx = lerp(q.vx, m, .2) }
     }
     // tendangan (kaki yang sedang menyapu)
     for (const p of g.P) {
@@ -282,6 +296,8 @@
     // ----- bola -----
     b.vy += GB * dt; b.x += b.vx * dt; b.y += b.vy * dt
     const air = 1 - .12 * dt; b.vx *= air; b.vy *= air
+    b.z += b.vz * dt; b.vz += -b.z * .5 * dt; b.vz *= 1 - (b.y >= GY - BR - 1 ? 2.2 : .5) * dt
+    { const lim = (b.x < GL + 230 || b.x > W - GL - 230) ? ZGOAL : ZMAX; if (b.z > lim) { b.z = lim; b.vz = -Math.abs(b.vz) * .3 } else if (b.z < -lim) { b.z = -lim; b.vz = Math.abs(b.vz) * .3 } }
     if (b.y > GY - BR) {
       b.y = GY - BR
       if (b.vy > 110) { emit(g, 'bounce', { v: b.vy, x: b.x }); b.vy = -b.vy * .62; b.vx *= .97 } else b.vy = 0
@@ -420,7 +436,7 @@
     void gk
   }
 
-  const api = { W, H, GY, GL, BR, BAR, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, create, update, minute, pose, createPen, penUpdate, penShoot, penDive, shooter, kickoff }
+  const api = { ZMAX, ZGOAL, W, H, GY, GL, BR, BAR, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, create, update, minute, pose, createPen, penUpdate, penShoot, penDive, shooter, kickoff }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else root.FBGame = api
 })(typeof window !== 'undefined' ? window : globalThis)

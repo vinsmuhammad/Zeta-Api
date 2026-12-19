@@ -175,17 +175,17 @@
 
   // ================= kejadian pertandingan -> suara & efek =================
   function evMatch(n, d) {
-    const g = S.g
+    const g = S.g; FX.z = g.ball.z
     switch (n) {
       case 'kick': SFX.kick(d.ch); FX.kick(d.x, d.y, d.p.face, d.ch); if (d.ch > .8) FX.shake(4, .12); break
       case 'swing': if (d.ch > .5) SFX.swing(); break
       case 'touch': SFX.touch(d.v); if (d.v > 350) FX.hit(d.x, d.y, .3); break
       case 'head': SFX.head(d.v); FX.hit(d.x, d.y, .4); break
       case 'save': SFX.save(d.v); FX.hit(d.x, d.y, .6, '#c6f432'); break
-      case 'bounce': SFX.bounce(d.v); if (d.v > 260) FX.dust(d.x, 3, .8); break
+      case 'bounce': SFX.bounce(d.v); if (d.v > 260) FX.dust(d.x, 3, .8, g.ball.z); break
       case 'post': SFX.post(d.v); FX.post(d.x, d.y); FX.shake(5, .2); break
-      case 'jump': SFX.jump(); FX.dust(d.p.x, 3); break
-      case 'land': SFX.land(d.v); FX.dust(d.p.x, 4, 1.2); break
+      case 'jump': SFX.jump(); FX.dust(d.p.x, 3, 1, d.p.z); break
+      case 'land': SFX.land(d.v); FX.dust(d.p.x, 4, 1.2, d.p.z); break
       case 'switch': SFX.switch(); break
       case 'whistle': SFX.whistle(d.kind); break
       case 'half': toast('Babak pertama selesai'); break
@@ -197,7 +197,7 @@
     }
   }
   function evPen(n, d) {
-    const s = S.pen
+    const s = S.pen; FX.z = 0
     switch (n) {
       case 'pwhistle': SFX.pen(); break
       case 'pkick': SFX.kick(d.pow); FX.shake(3, .1); break
@@ -268,7 +268,7 @@
       if (!S.paused) {
         for (let t = 0; t < 2; t++) if (g.human[t]) { const c = ctl[S.two ? t : 0], q = g.ctrl[t]; q.dir = c.r - c.l; q.kick = !!c.k }
         F.update(g, dt); FX.update(dt)
-        for (const p of g.P) if (p.h <= 0 && Math.abs(p.vx) > 170 && Math.random() < dt * 9) FX.dust(p.x - p.face * 8, 1, .6)
+        for (const p of g.P) if (p.h <= 0 && Math.abs(p.vx) > 170 && Math.random() < dt * 9) FX.dust(p.x - p.face * 8, 1, .6, p.z)
         SFX.crowd(clamp(.22 + g.excite * .78 + (Math.abs(g.ball.x - 640) > 420 ? .1 : 0), 0, 1))
         hudT -= dt; if (hudT <= 0) { hudT = .2; $('clk').textContent = g.phase === 'half' ? 'HT' : g.phase === 'end' ? 'FT' : F.minute(g) + "'" }
         if (g.phase === 'end' && g.pt > 2.4 && !S.done) { S.done = true; matchEnded() }
