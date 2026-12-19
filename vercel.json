@@ -9,14 +9,6 @@
   },
   "rewrites": [
     {
-      "source": "/football",
-      "destination": "/football.html"
-    },
-    {
-      "source": "/football/:t",
-      "destination": "/football.html"
-    },
-    {
       "source": "/biliard/:t",
       "destination": "/biliard.html"
     },
@@ -31,6 +23,10 @@
     {
       "source": "/uno/:t",
       "destination": "/uno.html"
+    },
+    {
+      "source": "/ludo/:t",
+      "destination": "/ludo.html"
     },
     {
       "source": "/ulartangga/:t",
@@ -100,7 +96,7 @@
       ]
     },
     {
-      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga|monopoli|uno|biliard|football)/(.*)",
+      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga|monopoli|uno|biliard|ludo)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

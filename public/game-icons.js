@@ -17,6 +17,7 @@ window.GIcon = (() => {
     dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="8.5" r="1.3"/><circle cx="15.5" cy="8.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="8.5" cy="15.5" r="1.3"/><circle cx="15.5" cy="15.5" r="1.3"/></g>',
     ball: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.6"/><path d="M6.4 8.2a7 7 0 0 1 3-2.4"/>',
     cards: '<rect x="6.5" y="3.5" width="11" height="17" rx="2.6"/><ellipse cx="12" cy="12" rx="2.8" ry="5.4" transform="rotate(32 12 12)"/>',
+    ludo: '<circle cx="12" cy="7.2" r="3.2"/><path d="M8 20.5h8M9.2 20.5c.2-3.4 1.1-5.2 2.8-7.2 1.7 2 2.6 3.8 2.8 7.2"/>',
     // pesan sistem di chat
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     door: '<path d="M6 20V5.5A1.5 1.5 0 0 1 7.5 4h9A1.5 1.5 0 0 1 18 5.5V20"/><path d="M4 20h16"/><circle cx="14.6" cy="12.5" r=".7"/>',

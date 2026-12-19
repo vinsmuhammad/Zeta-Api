@@ -1,4 +1,4 @@
-// Layar loading semua game (catur, uno, ular tangga, monopoli, biliard).
+// Layar loading semua game (catur, uno, ular tangga, monopoli, biliard, ludo).
 // 1) menampilkan logo + nama game, lalu memuat sumber daya (CSS, skrip, font, data ruang) dengan progres nyata,
 // 2) setelah siap, minta pemain MENGETUK sekali. Ketukan itu yang membangunkan mesin suara browser,
 //    jadi suara game tidak lagi hilang di awal permainan. Tanpa ketukan, browser memang melarang bunyi.
@@ -12,9 +12,9 @@
   try {
     // logo tiap game: ikon garis yang sama dengan ikon judul di game-icons.js (viewBox 24)
     const GAMES = {
+      ludo: { name: 'Ludo', ln: '<circle cx="12" cy="7.2" r="3.2"/><path d="M8 20.5h8M9.2 20.5c.2-3.4 1.1-5.2 2.8-7.2 1.7 2 2.6 3.8 2.8 7.2"/>' },
       uno: { name: 'Uno', ln: '<rect x="6.5" y="3.5" width="11" height="17" rx="2.6"/><ellipse cx="12" cy="12" rx="2.8" ry="5.4" transform="rotate(32 12 12)"/>' },
       biliard: { name: 'Biliard', ln: '<circle cx="12" cy="12" r="9.5"/>', dots: '<circle cx="12" cy="12" r="4.6"/>', cut: '<circle cx="12" cy="10.4" r="1.2"/><circle cx="12" cy="13.7" r="1.5"/>' },
-      football: { name: 'Football', ln: '<circle cx="12" cy="12" r="9.5"/><path d="M12 8.3l3.5 2.6-1.3 4.1H9.8l-1.3-4.1z"/><path d="M12 8.3V2.8M15.5 10.9l5.2-1.8M14.2 15l3.2 4.5M9.8 15l-3.2 4.5M8.5 10.9L3.3 9.1"/>' },
       catur: { name: 'Catur', ln: '<path d="M7 20h11M8.5 20c0-4 .6-6.2 3.2-8.6-1.6.2-3.2.9-4.4 2.1L5 12.6 8.6 6c1-1.8 3-3 5.4-2.5 3 .6 4.6 3.5 4.6 7V20"/><circle cx="13.2" cy="8.2" r=".6"/>' },
       monopoli: { name: 'Monopoli', ln: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>' },
       ulartangga: { name: 'Ular Tangga', ln: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/>', dots: '<circle cx="8.5" cy="8.5" r="1.3"/><circle cx="15.5" cy="8.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="8.5" cy="15.5" r="1.3"/><circle cx="15.5" cy="15.5" r="1.3"/>' }
