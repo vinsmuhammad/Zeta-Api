@@ -9,7 +9,7 @@
   try { guest = sessionStorage.getItem('zeta-guest') || '' } catch {}
   if (!guest) { guest = newId(); try { sessionStorage.setItem('zeta-guest', guest) } catch {} }
   let st = null, me = { you: null, loggedIn: false, canJoin: false }, ticket = '', timer = null, closer = null
-  let run = 0, over = false, done = false, finale = false, pend = '', armed = 0, seen = null, playing = false, mineShot = false
+  let run = 0, over = false, done = false, finale = false, seat = null, pend = '', armed = 0, seen = null, playing = false, mineShot = false
   let spin = { x: 0, y: 0 }, prevPots = '', lastTurn = -1, hintShown = 0, started = false
 
   // ---------- jangan biarkan halaman terseleksi / muncul menu saat ditahan ----------
@@ -93,19 +93,17 @@
     renderChat(); ending()
     if (on && mine && lastTurn !== st.shot?.seq && started && !busy) { lastTurn = st.shot?.seq ?? 0; SFX.turn(); if (st.hand) FX.text(innerWidth / 2, 130, 'Bola di tangan', '#ffd45e') }
   }
-  function ending() {
-    if (finale || st.status !== 'over' || B.busy()) return
+  function ending() { // layar akhir: satu sumber hasil (verdict) untuk animasi, suara, dan tulisan
+    if (finale || st.status !== 'over') return
     finale = true
-    const w = st.result.winner, kind = w === null ? 'draw' : me.you !== null && me.you !== w ? 'lose' : 'win'
-    const title = w === null ? 'Permainan berakhir' : me.you === null ? 'Kita punya pemenang' : me.you === w ? 'Kamu menang!' : 'Kamu kalah'
-    $('felt').classList.add(kind === 'win' ? 'won' : kind === 'lose' ? 'lost' : 'x')
-    if (kind === 'win') FX.confetti(['#d9a21b', '#3a6ea5', '#b8432f', '#4f8a46', '#f3ecd2'])
-    setTimeout(() => { if (done) return; kind === 'lose' ? SFX.lose() : SFX.win(); CaturEnd.show({ kind, title, name: w === null ? '' : 'Pemenang: ' + st.result.name, reason: st.result.text, button: 'Lihat meja' }) }, 900)
+    const v = CaturEnd.verdict({ result: st.result, you: seat, names: st.players.map((p) => p.name) }), k = v.kind
+    $('felt').classList.add(k === 'win' ? 'won' : k === 'lose' ? 'lost' : 'x')
+    if (v.place === 1 && k !== 'draw') FX.confetti(['#d9a21b', '#3a6ea5', '#b8432f', '#4f8a46', '#f3ecd2'])
+    setTimeout(() => { if (done) return; k === 'lose' ? SFX.lose() : SFX.win(); CaturEnd.show({ ...v, reason: st.result.text, button: 'Lihat meja' }) }, 900)
   }
   function closed(j) {
     over = done = true; document.querySelector('main').classList.add('hide'); const n = j.note
-    CaturEnd.show(n ? { kind: n.winner ? 'win' : 'draw', title: 'Sesi permainan telah selesai', name: n.winner ? 'Pemenang: ' + n.winner : 'Berakhir tanpa pemenang', reason: n.text }
-      : { kind: 'draw', title: 'Link sudah tidak valid', reason: 'Data permainan ini sudah dihapus. Buat ruang baru lewat bot.' })
+    CaturEnd.show(n ? CaturEnd.fromNote(n) : { kind: 'draw', title: 'Link sudah tidak valid', reason: 'Data permainan ini sudah dihapus. Buat ruang baru lewat bot.' })
   }
 
   // ---------- sinkron dengan server ----------
@@ -146,6 +144,7 @@
       renderViewers(j.viewers)
       const changed = !j.same || me.you !== j.you || me.canJoin !== j.canJoin || me.loggedIn !== j.loggedIn
       me = { you: j.you, loggedIn: j.loggedIn, canJoin: j.canJoin }
+      if (j.you !== null && j.you !== undefined) seat = j.you
       if (j.state) { st = j.state; if (pend && st.ack.includes(pend)) pend = '' }
       if (changed && st) { if (j.state) sync(); render() }
       if (j.closeIn && !closer) closer = setTimeout(poll, j.closeIn * 1000 + 1500)

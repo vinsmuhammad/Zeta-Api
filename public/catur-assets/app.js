@@ -33,6 +33,7 @@
       const changed = !j.same || me.you !== j.you || me.canJoin !== j.canJoin || me.loggedIn !== j.loggedIn
       hint = j.wait || 1500
       me = { you: j.you, loggedIn: j.loggedIn, canJoin: j.canJoin }
+      if (j.you !== null && j.you !== undefined) seat = j.you === 'w' ? 0 : 1
       if (j.state) {
         st = j.state
         lastChange = Date.now()
@@ -50,51 +51,18 @@
     }
     if (!over && !document.hidden) timer = setTimeout(poll, delay())
   }
-  let closer = null, finale = false
+  let closer = null, finale = false, seat = null
   function closed(j) {
     over = closed.done = true
     document.querySelector('main').classList.add('hide')
     const n = j.note
-    CaturEnd.show(n
-      ? { kind: n.winner ? 'win' : 'draw', title: 'Sesi permainan telah selesai', name: n.winner ? 'Pemenang: ' + n.winner : 'Berakhir tanpa pemenang', reason: n.text }
-      : { kind: 'draw', title: 'Link sudah tidak valid', reason: 'Data permainan ini sudah dihapus. Buat ruang catur baru lewat bot.' })
+    CaturEnd.show(n ? CaturEnd.fromNote(n) : { kind: 'draw', title: 'Link sudah tidak valid', reason: 'Data permainan ini sudah dihapus. Buat ruang catur baru lewat bot.' })
   }
-  function ending() {
+  function ending() { // layar akhir: satu sumber hasil (verdict) untuk animasi, suara, dan tulisan
     if (finale || st.status !== 'over') return
     finale = true
-    const w = st.result.winner, kind = !w ? 'draw' : me.you && me.you !== w ? 'lose' : 'win'
-    const title = !w ? 'Permainan berakhir' : !me.you ? 'Kita punya pemenang' : kind === 'win' ? 'Kamu menang!' : 'Kamu kalah'
-    setTimeout(() => { if (!closed.done) CaturEnd.show({ kind, title, name: w ? 'Pemenang: ' + st.players[w] : 'Seri', reason: st.result.text, button: 'Lihat papan' }) }, 2200)
-  }
-  // cepat saat ramai / menunggu jawaban, santai saat sepi (hemat kuota server)
-  let hint = 1500
-  const delay = () => (pend || outbox.some((m) => !m.failed) ? 300 : Date.now() - lastChange < 90000 ? hint : Math.max(hint, 3000))
-  const hidePromo = () => { promo = null; $('promo').classList.add('hide') }
-  async function act(body) {
-    const j = await api('/api/chess?a=act', { id: room, ...body })
-    if (j.ok) { lastChange = Date.now(); poll() }
-    return j
-  }
-  async function send(body) {
-    const j = await act(body)
-    if (!j.ok) $('status').textContent = j.error
-  }
-  async function sendMove(from, to, pr) {
-    const p = (pend = { cid: newId(), from, to, pr, fen: st.fen })
-    sel = ''
-    render() // bidak langsung jalan, tanpa menunggu server
-    const fail = (text) => { if (pend !== p) return; pend = null; render(); $('status').textContent = text }
-    setTimeout(() => fail('Langkah belum diterima bot. Coba lagi.'), 10000)
-    const j = await act({ type: 'move', from, to, promo: pr || 'q', cid: p.cid })
-    if (!j.ok) fail(j.error)
-  }
-  async function sendChat(m) {
-    m.failed = false
-    renderChat(true)
-    const fail = () => { if (outbox.includes(m)) { m.failed = true; renderChat() } }
-    setTimeout(fail, 10000)
-    const j = await act({ type: 'chat', text: m.t, cid: m.cid })
-    if (!j.ok) fail()
+    const v = CaturEnd.verdict({ result: st.result, you: seat, names: [st.players.w, st.players.b] }), k = v.kind
+    setTimeout(() => { if (closed.done) return; CaturEnd.show({ ...v, reason: st.result.text, button: 'Lihat papan' }) }, 2200)
   }
   function pieces(fen) {
     const out = []

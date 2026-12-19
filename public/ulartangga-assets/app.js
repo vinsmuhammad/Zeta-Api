@@ -8,7 +8,7 @@
   try { guest = sessionStorage.getItem('zeta-guest') || '' } catch {}
   if (!guest) { guest = newId(); try { sessionStorage.setItem('zeta-guest', guest) } catch {} }
   let st = null, me = { you: null, loggedIn: false, canJoin: false }, ticket = '', timer = null, closer = null
-  let run = 0, over = false, done = false, finale = false, seen = null, pend = '', built = false, armed = 0
+  let run = 0, over = false, done = false, finale = false, seat = null, seen = null, pend = '', built = false, armed = 0
   
   async function api(url, body) {
     try {
@@ -98,20 +98,17 @@
     $('say').classList.toggle('hide', you === null || ended)
     if (!busy) { renderChat(); ending() }
   }
-  function ending() {
+  function ending() { // layar akhir: satu sumber hasil (verdict) untuk animasi, suara, dan tulisan
     if (finale || st.status !== 'over') return
     finale = true
-    const w = st.result.winner, kind = w === null ? 'draw' : me.you !== null && me.you !== w ? 'lose' : 'win'
-    const title = w === null ? 'Permainan berakhir' : me.you === null ? 'Kita punya pemenang' : me.you === w ? 'Kamu menang!' : 'Kamu kalah'
-    setTimeout(() => { if (done) return; if (kind === 'lose') UTSfx.lose(); else { UTSfx.win(); B.confetti() } CaturEnd.show({ kind, title, name: w === null ? '' : 'Pemenang: ' + st.result.name, reason: st.result.text, button: 'Lihat papan' }) }, 900)
+    const v = CaturEnd.verdict({ result: st.result, you: seat, names: st.players.map((p) => p.name) }), k = v.kind
+    setTimeout(() => { if (done) return; if (k === 'lose') UTSfx.lose(); else { UTSfx.win(); if (v.place === 1 && k !== 'draw') B.confetti() } CaturEnd.show({ ...v, reason: st.result.text, button: 'Lihat papan' }) }, 900)
   }
   function closed(j) {
     over = done = true
     document.querySelector('main').classList.add('hide')
     const n = j.note
-    CaturEnd.show(n
-      ? { kind: n.winner ? 'win' : 'draw', title: 'Sesi permainan telah selesai', name: n.winner ? 'Pemenang: ' + n.winner : 'Berakhir tanpa pemenang', reason: n.text }
-      : { kind: 'draw', title: 'Link sudah tidak valid', reason: 'Data permainan ini sudah dihapus. Buat ruang baru lewat bot.' })
+    CaturEnd.show(n ? CaturEnd.fromNote(n) : { kind: 'draw', title: 'Link sudah tidak valid', reason: 'Data permainan ini sudah dihapus. Buat ruang baru lewat bot.' })
   }
   async function poll() {
     clearTimeout(timer)
@@ -122,6 +119,7 @@
       renderViewers(j.viewers)
       const changed = !j.same || me.you !== j.you || me.canJoin !== j.canJoin || me.loggedIn !== j.loggedIn
       me = { you: j.you, loggedIn: j.loggedIn, canJoin: j.canJoin }
+      if (j.you !== null && j.you !== undefined) seat = j.you
       if (j.state) {
         st = j.state
         if (pend && st.ack.includes(pend)) pend = ''
