@@ -39,18 +39,20 @@ button, .ov, .ov * { touch-action: manipulation }
 #tl { left: calc(8 * var(--u)) } #tr { right: calc(8 * var(--u)) }
 .ib { display: inline-grid; place-items: center; width: calc(34 * var(--u)); height: calc(34 * var(--u)); padding: 0; background: rgba(20, 20, 22, .9); border: 1px solid var(--line); border-radius: calc(9 * var(--u)); color: var(--text); cursor: pointer }
 .ib:hover { border-color: #6b6c72 } .ib .gi { width: calc(18 * var(--u)); height: calc(18 * var(--u)) }
-#toast { position: absolute; left: 50%; bottom: calc(70 * var(--u)); translate: -50% 0; padding: calc(6 * var(--u)) calc(14 * var(--u)); background: rgba(20, 20, 22, .92); border: 1px solid var(--line); border-radius: 99px; font-weight: 600 }
+#toast { position: absolute; left: 50%; bottom: calc(92 * var(--u)); translate: -50% 0; padding: calc(6 * var(--u)) calc(14 * var(--u)); background: rgba(20, 20, 22, .92); border: 1px solid var(--line); border-radius: 99px; font-weight: 600 }
 
 /* ===== kontrol sentuh ===== */
 #pad { position: absolute; inset: 0; pointer-events: none; z-index: 3 }
 #pad > * { pointer-events: auto; position: absolute; touch-action: none }
 .stick { bottom: calc(18 * var(--u)); width: calc(124 * var(--u)); height: calc(124 * var(--u)); border-radius: 50% }
-.stick .ring { position: absolute; inset: 0; border-radius: 50%; background: rgba(255, 255, 255, .13); border: 2px solid rgba(255, 255, 255, .42) }
+.stick .ring { position: absolute; inset: 0; border-radius: 50%; background: rgba(255, 255, 255, .09); border: 2px solid rgba(255, 255, 255, .38) }
 .stick .nub { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; background: rgba(255, 255, 255, .3); border: 2px solid rgba(255, 255, 255, .75); transition: transform .05s }
 .stick[data-p="0"] { left: calc(22 * var(--u)) } .stick[data-p="1"] { right: calc(22 * var(--u)) }
-.pb { width: calc(62 * var(--u)); height: calc(62 * var(--u)); border-radius: 50%; padding: 0; background: rgba(255, 255, 255, .15); border: 2px solid rgba(255, 255, 255, .55); color: #fff; font-weight: 700; font-size: calc(10 * var(--u)); letter-spacing: .03em; display: grid; place-items: center }
+.pb { width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: 50%; padding: 0; background: rgba(255, 255, 255, .11); border: 2px solid rgba(255, 255, 255, .5); backdrop-filter: blur(2px); color: #fff; font-weight: 700; font-size: calc(10 * var(--u)); letter-spacing: .03em; display: grid; place-items: center }
 .pb.on { background: rgba(255, 255, 255, .42) }
-.bk { width: calc(84 * var(--u)); height: calc(84 * var(--u)); font-size: calc(12 * var(--u)) }
+.bk { width: calc(78 * var(--u)); height: calc(78 * var(--u)); font-size: calc(12 * var(--u)) }
+.bp { background: conic-gradient(rgba(90, 200, 255, .75) calc(var(--pw, 0) * 360deg), rgba(255, 255, 255, .11) 0) }
+.bp.on { background: conic-gradient(rgba(90, 200, 255, .75) calc(var(--pw, 0) * 360deg), rgba(255, 255, 255, .3) 0) }
 .bk[data-p="0"] { right: calc(22 * var(--u)); bottom: calc(18 * var(--u)) } .bp[data-p="0"] { right: calc(116 * var(--u)); bottom: calc(22 * var(--u)) } .bs[data-p="0"] { right: calc(66 * var(--u)); bottom: calc(112 * var(--u)) }
 .bs[data-p="0"] { right: calc(36 * var(--u)); bottom: calc(112 * var(--u)) }
 .ba { background: rgba(255, 120, 90, .22); border-color: rgba(255, 150, 120, .8) } .ba.on { background: rgba(255, 120, 90, .5) }
