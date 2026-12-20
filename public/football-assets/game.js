@@ -88,7 +88,7 @@
     if (o.gk) { o.act = o.act === 'hold' ? 'run' : o.act }
   }
   function give(g, p) {
-    const b = g.ball; g.owner = p; g.last = p; g.lastTeam = p.team; g.recv = null; b.vx = b.vz = b.vy = 0; b.y = p.gk ? 22 : BR
+    const b = g.ball; b.lob = false; g.owner = p; g.last = p; g.lastTeam = p.team; g.recv = null; b.vx = b.vz = b.vy = 0; b.y = p.gk ? 22 : BR
     if (g.human[p.team] && !p.gk && g.act[p.team] !== p && g.phase !== 'set') g.act[p.team] = p
     if (p.gk) { p.act = 'hold'; p.t = 0; p.ai.hold = rnd(.5, 1.1) }
   }
@@ -129,7 +129,7 @@
     }
     g.owner = null
     b.x = p.x + dx * 12; b.z = p.z + dz * 12; b.y = Math.max(BR, b.y)
-    const inh = k.kind === 'pass' ? 0 : .2; b.vx = dx * sp + p.vx * inh; b.vz = dz * sp + p.vz * inh; b.vy = vy
+    const inh = k.kind === 'pass' || k.kind === 'lob' ? 0 : .2; b.lob = k.kind === 'lob'; b.vx = dx * sp + p.vx * inh; b.vz = dz * sp + p.vz * inh; b.vy = vy
     p.noPick = .28; g.last = p; g.lastTeam = p.team
     if ((k.kind === 'pass' || k.kind === 'lob') && !p.gk && g.phase === 'play') markOffside(g, p, k.target); else if (k.kind === 'shoot' || p.gk) g.off = null
     g.recv = k.target ? { p: k.target, t: g.t } : null
@@ -137,21 +137,38 @@
     if (p.gk) p.act = 'run'
     emit(g, 'kick', { p, ch: k.ch || sp / 1000, x: b.x, y: b.y, z: b.z, sp, kind: k.kind })
   }
-  // arah bola lob sampai (tx,tz) dalam waktu fl
-  function lobTo(p, b, tx, tz, fl) {
-    const dx = tx - b.x, dz = tz - b.z, d = hyp(dx, dz) || 1
+  // arah bola lob sampai (tx,tz) dalam waktu fl — versi tembakan (sengaja sedikit melebihi sasaran)
+  function lobShot(p, b, tx, ty0, fl) {
+    const dx = tx - b.x, dz = ty0 - b.z, d = hyp(dx, dz) || 1
     return { dx: dx / d, dz: dz / d, sp: d / fl * 1.08, vy: GRAV * fl / 2 }
   }
+  // bola lambung untuk OPER: mendarat TEPAT di (tx,tz) setelah fl detik. Memperhitungkan tinggi awal bola dan hambatan udara.
+  function lobTo(p, b, tx, tz, fl) {
+    const dx = tx - b.x, dz = tz - b.z, d = hyp(dx, dz) || 1
+    const f = (1 - Math.exp(-.1 * fl)) / .1, y0 = b.y == null ? BR : b.y
+    return { dx: dx / d, dz: dz / d, sp: d / f, vy: (BR - y0 + .5 * GRAV * fl * fl) / fl }
+  }
+  // jarak gelinding bola di tanah dari kecepatan awal v (gesekan: v' = -.8v - 34) dan kebalikannya
+  const FA = 42.5
+  const rollDist = (v) => v / .8 - FA * Math.log((v + FA) / FA) / .8
+  function rollSpeed(d) { let lo = 0, hi = 1250; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (rollDist(m) < d) lo = m; else hi = m } return (lo + hi) / 2 }
+  // jarak maksimum dari (x,z) searah (dx,dz) sampai garis lapangan (diberi jarak aman)
+  function toLine(x, z, dx, dz) {
+    const n = hyp(dx, dz) || 1, ux = dx / n, uz = dz / n; let m = 1e9
+    if (ux > .001) m = Math.min(m, (PX - 45 - x) / ux); else if (ux < -.001) m = Math.min(m, (-PX + 45 - x) / ux)
+    if (uz > .001) m = Math.min(m, (PZ - 40 - z) / uz); else if (uz < -.001) m = Math.min(m, (-PZ + 40 - z) / uz)
+    return Math.max(60, m)
+  }
   // memilih rekan untuk operan. (dx,dz) = arah bidikan; cone = batas kosinus
-  function passTarget(g, p, dx, dz, cone) {
+  function passTarget(g, p, dx, dz, cone, maxD) {
     let best = null, bs = -1e9
     const s = att(p.team)
     for (const q of g.P) {
       if (q.team !== p.team || q === p || q.act === 'down' || q.act === 'line') continue
-      const vx = q.x - p.x, vz = q.z - p.z, d = hyp(vx, vz); if (d < 70 || d > 900) continue
+      const vx = q.x - p.x, vz = q.z - p.z, d = hyp(vx, vz); if (d < 70 || d > (maxD || 760)) continue
       const cs = (vx * dx + vz * dz) / d; if (cs < cone) continue
       const [, od] = nearestOpp(g, q, 160)
-      let sc = cs * 120 - d * .05 + Math.min(od, 160) * .35 + (q.x - p.x) * s * .03 - (q.gk ? 70 : 0)
+      let sc = cs * 120 - d * .09 + Math.min(od, 160) * .35 + (q.x - p.x) * s * .03 - (q.gk ? 70 : 0)
       if (!p.gk && q.x * s > Math.max(offLine(g, p.team), p.x * s) + 4) sc -= 260 // posisi offside
       // jalur operan tidak boleh dilewati lawan
       for (const o of g.P) { if (o.team === p.team) continue; const t = ((o.x - p.x) * vx + (o.z - p.z) * vz) / (d * d); if (t > .08 && t < .95 && hyp(p.x + vx * t - o.x, p.z + vz * t - o.z) < 26) sc -= 70 }
@@ -174,7 +191,15 @@
       if (lob) { const o = lobTo(p, g.ball, L.x, L.z, clamp(d / 430, .55, 1.3)); return startKick(g, p, 'lob', { dx: o.dx, dz: o.dz, sp: o.sp, vy: o.vy, target: q, ch: .6 }) }
       return startKick(g, p, 'pass', { dx: ax, dz: az, sp: passSpeed(d, T), vy: 0, target: q, ch: .4, pw })
     }
-    return startKick(g, p, 'pass', { dx, dz, sp: man ? lerp(260, 840, pw) : 430, vy: lob ? 180 : 0, ch: .35, pw })
+    // tidak ada rekan di arah bidikan: bola tidak boleh meluncur keluar lapangan
+    const room = toLine(p.x, p.z, dx, dz), n0 = hyp(dx, dz) || 1
+    if (lob) {
+      const dd = Math.min(lerp(320, 700, clamp((pw - .86) / .14, 0, 1)), room), o = lobTo(p, g.ball, p.x + dx / n0 * dd, p.z + dz / n0 * dd, clamp(dd / 430, .55, 1.3))
+      return startKick(g, p, 'lob', { dx: o.dx, dz: o.dz, sp: o.sp, vy: o.vy, ch: .6 })
+    }
+    let sp0 = man ? lerp(260, 840, pw) : 430
+    if (rollDist(sp0) > room) sp0 = Math.max(200, rollSpeed(room))
+    return startKick(g, p, 'pass', { dx, dz, sp: sp0, vy: 0, ch: .35, pw })
   }
   // ------- aturan offside -------
   function offLine(g, t) { // garis offside = pemain lawan kedua dari belakang (kiper termasuk), tidak melewati garis tengah
@@ -255,7 +280,7 @@
       }
     }
     g.off = null
-    g.sp = { kind, team, taker, x, z, pen: !!pen, t: 0, auto: kind === 'goalkick' ? rnd(1, 1.6) : rnd(1.1, 1.9) }
+    g.sp = { kind, team, taker, x, z, pen: !!pen, t: 0, auto: kind === 'corner' ? rnd(1.3, 1.9) : rnd(1.7, 2.4) }
     if (g.human[team] && !taker.gk) g.act[team] = taker
     emit(g, 'out', { kind, team })
   }
@@ -268,35 +293,48 @@
       return setpiece(g, 'goalkick', def, Math.sign(b.x) * (PX - 140), 0)
     }
   }
+  // memilih rekan untuk restart (lemparan, tendangan bebas, tendangan gawang): arah stik manusia bila ada, kalau tidak ke dalam lapangan; dekat lebih disukai
+  function pickRestart(g, p, c, dx0, dz0, maxD) {
+    const aimed = c && c.mx * c.mx + c.mz * c.mz > .1, dx = aimed ? c.mx : dx0, dz = aimed ? c.mz : dz0
+    return passTarget(g, p, dx, dz, aimed ? .25 : -.35, maxD) || passTarget(g, p, dx, dz, -1.01, maxD + 250)
+  }
+  // operan rendah menyusur tanah ke (tx,tz); true bila dipakai
+  function groundPass(g, sp, tx, tz) {
+    const b = g.ball, d = hyp(tx - sp.x, tz - sp.z) || 1, T = clamp(d / 430, .3, 1.15), v = passSpeed(d, T)
+    Object.assign(b, { x: sp.x, y: BR, z: sp.z, vx: (tx - sp.x) / d * v, vz: (tz - sp.z) / d * v, vy: 0 }); b.lob = false
+  }
   function takeSetpiece(g) {
     const sp = g.sp, p = sp.taker, b = g.ball, team = sp.team, s = att(team)
+    const c = g.human[team] ? g.ctrl[team] : null, far = !!(c && c.shoot) // manusia: OPER = pendek, TEMBAK = jauh
     if (sp.kind === 'throw') {
-      const inZ = -Math.sign(sp.z), c = g.human[team] && g.ctrl[team].mx * g.ctrl[team].mx + g.ctrl[team].mz * g.ctrl[team].mz > .1 ? g.ctrl[team] : null
-      let q = passTarget(g, p, c ? c.mx : s * .5, c ? (c.mz || inZ * .5) : inZ, -.3) || passTarget(g, p, 0, inZ, -.9)
-      const t = q ? lead(q, .5) : { x: p.x + s * 200, z: inZ * 260 }
-      const tz = Math.abs(t.z) > PZ - 20 ? Math.sign(t.z) * (PZ - 40) : t.z
-      const o = lobTo(p, b, clamp(t.x, -PX + 20, PX - 20), tz, clamp(hyp(t.x - b.x, tz - b.z) / 340, .5, 1))
-      g.owner = null; Object.assign(b, { x: sp.x, z: sp.z - Math.sign(sp.z) * 2, y: 26, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy })
+      const inZ = -Math.sign(sp.z), q = pickRestart(g, p, c, s * .35, inZ, far ? 760 : 430)
+      const t = q ? lead(q, .45) : { x: p.x + s * 170, z: sp.z + inZ * 230 }
+      const tx = clamp(t.x, -PX + 40, PX - 40), tz = clamp(t.z, -PZ + 45, PZ - 45)
+      const from = { x: sp.x, y: 26, z: sp.z - Math.sign(sp.z) * 2 }
+      const o = lobTo(p, from, tx, tz, clamp(hyp(tx - from.x, tz - from.z) / 330, .42, 1))
+      g.owner = null; Object.assign(b, { x: from.x, z: from.z, y: 26, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy }); b.lob = true
       g.recv = q ? { p: q, t: g.t } : null; if (q && g.human[team] && !q.gk) g.act[team] = q
     } else if (sp.kind === 'free') {
       const gx = -ownX(team), dg = hyp(gx - sp.x, sp.z)
       if (sp.pen || dg < 540) {
         const acc = g.human[team] ? .8 : g.lv.acc, tz = (Math.random() < .5 ? -1 : 1) * rnd(25, GW - 28) + rnd(-1, 1) * (1 - acc) * 80
-        const o = lobTo(p, b, gx, tz, clamp(dg / (sp.pen ? 600 : 520), .36, .95))
-        Object.assign(b, { x: sp.x, y: 10, z: sp.z, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy })
-      } else {
-        const q = passTarget(g, p, s, 0, -.15) || passTarget(g, p, 0, sp.z > 0 ? -1 : 1, -.9)
-        const t = q ? lead(q, .5) : { x: sp.x + s * 220, z: sp.z * .5 }, tx = clamp(t.x, -PX + 30, PX - 30), tz = clamp(t.z, -PZ + 30, PZ - 30)
-        const o = lobTo(p, b, tx, tz, clamp(hyp(tx - sp.x, tz - sp.z) / 460, .5, 1.1))
-        Object.assign(b, { x: sp.x, y: 10, z: sp.z, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy })
+        const o = lobShot(p, b, gx, tz, clamp(dg / (sp.pen ? 600 : 520), .36, .95))
+        Object.assign(b, { x: sp.x, y: 10, z: sp.z, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy }); b.lob = false
+      } else { // tendangan bebas jauh dari gawang: oper ke rekan terdekat yang bebas, rendah dan tepat sasaran
+        const q = pickRestart(g, p, c, s * .7, sp.z > 0 ? -.3 : .3, far ? 780 : 440)
+        const t = q ? lead(q, .4) : { x: sp.x + s * 200, z: sp.z * .5 }, tx = clamp(t.x, -PX + 40, PX - 40), tz = clamp(t.z, -PZ + 45, PZ - 45)
+        const d = hyp(tx - sp.x, tz - sp.z)
+        if (d < 520 && !far) groundPass(g, sp, tx, tz)
+        else { const o = lobTo(p, { x: sp.x, y: 10, z: sp.z }, tx, tz, clamp(d / 470, .5, 1.1)); Object.assign(b, { x: sp.x, y: 10, z: sp.z, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy }); b.lob = true }
         g.recv = q ? { p: q, t: g.t } : null; if (q && g.human[team] && !q.gk) g.act[team] = q
       }
     } else if (sp.kind === 'corner') {
-      const tz = rnd(-130, 130), tx = Math.sign(sp.x) * (PX - rnd(110, 190)), o = lobTo(p, b, tx, tz, rnd(.85, 1.1))
-      Object.assign(b, { x: sp.x - Math.sign(sp.x) * 6, y: 8, z: sp.z - Math.sign(sp.z) * 6, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy })
+      const tz = rnd(-170, 170), tx = Math.sign(sp.x) * (PX - rnd(190, 300)), from = { x: sp.x - Math.sign(sp.x) * 6, y: 8, z: sp.z - Math.sign(sp.z) * 6 }
+      const o = lobTo(p, from, tx, tz, rnd(.85, 1.1))
+      Object.assign(b, { x: from.x, y: 8, z: from.z, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy }); b.lob = true
     } else {
-      const tz = rnd(-320, 320), tx = Math.sign(sp.x) * -rnd(250, 520), o = lobTo(p, b, tx, tz, rnd(1, 1.3))
-      Object.assign(b, { x: sp.x - Math.sign(sp.x) * 10, y: 10, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy, z: sp.z })
+      const tz = rnd(-320, 320), tx = Math.sign(sp.x) * -rnd(250, 520), from = { x: sp.x - Math.sign(sp.x) * 10, y: 10, z: sp.z }, o = lobTo(p, from, tx, tz, rnd(1, 1.3))
+      Object.assign(b, { x: from.x, y: 10, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy, z: from.z }); b.lob = true
     }
     g.last = p; g.lastTeam = team; p.noPick = .5; p.kt = .04; p.kick = { kind: 'lob', done: true }; p.cd = .3; g.off = null
     for (const q of g.P) q.wall = false
@@ -332,6 +370,18 @@
     }
   }
   function aiSteer(g, p, tx, tz, spr) { p.ai.tx = clamp(tx, -PX + 12, PX - 12); p.ai.tz = clamp(tz, -PZ + 12, PZ - 12); p.ai.spr = !!spr }
+  // restart yang dioper (bukan tembakan/sepak pojok): rekan membuka diri dekat bola supaya ada sasaran operan pendek
+  function offerRestart(g, sp) {
+    if (sp.kind === 'throw' || sp.kind === 'goalkick') return true
+    return sp.kind === 'free' && !sp.pen && hyp(-ownX(sp.team) - sp.x, sp.z) >= 540
+  }
+  function offerPos(g, p, sp) {
+    const s = att(sp.team), k = p.k % 4; let x, z
+    if (sp.kind === 'throw') { const iz = -Math.sign(sp.z || 1), A = [[-110, 150], [150, 190], [40, 320], [300, 260]][k]; x = sp.x + s * A[0]; z = sp.z + iz * A[1] }
+    else if (sp.kind === 'goalkick') { const ix = -Math.sign(sp.x || 1), A = [[190, -230], [190, 230], [330, 0], [470, 120]][k]; x = sp.x + ix * A[0]; z = A[1] }
+    else { const A = [[-80, -140], [130, 150], [240, -70], [360, 100]][k]; x = sp.x + s * A[0]; z = sp.z + A[1] }
+    return { x: clamp(x, -PX + 80, PX - 80), z: clamp(z, -PZ + 70, PZ - 70) }
+  }
   function think(g, p) {
     const L = g.lv, b = g.ball, t = p.team, s = att(t), a = p.ai, o = g.owner
     a.t = L.think * rnd(.7, 1.3)
@@ -344,8 +394,9 @@
         aiSteer(g, p, Math.sign(sp.x) * PX + dir * (atk ? q[0] : q[0] * .55 + 20), atk ? q[1] : q[1] * .6, false); return
       }
     }
+    if (g.phase === 'set' && g.sp && g.sp.team === t && g.sp.taker !== p && offerRestart(g, g.sp)) { const o2 = offerPos(g, p, g.sp); aiSteer(g, p, o2.x, o2.z, dist2(p, o2) > 220); return }
     if (g.phase === 'set' || g.phase === 'ready') { const h = homePos(g, p); aiSteer(g, p, h.x, h.z, false); return }
-    if (g.recv && g.recv.p === p) { const L2 = lead(b, .25); aiSteer(g, p, L2.x, L2.z, false); return }
+    if (g.recv && g.recv.p === p) { const L2 = b.y > 24 && !g.owner ? landing(b) : lead(b, .25); aiSteer(g, p, L2.x, L2.z, dist2(p, b) > 140); return }
     if (o === p) return thinkCarrier(g, p)
     const chaser = g.chaser[t] === p
     const mineHas = o && o.team === t
@@ -595,29 +646,32 @@
     const w = .62
     return [dx * (1 - w) + tx / tn * w, dz * (1 - w) + tzz / tn * w]
   }
-  function gkDistribute(g, p) {
-    const t = p.team, s = att(t), b = g.ball
+  // aim (manusia): { dx, dz, long } — arah stik & tendangan jauh. Tanpa aim = pilihan AI.
+  function gkDistribute(g, p, aim) {
+    const t = p.team, s = att(t), b = g.ball, am = aim && (aim.dx || aim.dz) ? aim : null, fl = !!(aim && aim.long)
     const [opp, od] = nearestOpp(g, p, 420), pressed = opp && od < 240
     let best = null, bs = -1e9
-    for (const q of g.field[t]) { // pilih rekan paling bebas dengan jalur operan aman
+    for (const q of g.field[t]) { // pilih rekan paling bebas dengan jalur operan aman; yang dekat lebih disukai
       if (q.act === 'down') continue
-      const vx = q.x - p.x, vz = q.z - p.z, d = hyp(vx, vz); if (d < 110 || d > 1000) continue
+      const vx = q.x - p.x, vz = q.z - p.z, d = hyp(vx, vz); if (d < 110 || d > (fl ? 1100 : 900) || (fl && d < 450)) continue
+      let cs = 0; if (am) { cs = (vx * am.dx + vz * am.dz) / (d * (hyp(am.dx, am.dz) || 1)); if (cs < -.1) continue }
       const [, qd] = nearestOpp(g, q, 240)
-      let sc = Math.min(qd, 240) * .9 - d * .05 + vx * s * .05 - (qd < 70 ? 160 : 0)
+      let sc = Math.min(qd, 240) * .9 - d * .1 + Math.min(vx * s, 500) * .03 - (qd < 70 ? 160 : 0) + cs * 160
       for (const o2 of g.P) { if (o2.team === t) continue; const tt = (vx * (o2.x - p.x) + vz * (o2.z - p.z)) / (d * d); if (tt > .05 && tt < .97 && hyp(p.x + vx * tt - o2.x, p.z + vz * tt - o2.z) < 30) sc -= 130 }
       if (sc > bs) { bs = sc; best = q }
     }
     let kind, tgt, q = null
     if (best && bs > -10) {
-      q = best; tgt = lead(best, .5)
+      q = best; tgt = lead(best, .45)
       const d = hyp(tgt.x - p.x, tgt.z - p.z)
-      kind = d < 430 && !pressed ? 'roll' : d < 700 && !pressed ? 'throw' : 'long'
-    } else { kind = 'long'; tgt = { x: ownX(t) + s * rnd(650, 950), z: (p.z >= 0 ? -1 : 1) * rnd(160, 380) } } // sapuan jauh ke sisi lapangan
-    tgt.x = clamp(tgt.x, -PX + 20, PX - 20); tgt.z = clamp(tgt.z, -PZ + 40, PZ - 40)
+      kind = fl ? 'long' : d < 520 && !pressed ? 'roll' : d < 760 && !pressed ? 'throw' : 'long'
+    } else if (am) { const n = hyp(am.dx, am.dz) || 1; kind = fl ? 'long' : 'throw'; const R = fl ? 640 : 380; tgt = { x: p.x + am.dx / n * R, z: p.z + am.dz / n * R } }
+    else { kind = 'long'; tgt = { x: ownX(t) + s * rnd(560, 780), z: (p.z >= 0 ? -1 : 1) * rnd(160, 380) } } // sapuan ke sisi lapangan
+    tgt.x = clamp(tgt.x, -PX + 40, PX - 40); tgt.z = clamp(tgt.z, -PZ + 45, PZ - 45)
     const d = hyp(tgt.x - p.x, tgt.z - p.z) || 1
     let k
     if (kind === 'roll') { const T = clamp(d / 420, .4, 1.1); k = { kind: 'pass', dx: tgt.x - p.x, dz: tgt.z - p.z, sp: passSpeed(d, T), vy: 0, target: q, ch: .45 } }
-    else { const o = lobTo(p, b, tgt.x, tgt.z, kind === 'throw' ? clamp(d / 520, .45, .85) : clamp(d / 560, .75, 1.35)); k = { kind: 'lob', dx: o.dx, dz: o.dz, sp: o.sp, vy: o.vy, target: q, ch: kind === 'throw' ? .4 : .7 } }
+    else { const o = lobTo(p, { x: p.x, y: 22, z: p.z }, tgt.x, tgt.z, kind === 'throw' ? clamp(d / 520, .45, .85) : clamp(d / 560, .75, 1.35)); k = { kind: 'lob', dx: o.dx, dz: o.dz, sp: o.sp, vy: o.vy, target: q, ch: kind === 'throw' ? .4 : .7 } }
     k.done = false; p.kt = 0; p.kick = k; p.cd = .3
     if (g.owner === p) p.act = 'run'
   }
@@ -644,7 +698,7 @@
     b.vy -= GRAV * dt; b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt
     if (b.y < BR) {
       b.y = BR
-      if (b.vy < -110) { emit(g, 'bounce', { v: -b.vy, x: b.x, y: BR, z: b.z }); b.vy = -b.vy * .56; b.vx *= .94; b.vz *= .94 } else b.vy = 0
+      if (b.vy < -110) { emit(g, 'bounce', { v: -b.vy, x: b.x, y: BR, z: b.z }); const l = b.lob; b.lob = false; b.vy = -b.vy * (l ? .3 : .56); const h = l ? .17 : .94; b.vx *= h; b.vz *= h } else { b.vy = 0; b.lob = false }
     }
     const gnd = b.y <= BR + .6 && Math.abs(b.vy) < 1
     const k = gnd ? Math.exp(-.8 * dt) : Math.exp(-.1 * dt); b.vx *= k; b.vz *= k; b.vy *= gnd ? 1 : Math.exp(-.04 * dt)
@@ -721,7 +775,10 @@
       if (bd < REACH - 6 && b.y < 16) {
         if (b.sp < 600 || (g.recv && g.recv.p === p && b.sp < 780)) trapBall(g, p)
         else { b.vx *= .4; b.vz *= .4; p.noPick = .12; emit(g, 'touch', { p, v: b.sp, x: b.x, y: b.y, z: b.z }); g.last = p; g.lastTeam = p.team }
+      } else if (bd < REACH - 5 && b.y >= 16 && b.y < 52 && g.recv && g.recv.p === p && b.sp < 700) { // penerima operan: dada, bola jinak
+        b.lob = false; trapBall(g, p)
       } else if (bd < REACH - 5 && b.y >= 16 && b.y < 52) { // sundulan / dada
+        b.lob = false
         const gx = -ownX(p.team), dx = gx - p.x, dz = -p.z * .3 - 0, n = hyp(dx, dz) || 1
         const v = 200 + b.sp * .3
         b.vx = dx / n * v; b.vz = dz / n * v + rnd(-60, 60); b.vy = 150
@@ -773,11 +830,13 @@
     }
     if (g.phase === 'set') {
       const sp = g.sp; sp.t += dt
-      const hum = g.human[sp.team] && !sp.taker.gk, c = g.ctrl[sp.team]
+      const hum = g.human[sp.team], c = g.ctrl[sp.team]
       const press = hum && ((c.shoot && !c.ws) || (c.pass && !c.wp))
-      if ((hum && (press || sp.t > 7)) || (!hum && sp.t >= sp.auto)) {
-        if (sp.taker.gk) { gkDistribute(g, sp.taker); g.phase = 'play'; g.pt = 0; g.sp = null }
-        else takeSetpiece(g)
+      if ((hum && (press || sp.t > (sp.taker.gk ? 4.5 : 7))) || (!hum && sp.t >= sp.auto)) {
+        if (sp.taker.gk) {
+          const aimed = hum && c.mx * c.mx + c.mz * c.mz > .1
+          gkDistribute(g, sp.taker, hum ? { dx: aimed ? c.mx : 0, dz: aimed ? c.mz : 0, long: !!(press && c.shoot) } : null); g.phase = 'play'; g.pt = 0; g.sp = null
+        } else takeSetpiece(g)
       }
     }
     if (g.phase === 'play' || g.phase === 'set' || g.phase === 'ready') { g.rolesT -= dt; if (g.rolesT <= 0) { g.rolesT = .2; updRoles(g) } }
