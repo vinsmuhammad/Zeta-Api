@@ -624,7 +624,7 @@ window.FbArt = (() => {
       }
       if (g.phase !== 'goal' && g.phase !== 'end') radar(c, g)
       if (g.phase === 'set' && g.sp) pill(c, SPN[g.sp.pen ? 'pen' : g.sp.kind], W / 2, 112, 19, ease(g.sp.t / .25))
-      if (g.phase === 'ready') { const u = g.pt / 1.15; if (u > .35) pill(c, 'KICK OFF', W / 2, 112, 20, clamp((u - .35) * 4, 0, 1)) }
+      if (g.phase === 'ready') { const u = g.pt / 1.15; if (u > .35) { pill(c, 'KICK OFF', W / 2, 112, 20, clamp((u - .35) * 4, 0, 1)); const tk = g.owner; if (tk && g.human[tk.team] && g.act[tk.team] === tk) pill(c, 'OPER BOLA UNTUK MEMULAI', W / 2, 150, 15, clamp((u - .6) * 3, 0, 1)) } }
       if (g.phase === 'goal') goalBanner(c, g, o)
       if (g.cardFx) { const f = g.cardFx, P = pj(f.x, 96 + Math.min(f.t, .4) * 30, f.z); if (P) { const k = clamp(P[2], .9, 1.6), a = clamp(2.4 - f.t, 0, 1); c.save(); c.globalAlpha = a; c.translate(P[0], P[1]); c.rotate(-.12); c.fillStyle = f.card === 2 ? '#e5303a' : '#ffd23f'; c.strokeStyle = '#fff'; c.lineWidth = 2; rr(c, -9 * k, -13 * k, 18 * k, 26 * k, 3 * k); c.fill(); c.stroke(); c.restore() } }
       else if (g.phase === 'half') banner(c, 'BABAK PERTAMA SELESAI', g.score[0] + ' - ' + g.score[1] + ' · TIM BERTUKAR SISI', '#fff', g.pt / 2.4, 250, 64)
