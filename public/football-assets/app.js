@@ -5,8 +5,25 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), W = 1280, H = 640
   const stage = $('stage'), box = $('box'), cv = $('cv'), ctx = cv.getContext('2d'), pad = $('pad')
   const LEVELS = ['mudah', 'sedang', 'susah'], LNAME = { mudah: 'Mudah', sedang: 'Sedang', susah: 'Susah' }
-  let set = { team: 0, level: 'sedang', dur: 90 }
+  let set = { team: 0, level: 'sedang', dur: 120 }
+  const DURS = [60, 120, 180, 300, 600]
   try { Object.assign(set, JSON.parse(localStorage.getItem('fb-set') || '{}')) } catch {}
+  set.dur = DURS.reduce((a, b) => (Math.abs(b - set.dur) < Math.abs(a - set.dur) ? b : a), DURS[1]) // nilai lama (60/90/150) dipetakan ke yang terdekat
+  // ----- cegah zoom: ketuk dua kali, cubit, dan gestur zoom Safari -----
+  {
+    let lastT = 0, lx = 0, ly = 0
+    const opt = { passive: false }
+    document.addEventListener('touchend', (e) => {
+      const t = e.changedTouches && e.changedTouches[0], now = Date.now()
+      if (t && now - lastT < 350 && Math.hypot(t.clientX - lx, t.clientY - ly) < 60) e.preventDefault()
+      lastT = now; if (t) { lx = t.clientX; ly = t.clientY }
+    }, opt)
+    document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault() }, opt)
+    for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), opt)
+    document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault() }, opt)
+    document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) e.preventDefault() })
+    document.addEventListener('contextmenu', (e) => e.preventDefault())
+  }
   const save = () => { try { localStorage.setItem('fb-set', JSON.stringify(set)) } catch {} }
   let touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window
   const ico = (b) => `<svg class="gi-svg" viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`
