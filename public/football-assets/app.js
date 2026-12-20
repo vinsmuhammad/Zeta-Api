@@ -227,6 +227,8 @@
       case 'out': SFX.whistle('start'); break
       case 'offside': SFX.whistle('start'); toast('OFFSIDE · ' + g.teams[d.p.team].code + ' #' + d.p.num, 2200); break
       case 'whistle': SFX.whistle(d.kind); break
+      case 'sendoff': { const tm = g.teams[d.team]; if (d.left >= 7) toast(tm.code + ' tersisa ' + d.left + ' pemain' + (d.left === 7 ? ' · satu kartu merah lagi = KALAH' : ''), 2600); break }
+      case 'forfeit': { toast(g.teams[d.team].name + ' tersisa 6 pemain · DINYATAKAN KALAH', 3200); for (const i of [0, 1]) $('s' + i).textContent = d.score[i]; break }
       case 'half': toast('Babak pertama selesai'); break
       case 'goal': {
         const t = g.teams[d.team]; SFX.goal(); SFX.net(g.ball.sp); FX.confetti([t.c1, t.c2 === '#f2f2f5' ? '#fff' : t.c2, '#ffe27a', '#fff'], 70); FX.shake(8, .4); FX.flash(.35); ART.punch(1.8)
@@ -273,12 +275,13 @@
   const again = () => ({ label: 'Main lagi', go: () => setup(cfg) })
   function matchEnded() {
     const g = S.g, [a, b] = g.score, c = cfg, n0 = c.teams[0].name, n1 = c.teams[1].name
-    if (c.mode === 'two') return showResult({ kind: 'win', title: a === b ? 'Seri' : (a > b ? 'Pemain 1' : 'Pemain 2') + ' menang!', n0, n1, score: a + ' – ' + b, sub: '', next: again() })
+    const ff = g.forfeit === 0 || g.forfeit === 1 ? c.teams[g.forfeit].name + ' tersisa 6 pemain karena kartu merah, dinyatakan kalah.' : ''
+    if (c.mode === 'two') return showResult({ kind: 'win', title: a === b ? 'Seri' : (a > b ? 'Pemain 1' : 'Pemain 2') + ' menang!', n0, n1, score: a + ' – ' + b, sub: ff, next: again() })
     if (a === b) {
       if (c.mode === 'tourn') { toast('Seri! Lanjut adu penalti', 2400); return startPen(c, true) }
       return showResult({ kind: 'draw', title: 'Seri', n0, n1, score: a + ' – ' + b, sub: 'Skor imbang setelah waktu habis.', next: again() })
     }
-    outcome(a > b, a + ' – ' + b, '')
+    outcome(a > b, a + ' – ' + b, ff)
   }
   function outcome(win, score, sub) {
     const c = cfg, n0 = c.teams[0].name, n1 = c.teams[1].name

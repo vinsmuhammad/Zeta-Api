@@ -553,6 +553,31 @@ window.FbArt = (() => {
   }
 
   let lastDraw = 0
+  // panah di lantai lapangan: menunjukkan ke mana bola akan / sedang melesat
+  function arrow3(c, x, z, dx, dz, len, col, alpha, w) {
+    const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n
+    const px = -dz, pz = dx, hl = Math.min(len * .5, w * 4.4), sl = Math.max(0, len - hl), y = .8
+    const A = (u, v) => [x + dx * u + px * v, y, z + dz * u + pz * v]
+    c.save(); c.globalAlpha = alpha
+    fillPoly(c, [A(14, -w / 2), A(sl, -w / 2), A(sl, -w * 1.7), A(len, 0), A(sl, w * 1.7), A(sl, w / 2), A(14, w / 2)], col, '#0d0f14', 2)
+    c.restore()
+  }
+  function drawArrows(c, g, t) {
+    const list = F.arrows(g); if (!list.length) return
+    const pulse = .78 + .22 * Math.sin(t * 9)
+    for (const a of list) {
+      if (a.k === 'ball') { // bola sedang melesat: panah kuning-oranye, makin merah makin kencang
+        const col = a.u > .7 ? '#ff5a3c' : '#ffc233'
+        arrow3(c, a.x, a.z, a.dx, a.dz, a.len, col, .9 * pulse, 10 + 5 * a.u)
+      } else if (a.k === 'shoot') { // arah tembakan: samar saat memegang bola, tegas saat mengisi tenaga
+        const col = a.u > .85 ? '#f04747' : a.u > .55 ? '#f0b232' : '#ffffff'
+        arrow3(c, a.x, a.z, a.dx, a.dz, a.len, col, a.on ? .92 : .4, a.on ? 11 : 8)
+      } else if (a.k === 'pass') { // arah operan: biru, cincin di rekan sasaran
+        arrow3(c, a.x, a.z, a.dx, a.dz, a.len, a.lob ? '#f472b6' : '#38bdf8', .92, 11)
+        if (a.tx !== undefined) fillPoly(c, Array.from({ length: 18 }, (_, i) => [a.tx + Math.cos(i / 18 * TAU) * 26, .8, a.tz + Math.sin(i / 18 * TAU) * 15]), null, a.lob ? '#f472b6' : '#38bdf8', 3)
+      }
+    }
+  }
   function match(c, g, o = {}) {
     const now = performance.now(); let dt = (now - lastDraw) / 1000; lastDraw = now; dt = dt > 0 && dt < .1 ? dt : .016; rdt = dt
     const t = g.t; tick = t; if (!crowd) makeCrowd(g.teams); if (!bt) buildBoards()
@@ -575,6 +600,7 @@ window.FbArt = (() => {
     // jejak bola cepat
     if (b.sp > 560) { trail.push([b.x, b.y, b.z]); if (trail.length > 8) trail.shift() } else if (trail.length) trail.shift()
     trail.forEach(([x, y, z], i) => { const P = pj(x, y, z); if (!P) return; c.globalAlpha = (i / trail.length) * .28; c.fillStyle = '#fff'; c.beginPath(); c.arc(P[0], P[1], 8 * P[2] * (.45 + i / trail.length * .5), 0, TAU); c.fill() }); c.globalAlpha = 1
+    if (!intro && !o.demo) drawArrows(c, g, t)
     // pemain (urut kedalaman)
     const prims = []
     for (const p of g.P) { const P = pj(p.x, 0, p.z); if (P) prims.push({ d: P[3], f: (c2) => drawStick(c2, p, g, { team: g.teams[p.team] }) }) }
@@ -588,7 +614,7 @@ window.FbArt = (() => {
     if (E.ez > -700) { stand(c, NEARS, crowd.near, g.excite, t); boardsX(c, -PZW - 46, -PX - 120, PX + 120, 26, false, 300) }
     o.fx && o.fx.draw(c, (x, y, z) => { const P = pj(x, 560 - y, z); return P ? [P[0], P[1], P[2]] : [-999, -999, 0] })
     if (intro) {
-      for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; badge(c, s * 142, 96, 0, g.teams[i], t, i) }
+      for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; badge(c, s * 200, 96, 0, g.teams[i], t, i) }
       roof(c, g.pt < 3.2 ? .96 : Math.max(0, .96 - (g.pt - 3.2) * .9), E.ey)
       if (g.pt < 2.4) { c.save(); for (let i = 0; i < 7; i++) { const x = ((i * 233 + t * 38) % (W + 300)) - 150, y = 130 + (i * 71) % 380, a = (1 - g.pt / 2.4) * .3; const gr = c.createRadialGradient(x, y, 0, x, y, 120); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(x - 120, y - 120, 240, 240) } c.restore() }
     }
@@ -616,6 +642,7 @@ window.FbArt = (() => {
       if (g.phase === 'goal') goalBanner(c, g, o)
       if (g.cardFx) { const f = g.cardFx, P = pj(f.x, 96 + Math.min(f.t, .4) * 30, f.z); if (P) { const k = clamp(P[2], .9, 1.6), a = clamp(2.4 - f.t, 0, 1); c.save(); c.globalAlpha = a; c.translate(P[0], P[1]); c.rotate(-.12); c.fillStyle = f.card === 2 ? '#e5303a' : '#ffd23f'; c.strokeStyle = '#fff'; c.lineWidth = 2; rr(c, -9 * k, -13 * k, 18 * k, 26 * k, 3 * k); c.fill(); c.stroke(); c.restore() } }
       else if (g.phase === 'half') banner(c, 'BABAK PERTAMA SELESAI', g.score[0] + ' - ' + g.score[1], '#fff', g.pt / 2.4, 250, 64)
+      else if (g.phase === 'end' && (g.forfeit === 0 || g.forfeit === 1)) banner(c, g.teams[g.forfeit].name.toUpperCase() + ' KALAH', 'Tersisa 6 pemain · ' + g.score[0] + ' - ' + g.score[1], '#fff', Math.min(1, g.pt / 1), 250, 58)
       else if (g.phase === 'end') banner(c, 'PELUIT PANJANG', g.score[0] + ' - ' + g.score[1], '#fff', Math.min(1, g.pt / 1), 250, 84)
     }
     // transisi potong (sinematik -> permainan)
