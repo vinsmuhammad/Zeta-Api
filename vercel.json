@@ -25,6 +25,14 @@
       "destination": "/uno.html"
     },
     {
+      "source": "/football",
+      "destination": "/football.html"
+    },
+    {
+      "source": "/football/:t",
+      "destination": "/football.html"
+    },
+    {
       "source": "/ludo/:t",
       "destination": "/ludo.html"
     },
@@ -96,7 +104,7 @@
       ]
     },
     {
-      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga|monopoli|uno|biliard|ludo)/(.*)",
+      "source": "/(verify|setting-profile|setting-welcome|catur|ulartangga|monopoli|uno|biliard|ludo|football)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

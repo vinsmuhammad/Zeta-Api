@@ -3,6 +3,15 @@
 Satu project untuk bot WhatsApp: **kirim email** (`/api/email`), **daftar / login akun, ganti password & email** (`/api/verify`) dan **website pengaturan** profile / welcome.
 Semua pakai **satu APIKEY** dan **tanpa environment variable** — isi `config.js`.
 
+## ⚽ Football — kini lapangan penuh ala Stickman Soccer
+- Halaman `/football` (juga `/football/apa-saja`). Sepak bola **5 lawan 5** (4 pemain + kiper) di lapangan penuh, kamera **miring dari atas** yang mengikuti bola, stickman berkepala hitam, gawang berjaring 3D, tribun berpenonton, papan iklan, bendera sudut. **Dimainkan di browser** (tanpa room/bot/login, tidak memakai kuota database).
+- **Sinematik pembuka** (lewati dengan tombol *Lewati* / ketuk layar / Spasi): stadion dari atas → turun ke tengah → barisan pemain dengan bendera tim melayang → kick off.
+- Mode: Pertandingan Cepat, Turnamen (semifinal + final, seri → adu penalti), Adu Penalti, 2 Pemain (satu layar).
+- Aturan: gol, tiang/mistar, lemparan ke dalam, sepak pojok, tendangan gawang, babak 1 & 2, kiper menangkap/menepis/menyelam, tekel meluncur, sundulan, stamina lari. Scoreboard + jam `MM:SS` + nama pemain & bar stamina di kiri atas + banner "N. GOL DI PERTANDINGAN INI".
+- **Kontrol sentuh:** joystik analog kiri; kanan: **TEMBAK** (tahan = lebih keras; tanpa bola = tekel), **OPER** (tanpa bola = ganti pemain), **LARI** (tahan). **Keyboard:** `WASD`/panah gerak, `F`/Spasi tembak, `G` oper, `Shift` lari, `P` jeda; pemain 2: panah + `Enter` tembak, `/` oper, `Shift` kanan lari.
+- **Selalu landscape** di semua perangkat (HP berdiri otomatis diputar lewat CSS, tombol layar penuh mengunci orientasi di Android).
+- File: `public/football.html`, `public/football-assets/` (`game.js` mesin + AI + penalti, `art.js` renderer, `sfx.js`, `fx.js`, `app.js` UI/kontrol, `style.css`). Semua suara & gambar dibuat lewat kode (aman dengan CSP `script-src 'self'`). Mesin murni logika sehingga bisa diuji di Node (`require('./public/football-assets/game.js')`).
+
 ## 🎱 Biliard (8-ball) — baru
 - Halaman `/biliard/<id>`, game `biliard` di `lib/rooms.js`. Bot membuat ruang seperti game lain: `POST /api/game { action:'open', game:'biliard', number, name, mode:'public'|'teman'|'bot', level:'mudah'|'sedang'|'susah', invite }` → `{ path }`.
 - 2 pemain atau lawan bot. Server yang menghitung fisika & aturan (`lib/games/billiard-physics.js`, `lib/games/biliard.js`); browser hanya mengirim arah, daya, dan spin lalu memutar ulang animasinya.

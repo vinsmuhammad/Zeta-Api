@@ -8,7 +8,7 @@ window.FbFx = (() => {
   let list = [], shake = 0, shakeT = 0, flash = 0
   const add = (o) => { if (list.length < 420) { if (o.z === undefined) o.z = api.z; list.push(o) } }
   const api = {
-    z: 0, cx: 640,
+    z: 0, cx: 640, world: false,
     clear() { list = []; shake = 0; flash = 0 },
     get shakeAmt() { return shake },
     shake(a = 6, t = .25) { if (calm()) return; shake = Math.max(shake, a); shakeT = Math.max(shakeT, t) },
@@ -32,13 +32,13 @@ window.FbFx = (() => {
     post(x, y) { api.hit(x, y, 1, '#ffe27a'); for (let i = 0; i < 8; i++) add({ k: 'star', x, y, vx: rnd(-160, 160), vy: rnd(-220, -40), life: rnd(.4, .7), t: 0, rot: rnd(0, TAU) }) },
     /** konfeti perayaan gol */
     confetti(cols, n = 90) {
-      for (let i = 0; i < n; i++) add({ k: 'conf', z: rnd(-170, 170), x: api.cx + rnd(-460, 460), y: rnd(20, 190), vx: rnd(-90, 90), vy: rnd(60, 220), rot: rnd(0, TAU), vr: rnd(-8, 8), w: rnd(6, 11), h: rnd(4, 7), life: rnd(2.4, 3.6), t: 0, color: cols[i % cols.length] })
+      for (let i = 0; i < n; i++) add({ k: 'conf', z: api.world ? rnd(-260, 520) : rnd(-170, 170), x: api.cx + rnd(-460, 460) * (api.world ? 1.2 : 1), y: api.world ? GY - rnd(60, 320) : rnd(20, 190), vx: rnd(-90, 90), vy: rnd(60, 220), rot: rnd(0, TAU), vr: rnd(-8, 8), w: rnd(6, 11), h: rnd(4, 7), life: rnd(2.4, 3.6), t: 0, color: cols[i % cols.length] })
     },
     /** kembang api */
     burst(x, y, color, n = 26) {
       for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rnd(-.1, .1), v = rnd(140, 300); add({ k: 'fw', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(.7, 1.2), t: 0, color }) }
     },
-    fireworks(cols) { [0, 220, 460, 700].forEach((d, i) => setTimeout(() => { api.z = rnd(120, 300); api.burst(api.cx + rnd(-420, 420), rnd(70, 200), cols[i % cols.length]); api.z = 0 }, d)) },
+    fireworks(cols) { [0, 220, 460, 700].forEach((d, i) => setTimeout(() => { api.z = api.world ? rnd(500, 800) : rnd(120, 300); api.burst(api.cx + rnd(-420, 420), api.world ? GY - rnd(180, 380) : rnd(70, 200), cols[i % cols.length]); api.z = 0 }, d)) },
     update(dt) {
       if (shakeT > 0) { shakeT -= dt; if (shakeT <= 0) shake = 0 } else shake = 0
       flash = Math.max(0, flash - dt * 1.8)
