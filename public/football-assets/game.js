@@ -5,7 +5,7 @@
 ;(function (root) {
   'use strict'
   const PX = 1000, PZ = 600, GW = 100, GHT = 66, GD = 54, BR = 7, BOXX = 330, BOXZ = 380, SIXX = 125, SIXZ = 175, SPOT = 230, CIRC = 170
-  const GRAV = 1000, DT = 1 / 120, TAU = Math.PI * 2, V0 = 150, SPR = 1.34, CHARGE = .7, PR = 11
+  const GRAV = 1000, DT = 1 / 120, TAU = Math.PI * 2, V0 = 150, SPR = 1.34, CHARGE = .7, PR = 11, REACH = 30
   const W = 1280, H = 640
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a)
   const pick = (a) => a[(Math.random() * a.length) | 0], hyp = Math.hypot
@@ -33,13 +33,13 @@
     return { team, k, gk, num: gk ? 1 : k + 2, x: 0, z: 0, vx: 0, vz: 0, dx: att(team), dz: 0, fc: att(team), st: 1, spr: false, ph: Math.random() * 6, act: 'run', t: 0, cd: 0, noPick: 0,
       chg: 0, kt: -1, kick: null, cel: 0, home: r, line: 0, ai: { t: Math.random() * .1, tx: 0, tz: 0, spr: false, hold: 0 }, dive: null, wasDown: false, mk: k }
   }
-  const ctl = () => ({ mx: 0, mz: 0, sprint: false, shoot: false, pass: false, attack: false, ws: false, wp: false, wa: false })
+  const ctl = () => ({ mx: 0, mz: 0, sprint: false, shoot: false, pass: false, attack: false, swap: false, ws: false, wp: false, wa: false, wsw: false })
   function create(o) {
     const g = {
       kind: 'match', teams: o.teams, human: o.human || [false, false], lv: LV[o.level] || LV.sedang, T: o.secs || 90, on: o.on || (() => {}), t: 0, acc: 0, ts: 1,
       phase: o.intro === false ? 'ready' : 'intro', pt: 0, clock: 0, half: 0, score: [0, 0], scorers: [[], []], last: null, lastTeam: 0, owner: null, recv: null, sp: null,
       ball: { x: 0, y: BR, z: 0, vx: 0, vy: 0, vz: 0, roll: 0, rd: 0, sp: 0 }, P: [], field: [[], []], gk: [], act: [null, null], chaser: [null, null],
-      ctrl: [ctl(), ctl()], rolesT: 0, switchT: 0, tkT: 0, excite: 0, sfxCd: {}, first: o.first === 1 ? 1 : 0, ev: [], rip: [0, 0], lastScorer: 0, stallT: 0, side: 0
+      ctrl: [ctl(), ctl()], autoSw: [true, true], offQ: [], cards: [[0, 0], [0, 0]], cardFx: null, rolesT: 0, switchT: 0, tkT: 0, excite: 0, sfxCd: {}, first: o.first === 1 ? 1 : 0, ev: [], rip: [0, 0], lastScorer: 0, stallT: 0, side: 0
     }
     for (let t = 0; t < 2; t++) {
       const f = [0, 1, 2, 3].map((k) => mkPlayer(t, k, false)), k = mkPlayer(t, 4, true)
@@ -64,14 +64,13 @@
     Object.assign(g.ball, { x: 0, y: BR, z: 0, vx: 0, vy: 0, vz: 0 })
     for (let t = 0; t < 2; t++) {
       const s = att(t), kick = t === team, f = g.field[t], k = g.gk[t]
-      f[3].x = -s * (kick ? 24 : 210); f[3].z = 0
-      f[2].x = -s * (kick ? 150 : 330); f[2].z = kick ? -70 : 0
-      f[0].x = -s * 520; f[0].z = -230; f[1].x = -s * 520; f[1].z = 230
+      const POS = { 3: [-s * (kick ? 24 : 210), 0], 2: [-s * (kick ? 150 : 330), kick ? -70 : 0], 0: [-s * 520, -230], 1: [-s * 520, 230] }
+      for (const q of f) { const ps = POS[q.k] || POS[0]; q.x = ps[0]; q.z = ps[1] }
       k.x = ownX(t) + s * 38; k.z = 0
       for (const p of g.P) if (p.team === t) { p.vx = p.vz = 0; p.act = 'run'; p.t = 0; p.kt = -1; p.kick = null; p.chg = 0; p.cd = 0; p.noPick = 0; p.cel = 0; p.dive = null; p.dx = s; p.dz = 0; p.fc = s; p.ai.t = 0; p.spr = false }
-      g.act[t] = f[3]; g.chaser[t] = f[3]
+      g.act[t] = f.find((q) => q.k === 3) || f[f.length - 1]; g.chaser[t] = g.act[t]
     }
-    g.owner = g.field[team][3]
+    g.owner = g.field[team].find((q) => q.k === 3) || g.field[team][0]
     g.ball.x = g.owner.x + att(team) * 13
     if (!quiet) emit(g, 'ready', { team })
   }
@@ -130,7 +129,7 @@
     }
     g.owner = null
     b.x = p.x + dx * 12; b.z = p.z + dz * 12; b.y = Math.max(BR, b.y)
-    b.vx = dx * sp + p.vx * .2; b.vz = dz * sp + p.vz * .2; b.vy = vy
+    const inh = k.kind === 'pass' ? 0 : .2; b.vx = dx * sp + p.vx * inh; b.vz = dz * sp + p.vz * inh; b.vy = vy
     p.noPick = .28; g.last = p; g.lastTeam = p.team
     g.recv = k.target ? { p: k.target, t: g.t } : null
     if (k.target && g.human[p.team] && !k.target.gk) { g.act[p.team] = k.target }
@@ -158,42 +157,69 @@
     }
     return best
   }
+  // kecepatan awal bola menggelinding agar menempuh jarak d dalam waktu T (gesekan: v' = -.8v - 34)
+  function passSpeed(d, T) { const A = 42.5, e = Math.exp(-.8 * T); return clamp((d + A * T) * .8 / (1 - e) - A, 240, 900) }
   function doPass(g, p, dx, dz, cone, ch) {
     const q = passTarget(g, p, dx, dz, cone)
     if (q) {
-      const d0 = dist2(p, q), sp0 = clamp(d0 * 1.5 + 150, 300, 680), L = lead(q, d0 / sp0 * .75), tx = clamp(L.x, -PX + 30, PX - 30), tz = clamp(L.z, -PZ + 30, PZ - 30)
-      const d = hyp(tx - p.x, tz - p.z) || 1
-      return startKick(g, p, 'pass', { dx: tx - p.x, dz: tz - p.z, sp: clamp(d * 1.5 + 150, 300, 680), vy: 0, target: q, ch: .4 })
+      let L = { x: q.x, z: q.z }, T = .6
+      for (let i = 0; i < 3; i++) { const d = hyp(L.x - p.x, L.z - p.z) || 1; T = clamp(d / 480, .28, 1.2); L = lead(q, T * .8); L.x = clamp(L.x, -PX + 30, PX - 30); L.z = clamp(L.z, -PZ + 30, PZ - 30) }
+      const d = hyp(L.x - p.x, L.z - p.z) || 1
+      return startKick(g, p, 'pass', { dx: L.x - p.x, dz: L.z - p.z, sp: passSpeed(d, T), vy: 0, target: q, ch: .4 })
     }
-    return startKick(g, p, 'pass', { dx, dz, sp: 360 + (ch || 0) * 200, vy: 0, ch: .35 })
+    return startKick(g, p, 'pass', { dx, dz, sp: 380 + (ch || 0) * 200, vy: 0, ch: .35 })
   }
 
   // ------- gerakan khusus -------
   function slide(g, p) {
     if (p.act !== 'run' || p.cd > 0 || p.gk || p.kt >= 0) return false
-    p.act = 'slide'; p.t = .55; p.cd = .9; p.chg = 0; p.tkMiss = false
+    p.act = 'slide'; p.t = .55; p.cd = .9; p.chg = 0; p.tkMiss = false; p.hit = false
     const n = hyp(p.dx, p.dz) || 1, sp = 330
     p.vx = p.dx / n * sp; p.vz = p.dz / n * sp
     emit(g, 'slide', { p }); return true
   }
+  // sev: 1 = pelanggaran biasa, 2 = kartu kuning, 3 = kartu merah langsung
+  function foul(g, p, q, sev) {
+    let card = sev === 3 ? 2 : sev === 2 ? 1 : 0
+    if (card === 1) { p.yc = (p.yc || 0) + 1; if (p.yc >= 2) card = 2 }
+    stun(g, q, .9)
+    if (card === 2 && g.field[p.team].length <= 2) card = 1
+    if (card) g.cards[p.team][card - 1]++
+    const t = p.team, fx = clamp(q.x, -PX + 60, PX - 60), fz = clamp(q.z, -PZ + 40, PZ - 40)
+    const pen = Math.abs(q.x - ownX(t)) < BOXX && Math.abs(q.z) < BOXZ && (q.x - ownX(t)) * att(t) > 0
+    g.cardFx = card ? { x: p.x, z: p.z, card, t: 0 } : null
+    emit(g, 'foul', { p, q, card, pen })
+    if (card === 2) g.offQ.push(p)
+    if (pen) setpiece(g, 'free', q.team, ownX(t) + att(t) * SPOT, 0, true)
+    else setpiece(g, 'free', q.team, fx, fz)
+  }
+  function sendOff(g, p) {
+    const t = p.team, i = g.field[t].indexOf(p); if (i < 0 || g.field[t].length <= 2) return
+    g.field[t].splice(i, 1); const j = g.P.indexOf(p); if (j >= 0) g.P.splice(j, 1)
+    if (g.owner === p) g.owner = null
+    if (g.sp && g.sp.taker === p) g.sp.taker = g.field[t][0]
+    if (g.act[t] === p) g.act[t] = g.field[t].find((q) => q.act !== 'down') || g.field[t][0]
+    if (g.chaser[t] === p) g.chaser[t] = g.field[t][0]
+    if (g.recv && g.recv.p === p) g.recv = null
+  }
   function stun(g, p, tm) { p.act = 'down'; p.t = tm; p.chg = 0; p.kt = -1; p.kick = null; if (g.owner === p) release(g, p.vx * .4, p.vz * .4, 0); emit(g, 'fall', { p }) }
 
   // ------- aturan: bola keluar, sepak pojok, gawang, lemparan -------
-  function setpiece(g, kind, team, x, z) {
+  function setpiece(g, kind, team, x, z, pen) {
     const b = g.ball
     g.phase = 'set'; g.pt = 0; g.owner = null; g.recv = null
     Object.assign(b, { x, y: BR, z, vx: 0, vy: 0, vz: 0 })
     let taker
     if (kind === 'goalkick') taker = g.gk[team]
     else { taker = null; let bd = 1e9; for (const p of g.field[team]) { const d = hyp(p.x - x, p.z - z); if (p.act !== 'down' && d < bd) { bd = d; taker = p } } }
-    const s = att(team), inX = kind === 'throw' ? 0 : -Math.sign(x) || s, inZ = kind === 'throw' ? -Math.sign(z) : 0
+    const s = att(team), inX = kind === 'throw' ? 0 : kind === 'free' ? s : -Math.sign(x) || s, inZ = kind === 'throw' ? -Math.sign(z) : 0
     // penendang berdiri di belakang bola menghadap ke dalam lapangan
     if (kind === 'throw') { taker.x = x; taker.z = z + Math.sign(z) * 14 } else if (kind === 'corner') { taker.x = x + Math.sign(x) * 12; taker.z = z + Math.sign(z) * 12 } else { taker.x = x - inX * 12; taker.z = z }
     taker.vx = taker.vz = 0; taker.dx = kind === 'throw' ? 0 : inX; taker.dz = kind === 'throw' ? inZ : 0; if (kind !== 'throw') taker.fc = inX
     taker.act = 'run'; taker.kt = -1; taker.kick = null; taker.chg = 0
     // lawan mundur
     for (const q of g.P) { if (q.team === team || q.gk) continue; const d = hyp(q.x - x, q.z - z); if (d < 130) { const a = Math.atan2(q.z - z, q.x - x); q.x = x + Math.cos(a) * 130; q.z = z + Math.sin(a) * 130 } }
-    g.sp = { kind, team, taker, x, z, t: 0, auto: kind === 'goalkick' ? rnd(1, 1.6) : rnd(1.1, 1.9) }
+    g.sp = { kind, team, taker, x, z, pen: !!pen, t: 0, auto: kind === 'goalkick' ? rnd(1, 1.6) : rnd(1.1, 1.9) }
     if (g.human[team] && !taker.gk) g.act[team] = taker
     emit(g, 'out', { kind, team })
   }
@@ -216,6 +242,19 @@
       const o = lobTo(p, b, clamp(t.x, -PX + 20, PX - 20), tz, clamp(hyp(t.x - b.x, tz - b.z) / 340, .5, 1))
       g.owner = null; Object.assign(b, { x: sp.x, z: sp.z - Math.sign(sp.z) * 2, y: 26, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy })
       g.recv = q ? { p: q, t: g.t } : null; if (q && g.human[team] && !q.gk) g.act[team] = q
+    } else if (sp.kind === 'free') {
+      const gx = -ownX(team), dg = hyp(gx - sp.x, sp.z)
+      if (sp.pen || dg < 540) {
+        const acc = g.human[team] ? .8 : g.lv.acc, tz = (Math.random() < .5 ? -1 : 1) * rnd(25, GW - 28) + rnd(-1, 1) * (1 - acc) * 80
+        const o = lobTo(p, b, gx, tz, clamp(dg / (sp.pen ? 600 : 520), .36, .95))
+        Object.assign(b, { x: sp.x, y: 10, z: sp.z, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy })
+      } else {
+        const q = passTarget(g, p, s, 0, -.15) || passTarget(g, p, 0, sp.z > 0 ? -1 : 1, -.9)
+        const t = q ? lead(q, .5) : { x: sp.x + s * 220, z: sp.z * .5 }, tx = clamp(t.x, -PX + 30, PX - 30), tz = clamp(t.z, -PZ + 30, PZ - 30)
+        const o = lobTo(p, b, tx, tz, clamp(hyp(tx - sp.x, tz - sp.z) / 460, .5, 1.1))
+        Object.assign(b, { x: sp.x, y: 10, z: sp.z, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy })
+        g.recv = q ? { p: q, t: g.t } : null; if (q && g.human[team] && !q.gk) g.act[team] = q
+      }
     } else if (sp.kind === 'corner') {
       const tz = rnd(-130, 130), tx = Math.sign(sp.x) * (PX - rnd(110, 190)), o = lobTo(p, b, tx, tz, rnd(.85, 1.1))
       Object.assign(b, { x: sp.x - Math.sign(sp.x) * 6, y: 8, z: sp.z - Math.sign(sp.z) * 6, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy })
@@ -244,7 +283,7 @@
       for (const p of f) { const d = hyp(p.x - tgt.x, p.z - tgt.z) - (p === cur ? 40 : 0); if (d < bd) { bd = d; best = p } }
       g.chaser[t] = best || cur
       // ganti pemain yang dikendalikan manusia (otomatis ke pemain terdekat saat bertahan)
-      if (g.human[t] && g.phase === 'play' && g.switchT <= 0) {
+      if (g.human[t] && g.autoSw[t] !== false && g.phase === 'play' && g.switchT <= 0) {
         const ac = g.act[t]
         if (hasBall(g, t) && !g.owner.gk) { if (g.owner !== ac) { g.act[t] = g.owner; emit(g, 'switch', { t }) } }
         else if (!hasBall(g, t) && !(g.recv && g.recv.p.team === t)) {
@@ -287,13 +326,13 @@
       // tetap di sisi gawang sendiri
       const gx = ownX(t), k = d > 150 ? 1 : .6
       aiSteer(g, p, L2.x + (gx - L2.x) * .06 * k, L2.z, d > 90)
-      if (d < 52 && p.cd <= 0 && p.act === 'run' && Math.random() < L.tk * 2.2 * (a.t / .13) && ((o.x - p.x) * p.dx + (o.z - p.z) * p.dz) > 0) slide(g, p)
+      if (d < 52 && p.cd <= 0 && p.act === 'run' && Math.random() < L.tk * 1.4 * (a.t / .13) && ((o.x - p.x) * p.dx + (o.z - p.z) * p.dz) > 0) slide(g, p)
       return
     }
     // menjaga lawan / area
     const h = homePos(g, p)
     if (p.k < 3) {
-      const opp = g.field[1 - t][p.mk % 4]
+      const fo = g.field[1 - t], opp = fo[p.mk % fo.length]
       if (opp && Math.abs(opp.x - ownX(t)) < 1250) { const gxx = ownX(t); const dx = gxx - opp.x, dz = -opp.z, n = hyp(dx, dz) || 1; aiSteer(g, p, opp.x + dx / n * 46, opp.z + dz / n * 46, false); return }
     }
     aiSteer(g, p, h.x, h.z, false)
@@ -371,11 +410,19 @@
     if (p.act === 'slide') {
       p.t -= dt; const f = Math.max(0, p.t / .55); p.vx *= 1 - 2.4 * dt; p.vz *= 1 - 2.4 * dt
       if (p.t > .12 && g.phase === 'play') {
-        const o = g.owner
-        if (o && o.team !== p.team && o.act !== 'down' && dist2(p, o) < 24) {
-          const win = Math.random() < (g.human[p.team] && g.act[p.team] === p ? .8 : .5 + g.lv.tk * 1.6)
-          if (win) { stun(g, o, .6); g.owner = null; b.vx = p.vx * 1.1 + rnd(-40, 40); b.vz = p.vz * 1.1 + rnd(-40, 40); b.vy = 60; g.last = p; g.lastTeam = p.team; p.noPick = .12; emit(g, 'tackle', { p, o, ok: true }) } else if (!p.tkMiss) { p.tkMiss = true; emit(g, 'tackle', { p, o, ok: false }) }
-        } else if (!o && dist2(p, b) < 26 && b.y < 18 && p.noPick <= 0) { const n = hyp(p.vx, p.vz) || 1; b.vx = p.vx / n * 420; b.vz = p.vz / n * 420; b.vy = 70; g.last = p; g.lastTeam = p.team; p.noPick = .2; emit(g, 'touch', { p, v: 420, x: b.x, y: b.y, z: b.z }) }
+        const o = g.owner, humS = g.human[p.team] && g.act[p.team] === p, ballNear = dist2(p, b) < REACH && b.y < 22
+        if (!p.hit) for (const q of g.P) {
+          if (q.team === p.team || q.gk || q.act === 'down' || q.act === 'line' || dist2(p, q) >= REACH - 2) continue
+          const behind = ((p.x - q.x) * q.dx + (p.z - q.z) * q.dz) < -4
+          if (o === q) {
+            p.hit = true
+            const win = Math.random() < (humS ? .85 : .5 + g.lv.tk * 1.6)
+            if (win && !behind) { stun(g, q, .6); g.owner = null; b.vx = p.vx * 1.1 + rnd(-40, 40); b.vz = p.vz * 1.1 + rnd(-40, 40); b.vy = 60; g.last = p; g.lastTeam = p.team; p.noPick = .12; emit(g, 'tackle', { p, o: q, ok: true }) }
+            else foul(g, p, q, behind ? (Math.random() < .12 ? 3 : 2) : (Math.random() < .3 ? 2 : 1))
+          } else if (!ballNear) { p.hit = true; foul(g, p, q, behind ? (Math.random() < .12 ? 3 : 2) : (Math.random() < .5 ? 2 : 1)) }
+          break
+        }
+        if (!p.hit && !o && dist2(p, b) < REACH && b.y < 18 && p.noPick <= 0) { const n = hyp(p.vx, p.vz) || 1; b.vx = p.vx / n * 420; b.vz = p.vz / n * 420; b.vy = 70; g.last = p; g.lastTeam = p.team; p.noPick = .2; emit(g, 'touch', { p, v: 420, x: b.x, y: b.y, z: b.z }) }
       }
       if (p.t <= 0) { p.act = 'run'; p.cd = Math.max(p.cd, .5) }
       p.ph += dt * 6; return move(g, p, dt)
@@ -408,6 +455,7 @@
             if (!startKick(g, p, 'shoot', { dx: dir[0], dz: dir[1], ch: Math.max(.25, ch) })) p.chg = 0
           }
           if (!c.shoot && p.chg > 0 && !c.ws) p.chg = 0
+          if (c.swap && !c.wsw) switchNearest(g, p.team)
           if (c.attack && !c.wa && !hav) slide(g, p) // SERANG: tekel / rebut bola
           if (c.pass && !c.wp) {
             if (hav || nearLoose) doPass(g, p, aimx, aimz, moving ? .3 : -.2, 0)
@@ -449,7 +497,7 @@
     if (p.gk && p.act !== 'dive') { const gx = ownX(p.team), s = att(p.team); p.x = s > 0 ? clamp(p.x, gx - 4, gx + BOXX) : clamp(p.x, gx - BOXX, gx + 4); p.z = clamp(p.z, -BOXZ, BOXZ) }
   }
   function switchNearest(g, t) {
-    const b = g.ball, ac = g.act[t]; let nb = null, nd = 1e9
+    const o = g.owner, b = o && o.team !== t ? o : g.ball, ac = g.act[t]; let nb = null, nd = 1e9
     for (const p of g.field[t]) { if (p === ac || p.act === 'down') continue; const d = dist2(p, b); if (d < nd) { nd = d; nb = p } }
     if (nb) { g.act[t] = nb; g.switchT = .5; emit(g, 'switch', { t }) }
   }
@@ -565,10 +613,10 @@
     const nearOk = best && best.noPick <= 0
     if (!o && nearOk && play && g.phase === 'play') {
       const p = best
-      if (bd < 16 && b.y < 16) {
+      if (bd < REACH - 6 && b.y < 16) {
         if (b.sp < 600 || (g.recv && g.recv.p === p && b.sp < 780)) trapBall(g, p)
         else { b.vx *= .4; b.vz *= .4; p.noPick = .12; emit(g, 'touch', { p, v: b.sp, x: b.x, y: b.y, z: b.z }); g.last = p; g.lastTeam = p.team }
-      } else if (bd < 17 && b.y >= 16 && b.y < 52) { // sundulan / dada
+      } else if (bd < REACH - 5 && b.y >= 16 && b.y < 52) { // sundulan / dada
         const gx = -ownX(p.team), dx = gx - p.x, dz = -p.z * .3 - 0, n = hyp(dx, dz) || 1
         const v = 200 + b.sp * .3
         b.vx = dx / n * v; b.vz = dz / n * v + rnd(-60, 60); b.vy = 150
@@ -582,11 +630,11 @@
         g.tkT = .12
         for (const q of g.P) {
           if (q.team === o.team || q.gk || q.act === 'down' || q.act === 'slide' || q.act === 'line' || q.cd > .6) continue
-          const d = dist2(q, o)
-          if (d < 20) {
-            const hum = g.human[q.team] && g.act[q.team] === q
-            let pr = (hum ? .2 : g.lv.tk) * (o.spr ? .75 : 1) * (hyp(o.vx, o.vz) < 30 ? 1.4 : 1)
-            if (Math.random() < pr) { g.owner = null; o.noPick = .3; trapBall(g, q); emit(g, 'tackle', { p: q, o, ok: true }); break }
+          const d = dist2(q, o), db = dist2(q, b)
+          if (d < REACH || db < REACH - 4) {
+            const hum = g.human[q.team] && g.act[q.team] === q, touch = db < REACH - 8 && b.y < 18 // bola kena kaki
+            let pr = (hum ? .5 : g.lv.tk * 1.5) * (o.spr ? .8 : 1) * (hyp(o.vx, o.vz) < 30 ? 1.4 : 1) * (touch ? 1.8 : 1)
+            if (Math.random() < Math.min(pr, .92)) { g.owner = null; o.noPick = .3; trapBall(g, q); emit(g, 'tackle', { p: q, o, ok: true }); break }
           }
         }
       }
@@ -629,6 +677,8 @@
     if (g.phase === 'play' || g.phase === 'set' || g.phase === 'ready') { g.rolesT -= dt; if (g.rolesT <= 0) { g.rolesT = .2; updRoles(g) } }
     // ----- pemain -----
     for (const p of g.P) updPlayer(g, p, dt)
+    if (g.offQ.length) { for (const p of g.offQ) sendOff(g, p); g.offQ.length = 0 }
+    if (g.cardFx) { g.cardFx.t += dt; if (g.cardFx.t > 2.4) g.cardFx = null }
     for (const p of g.gk) if (p.team >= 0) gkWatch(g, p)
     // ----- bola -----
     if (g.phase === 'ready' && g.owner) { const o = g.owner; b.x = o.x + o.dx * 13; b.z = o.z; b.y = BR; b.vx = b.vz = b.vy = 0 }
@@ -654,7 +704,7 @@
     if (g.owner && g.recv) g.recv = null
     for (const p of g.P) { if (g.owner === p && p.act === 'down') release(g, p.vx, p.vz, 0) }
     // tombol: simpan keadaan sebelumnya
-    for (const c of g.ctrl) { c.ws = c.shoot; c.wp = c.pass; c.wa = c.attack }
+    for (const c of g.ctrl) { c.ws = c.shoot; c.wp = c.pass; c.wa = c.attack; c.wsw = c.swap }
   }
   function goal(g, scorer) {
     g.score[scorer]++; g.phase = 'goal'; g.pt = 0; g.lastScorer = scorer; g.excite = 1; g.rip[scorer ? 0 : 1] = 1
@@ -765,7 +815,7 @@
     void gk
   }
 
-  const api = { PX, PZ, GW, GHT, GD, BR, BOXX, BOXZ, SIXX, SIXZ, SPOT, CIRC, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, V0, create, update, minute, clockText, skip, createPen, penUpdate, penShoot, penDive, shooter, kickoff }
+  const api = { REACH, PX, PZ, GW, GHT, GD, BR, BOXX, BOXZ, SIXX, SIXZ, SPOT, CIRC, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, V0, create, update, minute, clockText, skip, createPen, penUpdate, penShoot, penDive, shooter, kickoff }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else root.FBGame = api
 })(typeof window !== 'undefined' ? window : globalThis)

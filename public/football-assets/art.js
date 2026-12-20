@@ -416,7 +416,7 @@ window.FbArt = (() => {
     ground(p.x + (big ? p.fc * 6 : 0), p.z, big ? 17 : 11, 5.2, .3 - air * .1, c)
   }
   function ring(c, p, col, t) { // lingkaran di tanah untuk pemain yang dikendalikan
-    const r = 17 + Math.sin(t * 7) * 1.2, pts = Array.from({ length: 28 }, (_, i) => [p.x + Math.cos(i / 28 * TAU) * r, 0, p.z + Math.sin(i / 28 * TAU) * r * .92])
+    const r = F.REACH + Math.sin(t * 7) * 1.4, pts = Array.from({ length: 28 }, (_, i) => [p.x + Math.cos(i / 28 * TAU) * r, 0, p.z + Math.sin(i / 28 * TAU) * r * .92])
     const S = screenPoly(pts); if (S.length < 3) return
     c.save(); c.beginPath(); S.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath(); c.lineWidth = 2.6 * S[0][2]; c.strokeStyle = '#fff'; c.globalAlpha = .9; c.stroke(); c.lineWidth = 1.2 * S[0][2]; c.strokeStyle = col; c.stroke(); c.restore()
   }
@@ -433,7 +433,7 @@ window.FbArt = (() => {
   }
 
   // ----- teks di atas lapangan -----
-  const SPN = { throw: 'LEMPARAN KE DALAM', corner: 'SEPAK POJOK', goalkick: 'TENDANGAN GAWANG' }
+  const SPN = { throw: 'LEMPARAN KE DALAM', corner: 'SEPAK POJOK', goalkick: 'TENDANGAN GAWANG', free: 'TENDANGAN BEBAS', pen: 'PENALTI' }
   function pill(c, text, x, y, size, a = 1) {
     c.save(); c.globalAlpha = a; c.font = font(size, "'UI', Poppins"); c.textAlign = 'center'; c.textBaseline = 'middle'
     const w = c.measureText(text).width + size * 1.6, h = size * 1.9
@@ -515,9 +515,10 @@ window.FbArt = (() => {
         }
         offscreen(c, a, g.teams[t2].c1, g.two ? 'P' + (t2 + 1) : '')
       }
-      if (g.phase === 'set' && g.sp) pill(c, SPN[g.sp.kind], W / 2, 112, 19, ease(g.sp.t / .25))
+      if (g.phase === 'set' && g.sp) pill(c, SPN[g.sp.pen ? 'pen' : g.sp.kind], W / 2, 112, 19, ease(g.sp.t / .25))
       if (g.phase === 'ready') { const u = g.pt / 1.15; if (u > .35) pill(c, 'KICK OFF', W / 2, 112, 20, clamp((u - .35) * 4, 0, 1)) }
       if (g.phase === 'goal') goalBanner(c, g, o)
+      if (g.cardFx) { const f = g.cardFx, P = pj(f.x, 96 + Math.min(f.t, .4) * 30, f.z); if (P) { const k = clamp(P[2], .9, 1.6), a = clamp(2.4 - f.t, 0, 1); c.save(); c.globalAlpha = a; c.translate(P[0], P[1]); c.rotate(-.12); c.fillStyle = f.card === 2 ? '#e5303a' : '#ffd23f'; c.strokeStyle = '#fff'; c.lineWidth = 2; rr(c, -9 * k, -13 * k, 18 * k, 26 * k, 3 * k); c.fill(); c.stroke(); c.restore() } }
       else if (g.phase === 'half') banner(c, 'BABAK PERTAMA SELESAI', g.score[0] + ' - ' + g.score[1], '#fff', g.pt / 2.4, 250, 64)
       else if (g.phase === 'end') banner(c, 'PELUIT PANJANG', g.score[0] + ' - ' + g.score[1], '#fff', Math.min(1, g.pt / 1), 250, 84)
     }

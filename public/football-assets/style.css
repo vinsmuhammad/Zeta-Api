@@ -50,10 +50,20 @@ button { touch-action: manipulation }
 .pb.on { background: rgba(255, 255, 255, .42) }
 .bk { width: calc(84 * var(--u)); height: calc(84 * var(--u)); font-size: calc(12 * var(--u)) }
 .bk[data-p="0"] { right: calc(22 * var(--u)); bottom: calc(18 * var(--u)) } .bp[data-p="0"] { right: calc(116 * var(--u)); bottom: calc(22 * var(--u)) } .bs[data-p="0"] { right: calc(66 * var(--u)); bottom: calc(112 * var(--u)) }
-.ba[data-p="0"] { right: calc(138 * var(--u)); bottom: calc(100 * var(--u)) } .ba { background: rgba(255, 120, 90, .22); border-color: rgba(255, 150, 120, .8) } .ba.on { background: rgba(255, 120, 90, .5) }
+.bs[data-p="0"] { right: calc(36 * var(--u)); bottom: calc(112 * var(--u)) }
+.ba { background: rgba(255, 120, 90, .22); border-color: rgba(255, 150, 120, .8) } .ba.on { background: rgba(255, 120, 90, .5) }
+.bw { background: rgba(90, 170, 255, .22); border-color: rgba(130, 190, 255, .85) } .bw.on { background: rgba(90, 170, 255, .5) }
+.ba[data-p="0"] { right: calc(108 * var(--u)); bottom: calc(98 * var(--u)) } .bw[data-p="0"] { right: calc(180 * var(--u)); bottom: calc(70 * var(--u)) }
+.pt { width: calc(62 * var(--u)); height: calc(26 * var(--u)); border-radius: 99px; font-size: calc(10 * var(--u)); background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .6) }
+.pt.on2 { background: rgba(60, 200, 110, .38); border-color: rgba(120, 230, 160, .9); color: #fff }
+.pt[data-p="0"] { left: calc(22 * var(--u)); bottom: calc(152 * var(--u)) }
 #pad.two .ba[data-p="0"] { right: auto; left: calc(206 * var(--u)); bottom: calc(60 * var(--u)); width: calc(50 * var(--u)); height: calc(50 * var(--u)); font-size: calc(8 * var(--u)) }
 #pad.two .ba[data-p="1"] { left: auto; right: calc(206 * var(--u)); bottom: calc(60 * var(--u)); width: calc(50 * var(--u)); height: calc(50 * var(--u)); font-size: calc(8 * var(--u)) }
-#pad.pen .ba { display: none }
+#pad.two .bw[data-p="0"] { right: auto; left: calc(206 * var(--u)); bottom: calc(116 * var(--u)); width: calc(50 * var(--u)); height: calc(50 * var(--u)); font-size: calc(8 * var(--u)) }
+#pad.two .bw[data-p="1"] { left: auto; right: calc(206 * var(--u)); bottom: calc(116 * var(--u)); width: calc(50 * var(--u)); height: calc(50 * var(--u)); font-size: calc(8 * var(--u)) }
+#pad.two .pt[data-p="0"] { left: calc(22 * var(--u)); bottom: calc(120 * var(--u)); width: calc(58 * var(--u)) }
+#pad.two .pt[data-p="1"] { left: auto; right: calc(22 * var(--u)); bottom: calc(120 * var(--u)); width: calc(58 * var(--u)) }
+#pad.pen .ba, #pad.pen .bw, #pad.pen .pt { display: none }
 #pad:not(.two) [data-p="1"] { display: none }
 #pad.two .stick { width: calc(96 * var(--u)); height: calc(96 * var(--u)) }
 #pad.two .bk[data-p="0"] { right: auto; left: calc(132 * var(--u)); bottom: calc(18 * var(--u)); width: calc(66 * var(--u)); height: calc(66 * var(--u)) }

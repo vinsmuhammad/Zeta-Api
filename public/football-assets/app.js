@@ -30,19 +30,22 @@
   const toStage = (e) => (L.rot ? [e.clientY, L.iw - e.clientX] : [e.clientX, e.clientY])
 
   // ================= kontrol =================
-  const mkc = () => ({ l: 0, r: 0, u: 0, d: 0, k: 0, p: 0, s: 0, a: 0, ax: 0, ay: 0 })
+  const mkc = () => ({ l: 0, r: 0, u: 0, d: 0, k: 0, p: 0, s: 0, a: 0, w: 0, ax: 0, ay: 0 })
   const ctl = [mkc(), mkc()]
   const clr = () => { for (const c of ctl) Object.assign(c, mkc()) }
   let S = { mode: null, g: null, pen: null, run: false, paused: false, two: false }
   const KEYS = {
-    KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyF: [0, 'k'], KeyJ: [0, 'k'], KeyG: [0, 'p'], KeyK: [0, 'p'], ShiftLeft: [0, 's'], KeyH: [0, 's'], KeyE: [0, 'a'], KeyC: [0, 'a'],
-    ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], Enter: [1, 'k'], KeyL: [1, 'k'], Slash: [1, 'p'], ShiftRight: [1, 's'], Period: [1, 'a']
+    KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyF: [0, 'k'], KeyJ: [0, 'k'], KeyG: [0, 'p'], KeyK: [0, 'p'], ShiftLeft: [0, 's'], KeyH: [0, 's'], KeyE: [0, 'a'], KeyC: [0, 'a'], KeyQ: [0, 'w'], Tab: [0, 'w'],
+    ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], Enter: [1, 'k'], KeyL: [1, 'k'], Slash: [1, 'p'], ShiftRight: [1, 's'], Period: [1, 'a'], Comma: [1, 'w']
   }
   const keyOf = (code) => {
     let m = KEYS[code]; if (!m) { if (code === 'Space' || code === 'KeyZ') m = [0, 'k']; else if (code === 'KeyX') m = [0, 'p']; else return null }
     return S.two ? m : [0, m[1]] // 1 pemain: kedua set tombol milik pemain 1
   }
+  const paintAuto = () => { for (const b of pad.querySelectorAll('.pt')) { const on = !S.g || S.g.autoSw[+b.dataset.p] !== false; b.classList.toggle('on2', on); b.textContent = on ? 'AUTO' : 'MANUAL' } }
+  const toggleAuto = (p) => { if (!S.g || S.mode !== 'match') return; const i = S.two ? p : 0; S.g.autoSw[i] = !(S.g.autoSw[i] !== false); paintAuto(); toast((S.two ? 'P' + (i + 1) + ': ' : '') + (S.g.autoSw[i] ? 'Ganti pemain otomatis AKTIF' : 'Ganti pemain MANUAL'), 1400) }
   addEventListener('keydown', (e) => {
+    if (S.run && !S.paused && S.mode === 'match' && !e.repeat && (e.code === 'KeyT' || e.code === 'KeyM')) { e.preventDefault(); toggleAuto(e.code === 'KeyM' ? 1 : 0); return }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (S.run) setPause(!S.paused); return }
     if (S.g && S.g.phase === 'intro' && ['Space', 'Enter'].includes(e.code)) { e.preventDefault(); F.skip(S.g); return }
     if (!S.run || S.paused) return
@@ -57,6 +60,7 @@
   // tombol sentuh: LARI (tahan), OPER, SERANG (tekel), TEMBAK (tahan = lebih keras)
   for (const b of pad.querySelectorAll('.pb')) {
     const p = +b.dataset.p, a = b.dataset.a
+    if (b.classList.contains('pt')) { b.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleAuto(p) }); b.addEventListener('contextmenu', (e) => e.preventDefault()); continue }
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch {} b.classList.add('on'); ctl[p][a] = 1; if (a === 'k' && S.pen) keeperDive(p, 'k') })
     const up = () => { b.classList.remove('on'); ctl[p][a] = 0 }
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up)
@@ -75,7 +79,7 @@
     d.addEventListener('pointermove', (e) => { if (id === e.pointerId) set2(e) })
     d.addEventListener('pointerup', off); d.addEventListener('pointercancel', off); d.addEventListener('lostpointercapture', off)
   }
-  const padShow = () => { pad.classList.toggle('pen', !!S && S.mode === 'pen'); pad.classList.toggle('hide', !(touch && S.run && !(S.g && S.g.phase === 'intro'))) }
+  const padShow = () => { pad.classList.toggle('pen', !!S && S.mode === 'pen'); paintAuto(); pad.classList.toggle('hide', !(touch && S.run && !(S.g && S.g.phase === 'intro'))) }
   // vektor gerak (tombol arah + joystik); atas layar = sisi jauh lapangan (+z)
   const vec = (c) => { let x = c.r - c.l + c.ax, y = c.u - c.d + c.ay; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m } return [x, y] }
   // penalti: bidik / menyelam
@@ -116,7 +120,7 @@
     for (const b of $('teams').children) b.classList.toggle('on', +b.dataset.i === set.team)
     for (const b of $('lvl').children) b.classList.toggle('on', b.dataset.v === set.level)
     for (const b of $('dur').children) b.classList.toggle('on', +b.dataset.v === set.dur)
-    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, tanpa bola = tekel), OPER, SERANG (tekel/rebut bola), dan LARI (tahan).' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras, tanpa bola = tekel), <b>G</b> oper, <b>E</b> serang (tekel), <b>Shift</b> lari. <b>P</b> jeda.'
+    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, tanpa bola = tekel), OPER, SERANG (tekel), GANTI (pindah pemain), dan LARI (tahan). Tombol AUTO = ganti pemain otomatis. Menekel sembarangan = pelanggaran & kartu.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras, tanpa bola = tekel), <b>G</b> oper, <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>Shift</b> lari. <b>P</b> jeda.'
     syncMute()
   }
   $('teams').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.team = +b.dataset.i; save(); paintMenu(); SFX.click() } }
@@ -143,9 +147,9 @@
     cfg = c; cfg.level = cfg.level || set.level; S.two = c.mode === 'two'
     $('istage').textContent = c.label; $('ib0').style.setProperty('--c', c.teams[0].c1); $('ib1').style.setProperty('--c', c.teams[1].c1)
     $('in0').textContent = c.teams[0].name; $('in1').textContent = c.teams[1].name; $('ir0').textContent = c.sub[0]; $('ir1').textContent = c.sub[1]
-    const kb = c.mode === 'two' ? 'Pemain 1: WASD + F tembak, G oper, E serang, Shift lari. Pemain 2: panah + Enter tembak, / oper, . serang, Shift kanan lari.' : 'WASD / panah bergerak, F / Spasi tembak, G oper, Shift lari.'
+    const kb = c.mode === 'two' ? 'Pemain 1: WASD + F tembak, G oper, E serang, Q ganti, Shift lari. Pemain 2: panah + Enter tembak, / oper, . serang, , ganti, Shift kanan lari.' : 'WASD / panah bergerak, F / Spasi tembak, G oper, Shift lari.'
     $('ihint').textContent = c.mode === 'pen' ? (touch ? 'Sentuh gawang untuk membidik, tahan tombol tendang untuk tenaga, lepas untuk menembak. Saat menjaga, sentuh arah untuk menyelam.' : 'Gerakkan mouse / panah untuk membidik, tahan tendang untuk tenaga, lepas untuk menembak. Saat menjaga, tekan arah untuk menyelam.')
-      : c.mode === 'two' ? (touch ? 'Pemain 1 di kiri layar, pemain 2 di kanan. Joystik untuk bergerak, TEMBAK / OPER / SERANG / LARI di sampingnya.' : kb) : touch ? 'Joystik kiri untuk bergerak. TEMBAK (tahan untuk tembakan keras), OPER ke rekan, SERANG untuk menekel/merebut bola, LARI untuk berlari cepat.' : kb + ' Tahan tembak untuk tembakan keras.'
+      : c.mode === 'two' ? (touch ? 'Pemain 1 di kiri layar, pemain 2 di kanan. Joystik untuk bergerak, TEMBAK / OPER / SERANG / GANTI / LARI di sampingnya.' : kb) : touch ? 'Joystik kiri untuk bergerak. TEMBAK (tahan untuk tembakan keras), OPER ke rekan, SERANG untuk menekel, GANTI untuk pindah ke pemain terdekat (AUTO = otomatis), LARI untuk berlari cepat.' : kb + ' Tahan tembak untuk tembakan keras.'
     $('menu').classList.add('hide'); $('res').classList.add('hide'); $('intro').classList.remove('hide'); $('igo').focus?.()
   }
   $('igo').onclick = () => { SFX.click(); $('intro').classList.add('hide'); cfg.mode === 'pen' ? startPen(cfg, false) : startMatch(cfg) }
@@ -202,6 +206,7 @@
       case 'tackle': SFX.touch(420); if (d.ok) FX.dust(d.o.x, 4, 1, d.o.z); break
       case 'fall': SFX.land(500); FX.dust(d.p.x, 4, 1.2, d.p.z); break
       case 'switch': SFX.switch(); break
+      case 'foul': SFX.whistle('start'); FX.dust(d.q.x, 5, 1.2, d.q.z); toast((d.card === 2 ? 'KARTU MERAH' : d.card === 1 ? 'KARTU KUNING' : 'PELANGGARAN') + ' · ' + g.teams[d.p.team].code + ' #' + d.p.num + (d.pen ? ' · PENALTI' : ''), 2200); break
       case 'out': SFX.whistle('start'); break
       case 'whistle': SFX.whistle(d.kind); break
       case 'half': toast('Babak pertama selesai'); break
@@ -299,7 +304,7 @@
     if (S.run && S.mode === 'match') {
       const g = S.g
       if (!S.paused) {
-        for (let t = 0; t < 2; t++) if (g.human[t]) { const c = ctl[S.two ? t : 0], q = g.ctrl[t], [mx, mz] = vec(c); q.mx = mx; q.mz = mz; q.sprint = !!c.s; q.shoot = !!c.k; q.pass = !!c.p; q.attack = !!c.a }
+        for (let t = 0; t < 2; t++) if (g.human[t]) { const c = ctl[S.two ? t : 0], q = g.ctrl[t], [mx, mz] = vec(c); q.mx = mx; q.mz = mz; q.sprint = !!c.s; q.shoot = !!c.k; q.pass = !!c.p; q.attack = !!c.a; q.swap = !!c.w }
         F.update(g, dt); FX.update(dt); syncUI()
         for (const p of g.P) if (p.act === 'run' && Math.hypot(p.vx, p.vz) > 150 && Math.random() < dt * 7) FX.dust(p.x - p.fc * 6, 1, .6, p.z)
         SFX.crowd(clamp(.22 + g.excite * .78 + (Math.abs(g.ball.x) > 600 ? .1 : 0), 0, 1))
