@@ -1,0 +1,4 @@
+UPDATE FOOTBALL - formasi 4-3-3 (sesuai gambar), peran per posisi, taktik
+Ekstrak di root proyek (folder yang berisi server.js) dan timpa semua file.
+File: public/football.html + public/football-assets/* (app.js, art.js, fx.js, game.js, sfx.js, style.css)
+Tidak ada perubahan di server.js / vercel.json / loader.js.

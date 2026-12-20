@@ -5,8 +5,9 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), W = 1280, H = 640
   const stage = $('stage'), box = $('box'), cv = $('cv'), ctx = cv.getContext('2d'), pad = $('pad')
   const LEVELS = ['mudah', 'sedang', 'susah'], LNAME = { mudah: 'Mudah', sedang: 'Sedang', susah: 'Susah' }
-  let set = { team: 0, level: 'sedang', dur: 120 }
+  let set = { team: 0, level: 'sedang', dur: 120, form: '4-3-3', tac: 'seimbang' }
   const DURS = [60, 120, 180, 300, 600]
+  const TACN = { seimbang: 'Seimbang', menyerang: 'Menyerang', bertahan: 'Bertahan', balik: 'Serang balik', tekan: 'Tekan tinggi' }
   try { Object.assign(set, JSON.parse(localStorage.getItem('fb-set') || '{}')) } catch {}
   set.dur = DURS.reduce((a, b) => (Math.abs(b - set.dur) < Math.abs(a - set.dur) ? b : a), DURS[1]) // nilai lama (60/90/150) dipetakan ke yang terdekat
   // ----- cegah zoom: ketuk dua kali, cubit, dan gestur zoom Safari -----
@@ -59,9 +60,21 @@
     let m = KEYS[code]; if (!m) { if (code === 'Space' || code === 'KeyZ') m = [0, 'k']; else if (code === 'KeyX') m = [0, 'p']; else return null }
     return S.two ? m : [0, m[1]] // 1 pemain: kedua set tombol milik pemain 1
   }
-  const paintAuto = () => { for (const b of pad.querySelectorAll('.pt')) { const on = !S.g || S.g.autoSw[+b.dataset.p] !== false; b.classList.toggle('on2', on); b.textContent = on ? 'AUTO' : 'MANUAL' } }
+  const tacTeam = (p) => (S.two ? p : S.g && !S.g.human[0] && S.g.human[1] ? 1 : 0)
+  const paintAuto = () => {
+    for (const b of pad.querySelectorAll('.pt')) {
+      if (b.classList.contains('pk')) { if (S.g && S.g.tac) b.textContent = (TACN[S.g.tac[tacTeam(+b.dataset.p)]] || 'TAKTIK').toUpperCase(); continue }
+      const on = !S.g || S.g.autoSw[+b.dataset.p] !== false; b.classList.toggle('on2', on); b.textContent = on ? 'AUTO' : 'MANUAL'
+    }
+  }
+  const cycleTac = (p) => {
+    if (!S.g || S.mode !== 'match') return
+    const t = tacTeam(p), ks = F.TAC_KEYS, nx = ks[(ks.indexOf(S.g.tac[t]) + 1) % ks.length]
+    F.setTactic(S.g, t, nx); paintAuto(); toast((S.two ? 'P' + (t + 1) + ' · ' : '') + 'Taktik: ' + TACN[nx], 1600)
+  }
   const toggleAuto = (p) => { if (!S.g || S.mode !== 'match') return; const i = S.two ? p : 0; S.g.autoSw[i] = !(S.g.autoSw[i] !== false); paintAuto(); toast((S.two ? 'P' + (i + 1) + ': ' : '') + (S.g.autoSw[i] ? 'Ganti pemain otomatis AKTIF' : 'Ganti pemain MANUAL'), 1400) }
   addEventListener('keydown', (e) => {
+    if (S.run && !S.paused && S.mode === 'match' && !e.repeat && (e.code === 'KeyR' || e.code === 'KeyN')) { e.preventDefault(); cycleTac(e.code === 'KeyN' ? 1 : 0); return }
     if (S.run && !S.paused && S.mode === 'match' && !e.repeat && (e.code === 'KeyT' || e.code === 'KeyM')) { e.preventDefault(); toggleAuto(e.code === 'KeyM' ? 1 : 0); return }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (S.run) setPause(!S.paused); return }
     if (S.g && S.g.phase === 'intro' && ['Space', 'Enter'].includes(e.code)) { e.preventDefault(); F.skip(S.g); return }
@@ -77,7 +90,7 @@
   // tombol sentuh: LARI (tahan), OPER, SERANG (tekel), TEMBAK (tahan = lebih keras)
   for (const b of pad.querySelectorAll('.pb')) {
     const p = +b.dataset.p, a = b.dataset.a
-    if (b.classList.contains('pt')) { b.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleAuto(p) }); b.addEventListener('contextmenu', (e) => e.preventDefault()); continue }
+    if (b.classList.contains('pt')) { b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.contains('pk') ? cycleTac(p) : toggleAuto(p) }); b.addEventListener('contextmenu', (e) => e.preventDefault()); continue }
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch {} b.classList.add('on'); ctl[p][a] = 1; if (a === 'k' && S.pen) keeperDive(p, 'k') })
     const up = () => { b.classList.remove('on'); ctl[p][a] = 0 }
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up)
@@ -137,11 +150,15 @@
     for (const b of $('teams').children) b.classList.toggle('on', +b.dataset.i === set.team)
     for (const b of $('lvl').children) b.classList.toggle('on', b.dataset.v === set.level)
     for (const b of $('dur').children) b.classList.toggle('on', +b.dataset.v === set.dur)
-    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, hanya menendang). OPER: ketuk = oper otomatis, tahan = atur kecepatan oper (bar biru, penuh = bola lambung). SERANG (tekel), GANTI (pindah pemain), LARI (tahan). Ada offside, tembok tendangan bebas, dan menekel dari belakang = pelanggaran.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras), <b>G</b> oper (tahan = atur kecepatan), <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>Shift</b> lari. <b>P</b> jeda.'
+    for (const b of $('form').children) b.classList.toggle('on', b.dataset.v === set.form)
+    for (const b of $('tac').children) b.classList.toggle('on', b.dataset.v === set.tac)
+    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, hanya menendang). OPER: ketuk = oper otomatis, tahan = atur kecepatan oper (bar biru, penuh = bola lambung). SERANG (tekel), GANTI (pindah pemain), LARI (tahan). Ada offside, tembok tendangan bebas, dan menekel dari belakang = pelanggaran.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras), <b>G</b> oper (tahan = atur kecepatan), <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>R</b> ganti taktik, <b>Shift</b> lari. <b>P</b> jeda.'
     syncMute()
   }
   $('teams').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.team = +b.dataset.i; save(); paintMenu(); SFX.click() } }
   $('lvl').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.level = b.dataset.v; save(); paintMenu(); SFX.click() } }
+  $('form').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.form = b.dataset.v; save(); paintMenu(); SFX.click() } }
+  $('tac').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.tac = b.dataset.v; save(); paintMenu(); SFX.click() } }
   $('dur').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.dur = +b.dataset.v; save(); paintMenu(); SFX.click() } }
   $('menu').querySelector('.modes').onclick = (e) => { const b = e.target.closest('.mode'); if (b) { SFX.click(); newMode(b.dataset.mode) } }
 
@@ -179,7 +196,7 @@
   }
   function startMatch(c, secs) {
     FX.clear(); FX.world = true; ART.init(c.theme, c.teams); hudNames(c)
-    const g = F.create({ teams: c.teams, human: c.human, level: c.level, secs: secs || set.dur, theme: c.theme, on: evMatch }); g.two = c.mode === 'two'
+    const g = F.create({ teams: c.teams, human: c.human, level: c.level, secs: secs || set.dur, theme: c.theme, forms: [0, 1].map((t) => (c.human[t] ? set.form : undefined)), tacs: [0, 1].map((t) => (c.human[t] ? set.tac : undefined)), on: evMatch }); g.two = c.mode === 'two'
     S = { mode: 'match', g, pen: null, run: true, paused: false, two: c.mode === 'two', done: false, ui: '' }
     $('marks').classList.add('hide'); pad.classList.toggle('two', S.two); $('who1').classList.toggle('hide', !S.two); syncUI(); SFX.crowd(.25)
   }

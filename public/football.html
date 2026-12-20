@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0b0b0c"><title>Football</title>
-<link rel="stylesheet" href="/game-theme.css?v=1"><link rel="stylesheet" href="/game-icons.css?v=1"><link rel="stylesheet" href="/football-assets/style.css?v=12">
-<script src="/game-icons.js?v=1"></script><script src="/game-assets/loader.js?v=6"></script></head>
+<link rel="stylesheet" href="/game-theme.css?v=7"><link rel="stylesheet" href="/game-icons.css?v=7"><link rel="stylesheet" href="/football-assets/style.css?v=7">
+<script src="/game-icons.js?v=7"></script><script src="/game-assets/loader.js?v=7"></script></head>
 <body>
 <div id="stage">
   <div id="box"><canvas id="cv" aria-label="Lapangan sepak bola"></canvas></div>
@@ -30,6 +30,7 @@
     <button class="pb ba" data-p="0" data-a="a" type="button">SERANG</button>
     <button class="pb bw" data-p="0" data-a="w" type="button">GANTI</button>
     <button class="pb pt on2" data-p="0" type="button">AUTO</button>
+    <button class="pb pt pk" data-p="0" type="button">TAKTIK</button>
     <button class="pb bk" data-p="0" data-a="k" type="button">TEMBAK</button>
     <div class="stick" data-p="1"><i class="ring"></i><i class="nub"></i></div>
     <button class="pb bs" data-p="1" data-a="s" type="button">LARI</button>
@@ -37,6 +38,7 @@
     <button class="pb ba" data-p="1" data-a="a" type="button">SERANG</button>
     <button class="pb bw" data-p="1" data-a="w" type="button">GANTI</button>
     <button class="pb pt on2" data-p="1" type="button">AUTO</button>
+    <button class="pb pt pk" data-p="1" type="button">TAKTIK</button>
     <button class="pb bk" data-p="1" data-a="k" type="button">TEMBAK</button>
   </div>
 
@@ -54,6 +56,8 @@
         <div class="opts">
           <div class="opt"><label>Tim kamu</label><div id="teams" class="teams"></div></div>
           <div class="opt"><label>Level komputer</label><div class="seg" id="lvl"><button data-v="mudah" type="button">Mudah</button><button data-v="sedang" type="button">Sedang</button><button data-v="susah" type="button">Susah</button></div></div>
+          <div class="opt"><label>Formasi</label><div class="seg" id="form"><button data-v="4-3-3" type="button">4-3-3</button><button data-v="4-4-2" type="button">4-4-2</button><button data-v="4-2-3-1" type="button">4-2-3-1</button><button data-v="3-5-2" type="button">3-5-2</button></div></div>
+          <div class="opt"><label>Taktik</label><div class="seg" id="tac"><button data-v="seimbang" type="button">Seimbang</button><button data-v="menyerang" type="button">Menyerang</button><button data-v="bertahan" type="button">Bertahan</button><button data-v="balik" type="button">Serang balik</button><button data-v="tekan" type="button">Tekan tinggi</button></div></div>
           <div class="opt"><label>Lama main <small>(waktu nyata)</small></label><div class="seg" id="dur"><button data-v="60" type="button">1 mnt</button><button data-v="120" type="button">2 mnt</button><button data-v="180" type="button">3 mnt</button><button data-v="300" type="button">5 mnt</button><button data-v="600" type="button">10 mnt</button></div></div>
           <p class="keys" id="keys"></p>
         </div>
@@ -69,5 +73,5 @@
 
   <div id="res" class="ov hide"><canvas id="conf" aria-hidden="true"></canvas><div class="card2 result"><div id="trophy"></div><h2 id="rt"></h2><div class="score"><span id="rn0"></span><b id="rs"></b><span id="rn1"></span></div><p id="rsub"></p><div class="row"><button id="rnext" class="pri" type="button">Main lagi</button><button id="rmenu" type="button">Menu</button></div></div></div>
 </div>
-<script src="/football-assets/game.js?v=13"></script><script src="/football-assets/sfx.js?v=12"></script><script src="/football-assets/fx.js?v=12"></script><script src="/football-assets/art.js?v=12"></script><script src="/football-assets/app.js?v=12"></script>
+<script src="/football-assets/game.js?v=7"></script><script src="/football-assets/sfx.js?v=7"></script><script src="/football-assets/fx.js?v=7"></script><script src="/football-assets/art.js?v=7"></script><script src="/football-assets/app.js?v=7"></script>
 </body></html>

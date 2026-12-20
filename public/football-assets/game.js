@@ -29,33 +29,53 @@
     sedang: { spd: .94, think: .13, gk: .72, acc: .66, shoot: .72, tk: .15, shootD: 430, pass: .6 },
     susah: { spd: 1.03, think: .08, gk: .9, acc: .86, shoot: .92, tk: .23, shootD: 540, pass: .75 }
   }
-  // formasi 4-3-3: k 0-3 bek · 4-6 gelandang · 7-9 penyerang (k 9 = penyerang tengah, pengambil kickoff & pemain awal yang dikendalikan) · k 10 = kiper
-  const NF = 10, GKK = 10, FW = 9, MIN_PLAYERS = 7 // kurang dari 7 pemain (tersisa 6) = kalah
-  const ROLES = [
-    { u: .17, v: -.8 }, { u: .17, v: -.27 }, { u: .17, v: .27 }, { u: .17, v: .8 },
-    { u: .35, v: -.5 }, { u: .39, v: 0 }, { u: .35, v: .5 },
-    { u: .54, v: -.62 }, { u: .54, v: .62 }, { u: .6, v: 0 }
-  ]
-  const NUMS = [5, 3, 2, 4, 7, 10, 6, 11, 8, 9] // nomor punggung sesuai formasi 4-3-3 (kiper = 1)
+  // ===== FORMASI · PERAN · TAKTIK =====
+  // slot = [peran, nomor punggung, u, v] — u: 0 = gawang sendiri .. 1 = gawang lawan (bentuk seperti papan formasi), v: -1 kiri .. +1 kanan. 10 pemain + kiper.
+  // 4-3-3 mengikuti gambar referensi: bek sayap (5 & 4) sedikit lebih tinggi dari bek tengah (3 & 2), segitiga gelandang 7-6 dengan 10 di depan, sayap 11 & 8, striker 9 paling depan.
+  const FORMS = {
+    '4-3-3': [['LB', 5, .38, -.78], ['CB', 3, .27, -.27], ['CB', 2, .27, .27], ['RB', 4, .38, .78], ['CM', 7, .52, -.36], ['AM', 10, .65, 0], ['CM', 6, .52, .36], ['LW', 11, .73, -.7], ['RW', 8, .73, .7], ['ST', 9, .85, 0]],
+    '4-4-2': [['LB', 3, .36, -.78], ['CB', 5, .26, -.27], ['CB', 4, .26, .27], ['RB', 2, .36, .78], ['LM', 11, .54, -.72], ['CM', 8, .5, -.25], ['CM', 6, .5, .25], ['RM', 7, .54, .72], ['ST', 10, .8, -.2], ['ST', 9, .82, .2]],
+    '4-2-3-1': [['LB', 3, .36, -.78], ['CB', 5, .26, -.27], ['CB', 4, .26, .27], ['RB', 2, .36, .78], ['DM', 6, .44, -.22], ['DM', 8, .44, .22], ['LW', 11, .66, -.7], ['AM', 10, .68, 0], ['RW', 7, .66, .7], ['ST', 9, .86, 0]],
+    '3-5-2': [['CB', 5, .26, -.45], ['CB', 4, .23, 0], ['CB', 3, .26, .45], ['LWB', 11, .5, -.86], ['CM', 8, .52, -.34], ['DM', 6, .42, 0], ['CM', 10, .56, .34], ['RWB', 7, .5, .86], ['ST', 9, .8, -.2], ['ST', 2, .82, .2]]
+  }
+  const FORM_KEYS = Object.keys(FORMS)
+  const LINE_OF = { CB: 'D', LB: 'D', RB: 'D', LWB: 'D', RWB: 'D', DM: 'M', CM: 'M', AM: 'M', LM: 'M', RM: 'M', LW: 'F', RW: 'F', ST: 'F' }
+  const WIDE = { LB: 1, RB: 1, LWB: 1, RWB: 1, LM: 1, RM: 1, LW: 1, RW: 1 }
+  // line: tinggi garis belakang · press: jumlah pemain yang menekan bola · pd: jarak maksimal menekan · width: lebar tim · comp: kerapatan antar lini
+  // over: overlap bek sayap (0/1 sisi bola/2 keduanya) · up: seberapa ikut naik-turun mengikuti bola · dir: kecenderungan operan langsung ke depan · cnt: serang balik
+  const TACS = {
+    seimbang: { name: 'Seimbang', line: .25, press: 2, pd: 520, width: 1, comp: 1, over: 1, up: 1, dir: .5, cnt: 0 },
+    menyerang: { name: 'Menyerang', line: .31, press: 2, pd: 600, width: 1.1, comp: 1.08, over: 2, up: 1.2, dir: .4, cnt: 0 },
+    bertahan: { name: 'Bertahan', line: .15, press: 1, pd: 380, width: .92, comp: .86, over: 0, up: .75, dir: .6, cnt: 0 },
+    balik: { name: 'Serang Balik', line: .17, press: 1, pd: 420, width: 1.05, comp: .95, over: 0, up: .9, dir: .9, cnt: 1 },
+    tekan: { name: 'Tekan Tinggi', line: .35, press: 3, pd: 720, width: 1, comp: .9, over: 1, up: 1.15, dir: .5, cnt: 0 }
+  }
+  const TAC_KEYS = Object.keys(TACS)
+  const NF = 10, GKK = 10, MIN_PLAYERS = 7 // kurang dari 7 pemain (tersisa 6) = kalah
+  const stIdx = (form) => FORMS[form].findIndex((q) => q[0] === 'ST')
 
   // ======================================================= PERTANDINGAN =======================================================
-  function mkPlayer(team, k, gk) {
-    const r = ROLES[k] || { u: .05, v: 0 }
-    return { team, k, gk, num: gk ? 1 : NUMS[k], x: 0, z: 0, vx: 0, vz: 0, dx: att(team), dz: 0, fc: att(team), st: 1, spr: false, ph: Math.random() * 6, act: 'run', t: 0, cd: 0, noPick: 0,
-      chg: 0, pchg: 0, wall: false, kt: -1, kick: null, cel: 0, home: r, line: 0, ai: { t: Math.random() * .1, tx: 0, tz: 0, spr: false, hold: 0 }, dive: null, wasDown: false, mk: k }
+  function mkPlayer(team, k, gk, form) {
+    const sl = gk ? ['GK', 1, .05, 0] : FORMS[form][k]
+    return { team, k, gk, role: sl[0], ln: gk ? 'G' : LINE_OF[sl[0]], wide: !!WIDE[sl[0]], num: sl[1], x: 0, z: 0, vx: 0, vz: 0, dx: att(team), dz: 0, fc: att(team), st: 1, spr: false, ph: Math.random() * 6, act: 'run', t: 0, cd: 0, noPick: 0,
+      chg: 0, pchg: 0, wall: false, kt: -1, kick: null, cel: 0, home: { u: sl[2], v: sl[3] }, line: 0, ai: { t: Math.random() * .1, tx: 0, tz: 0, spr: false, hold: 0 }, dive: null, wasDown: false, mk: k }
   }
   const ctl = () => ({ mx: 0, mz: 0, sprint: false, shoot: false, pass: false, attack: false, swap: false, ws: false, wp: false, wa: false, wsw: false })
   function create(o) {
     SIDE = 0
+    const hum = o.human || [false, false]
+    const form = [0, 1].map((t) => (o.forms && FORMS[o.forms[t]] ? o.forms[t] : hum[t] ? '4-3-3' : pick(['4-3-3', '4-3-3', '4-4-2', '4-2-3-1', '3-5-2'])))
+    const tac = [0, 1].map((t) => (o.tacs && TACS[o.tacs[t]] ? o.tacs[t] : hum[t] ? 'seimbang' : pick(['seimbang', 'seimbang', 'menyerang', 'bertahan', 'balik', 'tekan'])))
     const g = {
+      form, tac, press: [[], []], sup: [[], []], wonAt: [-99, -99], lostAt: [-99, -99], lastHold: -1,
       kind: 'match', teams: o.teams, human: o.human || [false, false], lv: LV[o.level] || LV.sedang, T: o.secs || 90, on: o.on || (() => {}), t: 0, acc: 0, ts: 1,
       phase: o.intro === false ? 'ready' : 'intro', pt: 0, clock: 0, half: 0, score: [0, 0], scorers: [[], []], last: null, lastTeam: 0, owner: null, recv: null, sp: null,
       ball: { x: 0, y: BR, z: 0, vx: 0, vy: 0, vz: 0, roll: 0, rd: 0, sp: 0 }, P: [], field: [[], []], gk: [], act: [null, null], chaser: [null, null],
       ctrl: [ctl(), ctl()], autoSw: [true, true], offQ: [], cards: [[0, 0], [0, 0]], cardFx: null, rolesT: 0, switchT: 0, tkT: 0, excite: 0, sfxCd: {}, first: o.first === 1 ? 1 : 0, ev: [], rip: [0, 0], lastScorer: 0, stallT: 0, side: 0
     }
     for (let t = 0; t < 2; t++) {
-      const f = Array.from({ length: NF }, (_, k) => mkPlayer(t, k, false)), k = mkPlayer(t, GKK, true)
-      g.field[t] = f; g.gk[t] = k; g.P.push(...f, k); g.act[t] = f[FW]; g.chaser[t] = f[FW]
+      const f = Array.from({ length: NF }, (_, k) => mkPlayer(t, k, false, form[t])), k = mkPlayer(t, GKK, true)
+      g.field[t] = f; g.gk[t] = k; g.P.push(...f, k); g.act[t] = f[stIdx(form[t])]; g.chaser[t] = g.act[t]
     }
     if (g.phase === 'intro') lineup(g)
     else kickoff(g, g.first, true)
@@ -77,17 +97,23 @@
     Object.assign(g.ball, { x: 0, y: BR, z: 0, vx: 0, vy: 0, vz: 0 })
     for (let t = 0; t < 2; t++) {
       const s = att(t), kick = t === team, f = g.field[t], k = g.gk[t]
-      const ZB = [-330, -110, 110, 330], POS = { 7: [-s * (kick ? 175 : 240), -240], 8: [-s * (kick ? 175 : 240), 240], 9: [-s * (kick ? 24 : 240), 0], 4: [-s * 345, -250], 5: [-s * 320, 0], 6: [-s * 345, 250] }
-      for (let i = 0; i < 4; i++) POS[i] = [-s * 560, ZB[i]]
-      for (const q of f) { const ps = POS[q.k] || POS[0]; q.x = ps[0]; q.z = ps[1] }
+      let n2 = 0
+      for (const q of f) { // bentuk formasi di separuh lapangan sendiri
+        const sl = FORMS[g.form[t]][q.k]; let x = ownX(t) + s * clamp(sl[2] * .62, .06, .46) * 2 * PX, z = sl[3] * PZ * .78
+        if (!kick && q.ln !== 'D' && hyp(x, z) < 205) x = -s * Math.max(Math.sqrt(Math.max(0, 205 * 205 - z * z)), 30) // di luar lingkaran tengah
+        q.x = x; q.z = z
+      }
+      const sts = f.filter((q) => q.role === 'ST')
+      if (kick && sts[0]) { sts[0].x = -s * 24; sts[0].z = 0; if (sts[1]) { sts[1].x = -s * 62; sts[1].z = -100 } }
       k.x = ownX(t) + s * 38; k.z = 0
       for (const p of g.P) if (p.team === t) { p.vx = p.vz = 0; p.act = 'run'; p.t = 0; p.kt = -1; p.kick = null; p.chg = 0; p.cd = 0; p.noPick = 0; p.cel = 0; p.dive = null; p.dx = s; p.dz = 0; p.fc = s; p.ai.t = 0; p.spr = false }
-      g.act[t] = f.find((q) => q.k === FW) || f[f.length - 1]; g.chaser[t] = g.act[t]
+      g.act[t] = f.find((q) => q.role === 'ST') || f[f.length - 1]; g.chaser[t] = g.act[t]
     }
-    g.owner = g.field[team].find((q) => q.k === FW) || g.field[team][g.field[team].length - 1]
+    g.owner = g.field[team].find((q) => q.role === 'ST') || g.field[team][g.field[team].length - 1]
     g.ball.x = g.owner.x + att(team) * 13
     if (!quiet) emit(g, 'ready', { team })
   }
+  function setTactic(g, t, key) { if (TACS[key]) { g.tac[t] = key; emit(g, 'tactic', { t, key }) } }
   const clockText = (g) => { const s = Math.min(5400, Math.floor((g.clock / g.T) * 5400)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }
   const minute = (g) => Math.min(90, Math.floor((g.clock / g.T) * 90))
   const skip = (g) => { if (g.phase === 'intro') g.pt = Math.max(g.pt, 5.2) }
@@ -369,20 +395,80 @@
   }
 
   // ======================================================= AI =======================================================
-  function homePos(g, p) {
-    const t = p.team, s = att(t), b = g.ball, bu = clamp((b.x * s + PX) / (2 * PX), 0, 1)
-    let sh = (bu - .5) * .6 + (hasBall(g, t) ? .1 : -.04)
-    const u = clamp(p.home.u + sh, .1, .92)
-    return { x: ownX(t) + s * u * 2 * PX, z: clamp(p.home.v * PZ * .72 + b.z * .28, -PZ + 60, PZ - 60) }
+  // ===== posisi sesuai peran: bentuk formasi + taktik (bukan sekadar mengumpul ke bola) =====
+  const attU = (g, t, x) => clamp((x * att(t) + PX) / (2 * PX), 0, 1) // 0 = gawang sendiri .. 1 = gawang lawan
+  const tacOf = (g, t) => TACS[g.tac[t]] || TACS.seimbang
+  function phaseOf(g, t) { // 'att' = tim menguasai / akan menerima bola, 'def' = lawan menguasai
+    if (g.phase === 'set' && g.sp) return g.sp.team === t ? 'att' : 'def'
+    if (g.owner) return g.owner.team === t ? 'att' : 'def'
+    if (g.recv) return g.recv.p.team === t ? 'att' : 'def'
+    return g.lastTeam === t ? 'att' : 'def'
+  }
+  const counterOn = (g, t) => tacOf(g, t).cnt && g.t - g.wonAt[t] < 4.5 // beberapa detik sesudah merebut bola: pemain depan langsung lari
+  function shapeTarget(g, p) {
+    const t = p.team, s = att(t), T = tacOf(g, t), b = g.ball, ph = phaseOf(g, t), A = ph === 'att', o = g.owner
+    const bu = attU(g, t, b.x + b.vx * .25), cnt = counterOn(g, t)
+    const comp = T.comp * (A ? 1.1 : .94)
+    const back = clamp(T.line + (bu - .45) * .5 * T.up + (A ? .07 : -.01), .09, .55) // garis belakang tim, naik-turun mengikuti bola
+    const midU = back + .17 * comp
+    let u = back + (p.home.u - .27) * .68 * comp
+    // ---- lateral ----
+    const side = Math.sign(p.home.v) || 0, ballSide = Math.abs(b.z) > 60 ? Math.sign(b.z) : 0, near = side && side === ballSide, far = side && ballSide && side !== ballSide
+    let z = p.home.v * T.width * (A ? 1 : p.wide ? .92 : .85) * PZ * .8
+    z += b.z * (p.ln === 'D' ? (p.wide ? (far ? .42 : .24) : .34) : p.ln === 'M' ? .36 : p.wide ? (far ? .3 : .12) : .12)
+    // ---- peran ----
+    if (A) {
+      if (p.ln === 'D' && p.wide) { // bek sayap: overlap di sisi bola, sisi jauh menutup
+        if (near && bu > .36 && T.over >= 1) { u = Math.max(u, .6 + (T.over === 2 ? .05 : 0)); z = side * (PZ - 95) }
+        else if (far && T.over >= 2) u = Math.max(u, back + .16)
+      } else if (p.role === 'CB') u = Math.min(u, .5)
+      else if (p.role === 'AM') { u = Math.max(u, bu + .05); z = clamp(b.z * .4 - (ballSide ? ballSide * 60 : 0), -230, 230) } // celah antar lini
+      else if (p.ln === 'F' && p.wide) { if (far && bu > .62) z = side * PZ * .38; else z = side * (PZ - 100) } // sayap melebar, sisi jauh masuk ke tiang jauh
+      else if (p.role === 'ST') { u = Math.max(u, .7); z = p.home.v * 230 + clamp(b.z * .15, -90, 90) }
+    } else {
+      if (p.ln === 'F' && p.wide && !cnt) u = Math.min(u, midU + .05) // sayap turun membantu bertahan
+      else if (p.role === 'ST') u = cnt ? Math.max(u, back + .34) : T.press >= 3 ? back + .3 : Math.min(u, back + .27)
+      else if (p.ln === 'F' && cnt) u = Math.max(u, back + .32)
+      if (p.ln === 'M') u = Math.min(u, midU + .12)
+    }
+    let x = ownX(t) + s * clamp(u, .06, .94) * 2 * PX
+    if (A && p.ln !== 'D') { const lim = Math.max(offLine(g, t), (o ? o.x : b.x) * s) - 14; x = s * Math.min(s * x, lim) }
+    return { x, z: clamp(z, -PZ + 55, PZ - 55) }
+  }
+  const homePos = shapeTarget
+  // jaga jarak antar rekan supaya tidak bergerombol
+  function spread(g, p, tx, tz) {
+    let ax = 0, az = 0
+    for (const q of g.field[p.team]) {
+      if (q === p || q.act === 'down') continue
+      const dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz)
+      if (d < 85 && d > .1) { const k = (85 - d) / 85; ax += dx / d * k * 70; az += dz / d * k * 70 }
+    }
+    return [tx + ax, tz + az]
   }
   function updRoles(g) {
     const b = g.ball
+    const ot = g.owner ? g.owner.team : -1 // catat pergantian penguasaan bola (untuk serang balik & gegenpress)
+    if (ot >= 0 && ot !== g.lastHold) { if (g.lastHold >= 0) { g.wonAt[ot] = g.t; g.lostAt[g.lastHold] = g.t } g.lastHold = ot }
     for (let t = 0; t < 2; t++) {
-      const f = g.field[t].filter((p) => p.act !== 'down'), cur = g.chaser[t], o = g.owner
+      const f = g.field[t].filter((p) => p.act !== 'down'), cur = g.chaser[t], o = g.owner, T = tacOf(g, t)
       const tgt = o && o.team !== t ? { x: o.x + o.vx * .3, z: o.z + o.vz * .3 } : { x: b.x + b.vx * .3, z: b.z + b.vz * .3 }
+      const deepBall = attU(g, t, tgt.x) > .38
       let best = null, bd = 1e9
-      for (const p of f) { const d = hyp(p.x - tgt.x, p.z - tgt.z) - (p === cur ? 40 : 0); if (d < bd) { bd = d; best = p } }
+      for (const p of f) { const d = hyp(p.x - tgt.x, p.z - tgt.z) - (p === cur ? 40 : 0) + (p.role === 'CB' && deepBall ? 220 : 0); if (d < bd) { bd = d; best = p } }
       g.chaser[t] = best || cur
+      // pemain yang menekan: pengejar bola + penutup + penutup jalur operan (jumlahnya sesuai taktik), sisanya menjaga bentuk
+      const pr = []
+      if (!(o && o.team === t) && best) {
+        pr.push(best)
+        const nP = T.press + (T.press >= 3 && g.t - g.lostAt[t] < 3.5 ? 1 : 0)
+        const cand = f.filter((p) => p !== best && p.role !== 'CB').sort((p, q) => dist2(p, tgt) - dist2(q, tgt))
+        for (const q of cand) { if (pr.length >= nP) break; if (dist2(q, tgt) < T.pd) pr.push(q) }
+      }
+      g.press[t] = pr
+      // dua pemain terdekat dari pembawa bola (selain bek tengah) menjadi opsi operan
+      g.sup[t] = []
+      if (o && o.team === t && !o.gk) g.sup[t] = f.filter((p) => p !== o && p.role !== 'CB').sort((p, q) => dist2(p, o) - dist2(q, o)).slice(0, 2)
       // ganti pemain yang dikendalikan manusia (otomatis ke pemain terdekat saat bertahan)
       if (g.human[t] && g.autoSw[t] !== false && g.phase === 'play' && g.switchT <= 0) {
         const ac = g.act[t]
@@ -426,32 +512,33 @@
       }
     }
     if (g.phase === 'set' && g.sp && g.sp.team === t && g.sp.taker !== p && offerRestart(g, g.sp)) { const rk = restartRank(g, p, g.sp); if (rk < 4) { const o2 = offerPos(g, p, g.sp, rk); aiSteer(g, p, o2.x, o2.z, dist2(p, o2) > 220); return } }
-    if (g.phase === 'set' || g.phase === 'ready') { const h = homePos(g, p); aiSteer(g, p, h.x, h.z, false); return }
+    if (g.phase === 'set' || g.phase === 'ready') { const h = shapeTarget(g, p), [sx, sz] = spread(g, p, h.x, h.z); aiSteer(g, p, sx, sz, dist2(p, h) > 260); return }
     if (g.recv && g.recv.p === p) { const L2 = b.y > 24 && !g.owner ? landing(b) : lead(b, .25); aiSteer(g, p, L2.x, L2.z, dist2(p, b) > 140); return }
     if (o === p) return thinkCarrier(g, p)
-    const chaser = g.chaser[t] === p
-    const mineHas = o && o.team === t
+    const chaser = g.chaser[t] === p, mineHas = o && o.team === t, T = tacOf(g, t)
     const humanNear = g.human[t] && g.act[t] && g.act[t] !== p && g.act[t].act !== 'down' && dist2(g.act[t], b) < dist2(p, b) * .75
-    if (!o) {
+    const h = shapeTarget(g, p), far = (tx, tz) => dist2(p, { x: tx, z: tz }) > 190
+    if (!o) { // bola lepas
       if (chaser && !humanNear) { const L2 = lead(b, clamp(dist2(p, b) / 400, 0, .5)); aiSteer(g, p, L2.x, L2.z, dist2(p, b) > 70); return }
-      const h = homePos(g, p); aiSteer(g, p, h.x, h.z, false); return
+      const [sx, sz] = spread(g, p, h.x, h.z); aiSteer(g, p, sx, sz, far(sx, sz)); return
     }
-    if (mineHas) { // dukung pembawa bola
-      const h = homePos(g, p)
-      let tx = h.x, tz = h.z
-      if (p.k >= 6) { // gelandang serang & penyerang menawarkan diri di ruang kosong
-        const side = o.z > 0 ? -1 : 1, i = p.k - 6, A = [[110, 240], [130, -150], [190, 120], [260, 170]][i]
-        tx = o.x + s * A[0]; tz = clamp(side * A[1], -PZ + 70, PZ - 70)
+    if (mineHas) { // menguasai bola
+      let tx = h.x, tz = h.z, spr = false
+      const si = g.sup[t].indexOf(p)
+      if (si >= 0) { // opsi operan: satu pendek di samping/belakang, satu diagonal ke depan
+        const zs = p.z >= o.z ? 1 : -1, A = si === 0 ? [-60, zs * 200] : [190, -zs * 170]
+        tx = o.x + s * A[0]; tz = clamp(o.z + A[1], -PZ + 70, PZ - 70)
         const [q, qd] = nearestOpp(g, { x: tx, z: tz, team: t }, 90); if (q && qd < 90) tz += (tz > q.z ? 1 : -1) * 90
         tx = clamp(tx, -PX + 120, PX - 120)
-        tx = s * Math.min(s * tx, Math.max(offLine(g, t), o.x * s) - 14) // tidak melewati garis offside
-      }
-      aiSteer(g, p, tx, tz, p.k >= 7 && dist2(p, { x: tx, z: tz }) > 140); return
+        if (p.ln !== 'D') tx = s * Math.min(s * tx, Math.max(offLine(g, t), o.x * s) - 14)
+      } else if (counterOn(g, t) && p.ln === 'F') spr = true // serang balik: pemain depan lari ke ruang di belakang bek
+      else { [tx, tz] = spread(g, p, tx, tz) }
+      aiSteer(g, p, tx, tz, spr || (p.ln !== 'D' && far(tx, tz) && p.ln === 'F')); return
     }
     // lawan menguasai bola
-    if (chaser && !humanNear) {
+    const pi = g.press[t].indexOf(p)
+    if (pi === 0 && !humanNear) { // pengejar bola
       const L2 = lead(o, clamp(dist2(p, o) / 330, 0, .45)), d = dist2(p, o)
-      // tetap di sisi gawang sendiri
       const gx = ownX(t), k = d > 150 ? 1 : .6
       aiSteer(g, p, L2.x + (gx - L2.x) * .06 * k, L2.z, d > 90)
       // seperti game bola sungguhan: lebih sering menekel berdiri (merebut bola), tekel meluncur jarang & hanya dari depan
@@ -461,13 +548,22 @@
       }
       return
     }
-    // menjaga lawan / area
-    const h = homePos(g, p)
-    if (p.k < 4) { // empat bek menjaga lawan yang masuk ke area sendiri
-      const fo = g.field[1 - t], opp = fo[(6 + p.mk) % fo.length]
-      if (opp && Math.abs(opp.x - ownX(t)) < 1250) { const gxx = ownX(t); const dx = gxx - opp.x, dz = -opp.z, n = hyp(dx, dz) || 1; aiSteer(g, p, opp.x + dx / n * 46, opp.z + dz / n * 46, false); return }
+    if (pi === 1) { // penutup: berdiri di sisi gawang dari pembawa bola, menutup arah dribel
+      const gx = ownX(t), n = hyp(gx - o.x, -o.z) || 1
+      const [sx, sz] = spread(g, p, o.x + (gx - o.x) / n * 100, o.z + (-o.z) / n * 100 + (p.z > o.z ? 1 : -1) * 50); aiSteer(g, p, sx, sz, dist2(p, o) > 200); return
     }
-    aiSteer(g, p, h.x, h.z, false)
+    if (pi === 2) { // menutup jalur operan ke lawan terdekat
+      let tq = null, td = 460
+      for (const q of g.field[1 - t]) { if (q === o) continue; const d = dist2(q, o); if (d < td && dist2(q, p) < 420) { td = d; tq = q } }
+      if (tq) { const gx = ownX(t), n = hyp(gx - tq.x, -tq.z) || 1; aiSteer(g, p, tq.x + (gx - tq.x) / n * 42, tq.z + (-tq.z) / n * 42, dist2(p, tq) > 160); return }
+    }
+    // menjaga lawan di zonanya (bek ketat, gelandang longgar), kalau tidak ada: menjaga bentuk
+    if (p.ln === 'D' || p.ln === 'M') {
+      let mq = null, md = p.ln === 'D' ? 150 : 110
+      for (const q of g.field[1 - t]) { if (q === o) continue; const d = dist2(q, h); if (d < md && attU(g, t, q.x) < .62) { md = d; mq = q } }
+      if (mq) { const gx = ownX(t), dx = gx - mq.x, dz = -mq.z, n = hyp(dx, dz) || 1; aiSteer(g, p, mq.x + dx / n * 44, mq.z + dz / n * 44, false); return }
+    }
+    { const [sx, sz] = spread(g, p, h.x, h.z); aiSteer(g, p, sx, sz, far(sx, sz)) }
   }
   function thinkCarrier(g, p) {
     const L = g.lv, t = p.team, s = att(t), a = p.ai, gx = -ownX(t) * 1, gk = g.gk[1 - t]
@@ -485,6 +581,11 @@
       }
     }
     // operan saat ditekan atau acak
+    const TT = tacOf(g, t)
+    if (!under && od > 90 && TT.dir > .6 && p.kt < 0 && Math.random() < .07 * L.pass * TT.dir) { // taktik langsung: umpan terobosan ke depan
+      const ft = passTarget(g, p, s, -p.z / PZ * .3, .5)
+      if (ft && (ft.x - p.x) * s > 170 && doPass(g, p, s, -p.z / PZ * .3, .5, .6)) { a.t = .3; return }
+    }
     if ((under && Math.random() < L.pass + .2) || (Math.random() < .09 * L.pass && od > 100)) {
       const dxn = s, tgt = passTarget(g, p, dxn, -p.z / PZ * .4, under ? -.3 : .1)
       if (tgt && ((tgt.x - p.x) * s > -80 || under)) { if (doPass(g, p, dxn, -p.z / PZ * .4, under ? -.3 : .1, 0)) { a.t = .3; return } }
@@ -1082,7 +1183,7 @@
     void gk
   }
 
-  const api = { REACH, PX, PZ, GW, GHT, GD, BR, BOXX, BOXZ, SIXX, SIXZ, SPOT, CIRC, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, PCH, V0, create, update, arrows, minute, clockText, skip, createPen, penUpdate, penShoot, penDive, shooter, kickoff }
+  const api = { FORMS, FORM_KEYS, TACS, TAC_KEYS, setTactic, REACH, PX, PZ, GW, GHT, GD, BR, BOXX, BOXZ, SIXX, SIXZ, SPOT, CIRC, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, PCH, V0, create, update, arrows, minute, clockText, skip, createPen, penUpdate, penShoot, penDive, shooter, kickoff }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else root.FBGame = api
 })(typeof window !== 'undefined' ? window : globalThis)

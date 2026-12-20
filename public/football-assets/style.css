@@ -67,6 +67,10 @@ button, .ov, .ov * { touch-action: manipulation }
 #pad.two .bw[data-p="1"] { left: auto; right: calc(206 * var(--u)); bottom: calc(116 * var(--u)); width: calc(50 * var(--u)); height: calc(50 * var(--u)); font-size: calc(8 * var(--u)) }
 #pad.two .pt[data-p="0"] { left: calc(22 * var(--u)); bottom: calc(120 * var(--u)); width: calc(58 * var(--u)) }
 #pad.two .pt[data-p="1"] { left: auto; right: calc(22 * var(--u)); bottom: calc(120 * var(--u)); width: calc(58 * var(--u)) }
+.pk { background: rgba(255, 190, 60, .2); border-color: rgba(255, 210, 120, .8); color: #fff; width: calc(78 * var(--u)); font-size: calc(8.5 * var(--u)) }
+.pk[data-p="0"] { left: calc(22 * var(--u)); bottom: calc(184 * var(--u)) }
+#pad.two .pk[data-p="0"] { left: calc(22 * var(--u)); bottom: calc(150 * var(--u)); width: calc(70 * var(--u)) }
+#pad.two .pk[data-p="1"] { left: auto; right: calc(22 * var(--u)); bottom: calc(150 * var(--u)); width: calc(70 * var(--u)) }
 #pad.pen .ba, #pad.pen .bw, #pad.pen .pt { display: none }
 #pad:not(.two) [data-p="1"] { display: none }
 #pad.two .stick { width: calc(96 * var(--u)); height: calc(96 * var(--u)) }
@@ -122,3 +126,5 @@ button, .ov, .ov * { touch-action: manipulation }
 .score b { font-size: calc(38 * var(--u)); font-variant-numeric: tabular-nums } .score span { flex: 1; font-weight: 700; font-size: calc(14 * var(--u)) }
 #rsub { color: var(--mute); min-height: 1.3em; margin: 0 0 calc(12 * var(--u)) }
 @media (prefers-reduced-motion: reduce) { #sb b.pop { animation: none } }
+
+#tac button, #form button { padding-left: 4px; padding-right: 4px; font-size: 11.5px }
