@@ -1,0 +1,792 @@
+// Gambar FOOTBALL 3D: mesin render perspektif kecil yang digambar langsung di kanvas 2D (tanpa library, tanpa gambar).
+// Dunia 3D: X = panjang lapangan, Y = tinggi (ke atas), Z = lebar lapangan / kedalaman (menjauh dari kamera). Kamera bergerak mengikuti bola.
+// Isi: stadion bertingkat + penonton 3D, rumput bergaris, gawang berjaring, pemain stickman 3D, bola berputar, adegan adu penalti dari belakang penendang.
+window.FbArt = (() => {
+  'use strict'
+  const W = 1280, H = 640, BR = 14, TAU = Math.PI * 2, NEAR = 24
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t
+  const OL = '#0d0f14'
+  const THEMES = {
+    siang: { sky: ['#4d9bf0', '#aedcff', '#e8f6ff'], sun: ['#fff6c2', 220, 90, 52], stand: ['#a3abbd', '#7d869c', '#646d84'], hill: '#6ea3b4', grass: ['#2f9a3e', '#3bab4a'], night: 0, board: ['#e5484d', '#3b82f6', '#f59e0b', '#22c55e', '#a855f7'] },
+    senja: { sky: ['#262a63', '#d9526b', '#ffb260'], sun: ['#ffd9a0', 1000, 250, 46], stand: ['#7a6c8e', '#5d5273', '#483f5e'], hill: '#4d3b63', grass: ['#2a8745', '#339852'], night: .25, board: ['#f59e0b', '#a855f7', '#e5484d', '#22c55e', '#3b82f6'] },
+    malam: { sky: ['#04081c', '#0d1a45', '#1b2f66'], moon: [1010, 96], stand: ['#3b4566', '#2c3552', '#212843'], hill: '#0b1330', grass: ['#1f7a3b', '#298a47'], night: 1, board: ['#3b82f6', '#22c55e', '#e5484d', '#facc15', '#a855f7'] }
+  }
+  const TXT = ['ZETA', 'FOOTBALL', 'GOL!', 'ARENA', 'LIGA', 'BOLA', 'SPORT', 'JUARA']
+  const GK = { c1: '#2b2f3a', c2: '#2b2f3a', c3: '#2b2f3a', glove: '#c6f432' }
+  let theme = 'siang', crowd = null, bt = null, tick = 0, shx = 0, shy = 0, trail = []
+  const cam = { cx: 0, cz: 0, zoom: 1, init: false, pn: 0 }
+  const TH = () => THEMES[theme]
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
+  const shade = (h, a) => { const [r, g, b] = hex(h), f = (v) => Math.round(clamp(a < 0 ? v * (1 + a) : v + (255 - v) * a, 0, 255)); return `rgb(${f(r)},${f(g)},${f(b)})` }
+  const font = (px, fam = 'Anton') => `${px}px ${fam}, 'Archivo Black', Impact, sans-serif`
+  const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath() }
+
+  // ======================================================= KAMERA & PROYEKSI =======================================================
+  const C = { px: 0, py: 0, pz: 0, fx: 0, fy: 0, fz: 1, rx: 1, rz: 0, ux: 0, uy: 1, uz: 0, f: 1250 }
+  function look(px, py, pz, tx, ty, tz, f) {
+    let fx = tx - px, fy = ty - py, fz = tz - pz; const l = Math.hypot(fx, fy, fz); fx /= l; fy /= l; fz /= l
+    let rx = fz, rz = -fx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl
+    Object.assign(C, { px, py, pz, fx, fy, fz, rx, rz, ux: fy * rz, uy: fz * rx - fx * rz, uz: -fy * rx, f })
+  }
+  const depth = (x, y, z) => (x - C.px) * C.fx + (y - C.py) * C.fy + (z - C.pz) * C.fz
+  function pj(x, y, z) {
+    const dx = x - C.px, dy = y - C.py, dz = z - C.pz, d = dx * C.fx + dy * C.fy + dz * C.fz
+    if (d < NEAR) return null
+    const k = C.f / d
+    return [W / 2 + (dx * C.rx + dz * C.rz) * k + shx, H / 2 - (dx * C.ux + dy * C.uy + dz * C.uz) * k + shy, k, d]
+  }
+  // poligon dunia -> poligon layar (dipotong di bidang dekat supaya aman walau kamera dekat)
+  function screenPoly(pts) {
+    // titik potong dibuat sedikit di depan bidang dekat (tanpa ini pj() bisa menolaknya karena pembulatan)
+    const n = pts.length, ds = pts.map((p) => depth(p[0], p[1], p[2])), out = []
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n], da = ds[i], db = ds[(i + 1) % n]
+      if (da >= NEAR) out.push(a)
+      if ((da >= NEAR) !== (db >= NEAR)) { const t = (NEAR + .02 - da) / (db - da); out.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]) }
+    }
+    return out.map((p) => pj(p[0], p[1], p[2])).filter(Boolean)
+  }
+  function fillPoly(c, pts, fill, stroke, lw) {
+    const s = screenPoly(pts); if (s.length < 3) return false
+    c.beginPath(); s.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath()
+    if (fill) { c.fillStyle = fill; c.fill() }
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 1; c.stroke() }
+    return true
+  }
+  function lines(c, segs, col, wWorld, alpha = 1) { // kumpulan garis dunia (p0,p1) dalam satu jalur
+    c.save(); c.strokeStyle = col; c.globalAlpha = alpha; c.lineCap = 'round'; c.beginPath()
+    let kk = 0, n = 0
+    for (const [a, b] of segs) { const A = pj(a[0], a[1], a[2]), B = pj(b[0], b[1], b[2]); if (!A || !B) continue; c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); kk += A[2]; n++ }
+    c.lineWidth = Math.max(.6, wWorld * (n ? kk / n : 1)); c.stroke(); c.restore()
+  }
+  const arcPts = (cx, cz, r, a0, a1, n = 36) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r] })
+  const polyline = (pts) => pts.slice(1).map((p, i) => [pts[i], p])
+
+  // ======================================================= LANGIT & LATAR =======================================================
+  function sky(c) {
+    const T = TH(), g = c.createLinearGradient(0, 0, 0, H * .62); g.addColorStop(0, T.sky[0]); g.addColorStop(.62, T.sky[1]); g.addColorStop(1, T.sky[2])
+    c.fillStyle = g; c.fillRect(0, 0, W, H)
+    const par = -(C.px - 640) * .05
+    if (T.sun) { const [col, x, y, r] = T.sun, gg = c.createRadialGradient(x + par, y, 0, x + par, y, r * 3.2); gg.addColorStop(0, col); gg.addColorStop(.2, col + 'cc'); gg.addColorStop(1, col + '00'); c.fillStyle = gg; c.fillRect(x + par - r * 3.2, y - r * 3.2, r * 6.4, r * 6.4); c.fillStyle = col; c.beginPath(); c.arc(x + par, y, r * .55, 0, TAU); c.fill() }
+    if (T.moon) { const [x, y] = T.moon; c.fillStyle = '#f3f3df'; c.beginPath(); c.arc(x + par, y, 26, 0, TAU); c.fill(); c.fillStyle = T.sky[0]; c.beginPath(); c.arc(x + par + 10, y - 5, 22, 0, TAU); c.fill() }
+    if (T.night > .5) { c.fillStyle = '#fff'; for (let i = 0; i < 70; i++) { const x = (i * 197) % W, y = (i * 83) % 230; c.globalAlpha = .35 + .4 * Math.abs(Math.sin(tick * 1.3 + i)); c.fillRect(x, y, 1.6, 1.6) } c.globalAlpha = 1 }
+    else { c.fillStyle = T.night ? '#ffffff22' : '#ffffff66'; for (let i = 0; i < 6; i++) { const x = ((i * 260 + tick * (6 + i * 2)) % (W + 300)) - 150 + par * .6, y = 50 + (i * 53) % 150; c.beginPath(); c.ellipse(x, y, 70, 16, 0, 0, TAU); c.ellipse(x + 40, y - 10, 46, 17, 0, 0, TAU); c.ellipse(x - 38, y - 5, 40, 13, 0, 0, TAU); c.fill() } }
+  }
+  function hills(c, yh) { // bukit / kota jauh tepat di garis cakrawala
+    const T = TH(), par = -C.px * .03
+    c.fillStyle = T.hill; c.beginPath(); c.moveTo(0, yh + 40)
+    for (let x = 0; x <= W; x += 16) c.lineTo(x, yh - 22 - 18 * Math.sin((x - par) * .006) - 12 * Math.sin((x - par) * .017 + 1.3) - ((Math.floor((x - par) / 46) * 37) % 5 === 0 ? 10 : 0))
+    c.lineTo(W, yh + 40); c.closePath(); c.fill()
+  }
+
+  // ======================================================= RUMPUT, GARIS =======================================================
+  function groundPlane(c, zMin, zMax) {
+    const T = TH(), s = 9000
+    fillPoly(c, [[-s, 0, zMin], [s, 0, zMin], [s, 0, zMax], [-s, 0, zMax]], shade(T.grass[0], -.36))
+  }
+  function pitchPen(c) {
+    const T = TH()
+    groundPlane(c, -300, 1500)
+    fillPoly(c, [[-4000, 0, -300], [4000, 0, -300], [4000, 0, 900], [-4000, 0, 900]], T.grass[0])
+    for (let i = 0; i < 9; i += 2) fillPoly(c, [[-4000, 0, -300 + i * 150], [4000, 0, -300 + i * 150], [4000, 0, -300 + (i + 1) * 150 + .5], [-4000, 0, -300 + (i + 1) * 150 + .5]], T.grass[1])
+    fillPoly(c, [[-4000, 0, 900], [4000, 0, 900], [4000, 0, 1500], [-4000, 0, 1500]], shade(T.grass[0], -.2))
+    const L = [[[-3000, 0, 900], [4000, 0, 900]], [[210, 0, 900], [210, 0, 750]], [[1070, 0, 900], [1070, 0, 750]], [[210, 0, 750], [1070, 0, 750]], [[-60, 0, 900], [-60, 0, 450]], [[1340, 0, 900], [1340, 0, 450]], [[-60, 0, 450], [1340, 0, 450]]]
+    lines(c, L, '#ffffff', 6, .85)
+    fillPoly(c, arcPts(640, 600, 7, 0, TAU, 12).slice(0, 12), '#ffffffdd')
+  }
+
+  // ======================================================= TRIBUN & PENONTON =======================================================
+  const SKINS = ['#f1c9a0', '#d9a273', '#a9724a', '#7a4b2d', '#f6d7b8']
+  function makeCrowd(teams) {
+    let s = 11; const rand = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
+    const pal = [teams[0].c1, teams[1].c1, teams[0].c1, teams[1].c1, '#d9d9e0', '#8d8e94', '#2a2f45', '#caa86a']
+    const mk = (N, per) => Array.from({ length: N }, (_, k) => Array.from({ length: per }, (_, i) => ({ u: (i + .5 + (k % 2) * .5 + (rand() - .5) * .35) / (per + .5), c: pal[(rand() * pal.length) | 0], ph: rand() * TAU, sk: SKINS[(rand() * 5) | 0], w: rand() < .07 })))
+    const grp = (tiers) => tiers.map((t) => { const bc = {}, bs = {}; for (const q of t) { (bc[q.c] || (bc[q.c] = [])).push(q); (bs[q.sk] || (bs[q.sk] = [])).push(q) } t.bc = Object.entries(bc); t.bs = Object.entries(bs); return t })
+    crowd = { far: grp(mk(9, 150)), end: grp(mk(6, 60)), near: grp(mk(6, 150)), pen: grp(mk(14, 90)) }
+  }
+  // tribun: N tingkat; p(u, y, d) -> titik dunia; tiap tingkat = tegak (riser) + dudukan (tread) + penonton
+  function stand(c, S, people, excite, t) {
+    const T = TH(), amp = 1 + excite * 5, sp = 2.2 + excite * 7
+    { const top = S.N * S.TY, dEnd = S.N * S.TD
+      fillPoly(c, [S.p(0, 0, dEnd), S.p(1, 0, dEnd), S.p(1, top + 70, dEnd), S.p(0, top + 70, dEnd)], shade(T.stand[2], -.35)) }
+    for (let k = S.N - 1; k >= 0; k--) {
+      const y0 = k * S.TY, y1 = y0 + S.TY, d0 = k * S.TD, d1 = d0 + S.TD
+      fillPoly(c, [S.p(0, y0, d0), S.p(1, y0, d0), S.p(1, y1, d0), S.p(0, y1, d0)], T.stand[k % 2 ? 1 : 0] === T.stand[0] ? T.stand[2] : T.stand[2])
+      fillPoly(c, [S.p(0, y1, d0), S.p(1, y1, d0), S.p(1, y1, d1), S.p(0, y1, d1)], T.stand[k % 2 ? 0 : 1])
+      const tier = people[k], live = []
+      for (const q of tier) {
+        const P = pj(...S.p(q.u, y1, d0 + S.TD * .5)); if (!P || P[0] < -30 || P[0] > W + 30) { q.on = false; continue }
+        const kk = P[2] * S.sc; q.on = true; q.x = P[0]; q.k = kk; q.y = P[1] + (Math.sin(t * sp + q.ph + q.u * 12) * amp * .5 - Math.max(0, Math.sin(t * sp * 1.3 + q.ph)) * excite * 7) * kk; live.push(q)
+      }
+      for (const [col, arr] of tier.bc) { c.fillStyle = col; c.beginPath(); for (const q of arr) if (q.on) c.rect(q.x - 4.6 * q.k, q.y - 12 * q.k, 9.2 * q.k, 12 * q.k); c.fill() }
+      for (const [col, arr] of tier.bs) { c.fillStyle = col; c.beginPath(); for (const q of arr) if (q.on) { c.moveTo(q.x + 3.9 * q.k, q.y - 15.5 * q.k); c.arc(q.x, q.y - 15.5 * q.k, 3.9 * q.k, 0, TAU) } c.fill() }
+      if (excite > .3) { c.strokeStyle = '#fffd'; c.beginPath(); let kw = 1; for (const q of live) if (q.w) { kw = q.k; c.moveTo(q.x + 4 * q.k, q.y - 8 * q.k); c.lineTo(q.x + (7 + Math.sin(t * 9 + q.ph) * 3) * q.k, q.y - 22 * q.k) } c.lineWidth = 1.6 * kw; c.stroke() }
+    }
+  }
+  const PENSTAND = { N: 14, TY: 46, TD: 52, sc: 2.1, p: (u, y, d) => [lerp(-1800, 3100, u), y, 1060 + d] }
+
+  // papan iklan bertekstur (potongan 2D yang dipetakan afin ke kuad 3D)
+  function buildBoards() {
+    const T = TH(); bt = document.createElement('canvas'); bt.width = 2048; bt.height = 64
+    const x = bt.getContext('2d')
+    for (let i = 0; i < 8; i++) {
+      x.fillStyle = T.board[i % 5]; x.fillRect(i * 256, 0, 256, 64); x.fillStyle = '#00000030'; x.fillRect(i * 256, 46, 256, 18)
+      x.fillStyle = '#fff'; x.font = font(40); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TXT[i], i * 256 + 128, 34)
+      x.fillStyle = '#0d0f1440'; x.fillRect(i * 256, 0, 3, 64)
+    }
+  }
+  function boardQuad(c, TL, TR, BL, i) {
+    const A = pj(...TL), B = pj(...TR), D = pj(...BL); if (!A || !B || !D) return
+    c.save(); c.transform((B[0] - A[0]) / 256, (B[1] - A[1]) / 256, (D[0] - A[0]) / 64, (D[1] - A[1]) / 64, A[0], A[1]); c.drawImage(bt, (i % 8) * 256, 0, 256, 64, 0, 0, 256, 64); c.restore()
+  }
+  function boardsX(c, z, x0, x1, h, flip, seg = 240) { // sepanjang sumbu X
+    for (let i = 0, x = x0; x < x1; x += seg, i++) { const xa = x, xb = Math.min(x1, x + seg); boardQuad(c, flip ? [xb, h, z] : [xa, h, z], flip ? [xa, h, z] : [xb, h, z], flip ? [xb, 0, z] : [xa, 0, z], i) }
+    const e = [[[x0, h, z], [x1, h, z]]]; lines(c, e, '#ffffff', 2.4, .9)
+  }
+  function boardsZ(c, x, z0, z1, h, dir, seg = 150) { // sepanjang sumbu Z (di belakang gawang)
+    for (let i = 0, z = z0; z < z1; z += seg, i++) { const za = z, zb = Math.min(z1, z + seg); boardQuad(c, [x, h, dir > 0 ? za : zb], [x, h, dir > 0 ? zb : za], [x, 0, dir > 0 ? za : zb], i + 3) }
+  }
+  // ======================================================= STICKMAN 3D =======================================================
+  const ground = (x, z, rx, rz, a, c) => { fillPoly(c, Array.from({ length: 14 }, (_, i) => [x + Math.cos(i / 14 * TAU) * rx, .3, z + Math.sin(i / 14 * TAU) * rz]), `rgba(0,0,0,${a})`) }
+  function tube(c, a, b, w, col, lite = true) {
+    const A = pj(a[0], a[1], a[2]), B = pj(b[0], b[1], b[2]); if (!A || !B) return
+    const k = (A[2] + B[2]) / 2
+    c.lineCap = 'round'; c.lineJoin = 'round'
+    c.strokeStyle = OL; c.lineWidth = (w + 3) * k; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke()
+    c.strokeStyle = col; c.lineWidth = w * k; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke()
+    if (lite && w > 5) { c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = w * k * .26; c.beginPath(); c.moveTo(A[0] - w * k * .2, A[1] - w * k * .2); c.lineTo(B[0] - w * k * .2, B[1] - w * k * .2); c.stroke() }
+  }
+  function ball3(c, x, y, z, r, ang) {
+    const P = pj(x, y, z); if (!P) return
+    const R = r * P[2]
+    c.save(); c.translate(P[0], P[1]); c.rotate(ang)
+    c.fillStyle = '#f6f6f8'; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill()
+    const s = R / BR
+    c.fillStyle = '#16181f'; c.beginPath(); for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - Math.PI / 2; c.lineTo(Math.cos(a) * 5.4 * s, Math.sin(a) * 5.4 * s) } c.closePath(); c.fill()
+    c.save(); c.beginPath(); c.arc(0, 0, R - .6, 0, TAU); c.clip()
+    c.strokeStyle = '#16181f'; c.lineWidth = 1.5 * s; c.beginPath(); for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - Math.PI / 2; c.moveTo(Math.cos(a) * 5.4 * s, Math.sin(a) * 5.4 * s); c.lineTo(Math.cos(a) * 10 * s, Math.sin(a) * 10 * s) } c.stroke()
+    c.fillStyle = '#16181f'; for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - Math.PI / 2 + TAU / 10; c.beginPath(); c.arc(Math.cos(a) * 14 * s, Math.sin(a) * 14 * s, 5.2 * s, 0, TAU); c.fill() }
+    c.restore(); c.rotate(-ang)
+    const g = c.createRadialGradient(-R * .35, -R * .4, R * .08, 0, 0, R); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.45, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(10,12,30,.38)')
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill()
+    c.strokeStyle = OL; c.lineWidth = 2 * s; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke(); c.restore()
+  }
+  function head3(c, hp, r, o) { // o: {skin, hair, view:'side'|'front'|'back', f, band, smile}
+    const P = pj(hp[0], hp[1], hp[2]); if (!P) return
+    const R = r * P[2]; c.save(); c.translate(P[0], P[1])
+    c.fillStyle = o.skin; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill()
+    c.fillStyle = o.hair
+    if (o.view === 'side') { c.save(); c.scale(o.f, 1); c.beginPath(); c.arc(-R * .1, -R * .1, R * 1.02, Math.PI * .72, Math.PI * 2.04); c.lineTo(-R * .62, -R * .2); c.closePath(); c.fill(); c.restore() }
+    else if (o.view === 'back') { c.beginPath(); c.arc(0, -R * .04, R * 1.02, Math.PI * .9, Math.PI * 2.1); c.closePath(); c.fill() }
+    else { c.beginPath(); c.arc(0, -R * .08, R * 1.02, Math.PI * 1.02, Math.PI * 1.98); c.closePath(); c.fill() }
+    if (o.band) { c.save(); c.beginPath(); c.arc(0, 0, R * .97, 0, TAU); c.clip(); c.fillStyle = o.band; c.fillRect(-R, -R * .5, R * 2, R * .3); c.restore() }
+    const g = c.createRadialGradient(-R * .35, -R * .4, R * .1, 0, 0, R); g.addColorStop(0, 'rgba(255,255,255,.34)'); g.addColorStop(.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(10,12,30,.32)')
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill()
+    c.strokeStyle = OL; c.lineWidth = 2.4 * (R / 14); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke()
+    c.fillStyle = '#10131a'
+    if (o.view === 'side') { c.beginPath(); c.arc(o.f * R * .4, R * .12, R * .13, 0, TAU); c.fill(); c.strokeStyle = '#10131a'; c.lineWidth = R * .1; c.beginPath(); c.arc(o.f * R * .36, R * .42, R * (o.smile ? .26 : .17), .15 * Math.PI, .85 * Math.PI); c.stroke() }
+    else if (o.view === 'front') { c.beginPath(); c.arc(-R * .36, R * .08, R * .13, 0, TAU); c.arc(R * .36, R * .08, R * .13, 0, TAU); c.fill(); c.strokeStyle = '#10131a'; c.lineWidth = R * .1; c.beginPath(); c.arc(0, R * .34, R * .22, .15 * Math.PI, .85 * Math.PI); c.stroke() }
+    c.restore()
+  }
+  // ======================================================= ADEGAN PERTANDINGAN =======================================================
+  const ease = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3), back = (t) => { t = clamp(t, 0, 1); const s = 1.9; return 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2) }
+  function banner(c, text, sub, color, u, y = 215, size = 168) {
+    c.save(); c.translate(W / 2, y); const s = lerp(2.4, 1, back(u * 3)); c.scale(s, s); c.globalAlpha = clamp(u * 6, 0, 1)
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = font(size); c.lineJoin = 'round'
+    c.strokeStyle = OL; c.lineWidth = 22; c.strokeText(text, 0, 0); if (color !== '#fff') { c.strokeStyle = '#fff'; c.lineWidth = 9; c.strokeText(text, 0, 0) }
+    c.fillStyle = color; c.fillText(text, 0, 0)
+    if (sub) { c.font = font(40); c.strokeStyle = OL; c.lineWidth = 10; c.strokeText(sub, 0, size * .62); c.fillStyle = '#fff'; c.fillText(sub, 0, size * .62) }
+    c.restore()
+  }
+  function ptext(c, text, x, y, size, color = '#fff', alpha = 1) {
+    c.save(); c.globalAlpha = alpha; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = font(size); c.lineJoin = 'round'; c.strokeStyle = OL; c.lineWidth = size * .22; c.strokeText(text, x, y); c.fillStyle = color; c.fillText(text, x, y); c.restore()
+  }
+  function night(c) { // gelap + sorot lampu stadion
+    const T = TH(); if (!T.night) return
+    c.save(); c.globalAlpha = T.night * .3; c.fillStyle = '#050a24'; c.fillRect(0, 0, W, H); c.restore()
+    const A = pj(cam.cx || 0, 0, 0); if (A) { const g = c.createRadialGradient(A[0], A[1] - 40, 20, A[0], A[1] - 40, 620); g.addColorStop(0, `rgba(255,255,220,${.13 * T.night})`); g.addColorStop(1, 'rgba(255,255,220,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H) }
+  }
+  // ======================================================= LAPANGAN PENUH (kamera miring dari atas, gaya Stickman Soccer) =======================================================
+  const F = window.FBGame, PX = F.PX, PZW = F.PZ, GWd = F.GW, GHt = F.GHT, GDp = F.GD, BOXX = F.BOXX, BOXZ = F.BOXZ, SIXX = F.SIXX, SIXZ = F.SIXZ, PSPOT = F.SPOT, CIRC = F.CIRC
+  const FAR = { N: 8, TY: 34, TD: 36, sc: 1.3, p: (u, y, d) => [lerp(-PX - 520, PX + 520, u), y, PZW + 140 + d] }
+  const NEARS = { N: 6, TY: 34, TD: 36, sc: 1.3, p: (u, y, d) => [lerp(-PX - 520, PX + 520, u), y, -PZW - 140 - d] }
+  const ENDL = { N: 6, TY: 34, TD: 36, sc: 1.3, p: (u, y, d) => [-PX - 150 - d, y, lerp(-PZW - 160, PZW + 160, u)] }
+  const ENDR = { N: 6, TY: 34, TD: 36, sc: 1.3, p: (u, y, d) => [PX + 150 + d, y, lerp(-PZW - 160, PZW + 160, u)] }
+  const sstep = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u) }
+  const rectPts = (x0, z0, x1, z1, y = 0) => [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]
+  const FRONT = { eye: 600, back: 350, tz: 30, f: 900 }
+
+  // pose kamera permainan dari titik fokus (cx, cz) dan zoom
+  function gamePose(cx, cz, zoom) {
+    const tz = clamp(cz * .95 - 70, -PZW + 30, PZW - 150) // titik pandang agak di depan bola -> bola tampil di atas tengah layar, sisi bawah lapangan terlihat
+    return { ex: cx, ey: FRONT.eye * zoom, ez: tz - FRONT.back * zoom, tx: cx, ty: 0, tz, f: FRONT.f * (1 + (cam.pn || 0) * .06) }
+  }
+  // ===== KAMERA: miring dari atas, mengikuti bola dan pemain yang dikendalikan =====
+  function overheadPose(g, dt) {
+    const b = g.ball
+    let fx = b.x + b.vx * .26, fz = b.z + b.vz * .1, n = 1
+    for (let t = 0; t < 2; t++) {
+      const a = g.human[t] ? g.act[t] : null
+      if (a && Math.hypot(a.x - b.x, a.z - b.z) < 700) { fx += a.x; fz += a.z; n++ }
+    }
+    fx /= n; fz /= n
+    let zoom = 1
+    if (b.sp > 620) zoom = 1.07
+    if (g.phase === 'goal') zoom = .84
+    else if (g.phase === 'end' || g.phase === 'half') zoom = 1.1
+    else if (g.phase === 'set') zoom = .96
+    const tx = clamp(fx, -PX + 300, PX - 300), tz = clamp(fz, -PZW + 140, PZW - 140)
+    if (!cam.init) { cam.cx = tx; cam.cz = tz; cam.zoom = zoom; cam.init = true }
+    cam.pn *= Math.exp(-dt * 5)
+    const a = 1 - Math.exp(-dt * (g.phase === 'goal' ? 2.2 : 4.4))
+    cam.cx += (tx - cam.cx) * a; cam.cz += (tz - cam.cz) * a; cam.zoom += (zoom - cam.zoom) * (1 - Math.exp(-dt * 2.4))
+    return gamePose(cam.cx, cam.cz, cam.zoom)
+  }
+  const followCam = overheadPose
+  const INTRO = [
+    { t: 0, ex: 0, ey: 3700, ez: -1100, tx: 0, ty: 0, tz: 0, f: 600 },
+    { t: 1.9, ex: 0, ey: 1750, ez: -760, tx: 0, ty: 0, tz: 40, f: 760 },
+    { t: 3.8, ex: -60, ey: 330, ez: -740, tx: 0, ty: 54, tz: 120, f: 900 },
+    { t: 5.6 }
+  ]
+  function introPose(t) {
+    INTRO[3] = Object.assign({ t: 5.6 }, gamePose(0, 0, 1))
+    let i = 0; while (i < 2 && t > INTRO[i + 1].t) i++
+    const a = INTRO[i], b = INTRO[i + 1], u = sstep((t - a.t) / (b.t - a.t)), o = {}
+    for (const k of ['ex', 'ey', 'ez', 'tx', 'ty', 'tz', 'f']) o[k] = lerp(a[k], b[k], u)
+    return o
+  }
+
+  function pitchFull(c) {
+    const T = TH()
+    groundPlane(c, -9000, 9000)
+    fillPoly(c, rectPts(-PX - 160, -PZW - 150, PX + 160, PZW + 150), shade(T.grass[0], -.24))
+    fillPoly(c, rectPts(-PX, -PZW, PX, PZW), T.grass[0])
+    const n = 20, sw = 2 * PX / n
+    for (let i = 0; i < n; i += 2) fillPoly(c, rectPts(-PX + i * sw, -PZW, -PX + (i + 1) * sw + .6, PZW), shade(T.grass[1], .05))
+    const L = [], R = (x0, z0, x1, z1) => { L.push([[x0, 0, z0], [x1, 0, z0]], [[x1, 0, z0], [x1, 0, z1]], [[x1, 0, z1], [x0, 0, z1]], [[x0, 0, z1], [x0, 0, z0]]) }
+    R(-PX, -PZW, PX, PZW); L.push([[0, 0, -PZW], [0, 0, PZW]])
+    R(-PX, -BOXZ, -PX + BOXX, BOXZ); R(PX - BOXX, -BOXZ, PX, BOXZ); R(-PX, -SIXZ, -PX + SIXX, SIXZ); R(PX - SIXX, -SIXZ, PX, SIXZ)
+    polyline(arcPts(0, 0, CIRC, 0, TAU, 72)).forEach((s) => L.push(s))
+    const da = Math.acos((BOXX - PSPOT) / CIRC)
+    polyline(arcPts(-PX + PSPOT, 0, CIRC, -da, da, 22)).forEach((s) => L.push(s)); polyline(arcPts(PX - PSPOT, 0, CIRC, Math.PI - da, Math.PI + da, 22)).forEach((s) => L.push(s))
+    const q = Math.PI / 2
+    polyline(arcPts(-PX, -PZW, 26, 0, q, 8)).forEach((s) => L.push(s)); polyline(arcPts(-PX, PZW, 26, -q, 0, 8)).forEach((s) => L.push(s))
+    polyline(arcPts(PX, -PZW, 26, q, Math.PI, 8)).forEach((s) => L.push(s)); polyline(arcPts(PX, PZW, 26, Math.PI, Math.PI + q, 8)).forEach((s) => L.push(s))
+    lines(c, L, '#ffffff', 4.8, 1)
+    for (const x of [0, -PX + PSPOT, PX - PSPOT]) fillPoly(c, arcPts(x, 0, 5.5, 0, TAU, 12).slice(0, 12), '#ffffffee')
+  }
+  function haze(c) { // kabut tipis di kejauhan + vinyet supaya lapangan terasa dalam
+    const g = c.createLinearGradient(0, 0, 0, H * .5); g.addColorStop(0, 'rgba(10,30,12,.22)'); g.addColorStop(1, 'rgba(10,30,12,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H)
+    const v = c.createRadialGradient(W / 2, H * .55, H * .35, W / 2, H * .55, H * 1.0); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.16)'); c.fillStyle = v; c.fillRect(0, 0, W, H)
+  }
+  function towersM(c, T) {
+    for (const [x, z] of [[-PX - 380, PZW + 330], [PX + 380, PZW + 330], [-PX - 380, -PZW - 330], [PX + 380, -PZW - 330]]) {
+      const B = pj(x, 0, z), A = pj(x, 520, z); if (!A || !B) continue
+      c.strokeStyle = shade(T.stand[2], -.2); c.lineWidth = 9 * A[2]; c.lineCap = 'round'; c.beginPath(); c.moveTo(B[0], B[1]); c.lineTo(A[0], A[1]); c.stroke()
+      const k = A[2]; c.save(); c.translate(A[0], A[1]); c.fillStyle = '#2a2f40'; c.fillRect(-44 * k, -16 * k, 88 * k, 34 * k)
+      c.fillStyle = T.night > .5 ? '#fff8c8' : '#d9dcc8'; for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { c.beginPath(); c.arc((-31 + i * 20) * k, (-6 + j * 15) * k, 6.5 * k, 0, TAU); c.fill() }
+      if (T.night > 0) { const g = c.createRadialGradient(0, 0, 0, 0, 0, 160 * k); g.addColorStop(0, `rgba(255,248,200,${.5 * T.night + .08})`); g.addColorStop(1, 'rgba(255,248,200,0)'); c.fillStyle = g; c.fillRect(-160 * k, -160 * k, 320 * k, 320 * k) }
+      c.restore()
+    }
+  }
+  function roof(c, alpha, eyeY) { // kanopi tribun (terlihat saat sinematik pembuka)
+    if (alpha < .02) return
+    const y0 = 470, oX = PX + 700, oZ = PZW + 520, iX = PX + 300, iZ = PZW + 230, top = eyeY > y0
+    c.save(); c.globalAlpha = alpha
+    const quad = (a, b, col) => fillPoly(c, [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[2], y0 + 40, b[3]], [a[2], y0 + 40, a[3]]], col)
+    const colA = top ? '#eef1f7' : '#262a35', colB = top ? '#d3d9e6' : '#323847', colC = top ? '#e2e6f0' : '#2c303c'
+    fillPoly(c, [[-oX, y0, oZ], [oX, y0, oZ], [iX, y0 + 40, iZ], [-iX, y0 + 40, iZ]], colA)
+    fillPoly(c, [[-oX, y0, -oZ], [oX, y0, -oZ], [iX, y0 + 40, -iZ], [-iX, y0 + 40, -iZ]], colB)
+    fillPoly(c, [[-oX, y0, -oZ], [-oX, y0, oZ], [-iX, y0 + 40, iZ], [-iX, y0 + 40, -iZ]], colC)
+    fillPoly(c, [[oX, y0, -oZ], [oX, y0, oZ], [iX, y0 + 40, iZ], [iX, y0 + 40, -iZ]], colC)
+    lines(c, [[[-iX, y0 + 40, -iZ], [iX, y0 + 40, -iZ]], [[iX, y0 + 40, -iZ], [iX, y0 + 40, iZ]], [[iX, y0 + 40, iZ], [-iX, y0 + 40, iZ]], [[-iX, y0 + 40, iZ], [-iX, y0 + 40, -iZ]]], '#1b1e27', 6, .8)
+    c.restore(); void quad
+  }
+
+  // ----- gawang 3D (sisi sx: -1 kiri, 1 kanan). Bagian jauh digambar sebelum pemain, bagian dekat sesudahnya -----
+  function netFn(sx, g, t) {
+    const xf = sx * PX, xb = sx * (PX + GDp), hb = GHt - 8, rip = g ? g.rip[sx < 0 ? 0 : 1] : 0, bz = g ? g.ball.z : 0, by = g ? g.ball.y : 0
+    const dz = (z, y) => (rip > .02 ? sx * Math.exp(-((z - bz) ** 2 + (y - by) ** 2) / 4200) * rip * 15 * Math.sin(t * 22) : 0)
+    return { xf, xb, hb, back: (u, v) => { const z = lerp(-GWd, GWd, u), y = lerp(0, hb, v); return [xb + dz(z, y), y, z] } }
+  }
+  function goalBack(c, sx, g, t) {
+    const N = netFn(sx, g, t), S = [], n = 14, m = 5
+    fillPoly(c, [[N.xb, 0, -GWd], [N.xb, 0, GWd], [N.xb, N.hb, GWd], [N.xb, N.hb, -GWd]], 'rgba(255,255,255,.07)')
+    for (let i = 0; i <= n; i++) S.push([N.back(i / n, 0), N.back(i / n, 1)])
+    for (let j = 0; j <= m; j++) S.push([N.back(0, j / m), N.back(1, j / m)])
+    for (let i = 0; i <= 8; i++) { const z = lerp(-GWd, GWd, i / 8); S.push([[N.xf, GHt, z], N.back(i / 8, 1)]) } // atap jaring
+    for (let j = 0; j <= 5; j++) { const f = j / 5; S.push([[lerp(N.xf, N.xb, f), lerp(GHt, N.hb, f), -GWd], [lerp(N.xf, N.xb, f), lerp(GHt, N.hb, f), GWd]]) }
+    for (let j = 0; j <= 5; j++) { const f = j / 5, x = lerp(N.xf, N.xb, f); S.push([[x, 0, GWd], [x, lerp(GHt, N.hb, f), GWd]]) } // sisi jauh
+    for (let i = 0; i <= 5; i++) { const f = i / 5; S.push([[N.xf, f * GHt, GWd], [N.xb, f * N.hb, GWd]]) }
+    lines(c, S, '#ffffff', 1.0, .55)
+    lines(c, [[[N.xb, 0, GWd], [N.xb, N.hb, GWd]], [[N.xb, N.hb, -GWd], [N.xb, N.hb, GWd]], [[N.xf, GHt, GWd], [N.xb, N.hb, GWd]], [[N.xf, GHt, -GWd], [N.xb, N.hb, -GWd]], [[N.xb, 0, -GWd], [N.xb, N.hb, -GWd]]], '#d9dce6', 3)
+    lines(c, [[[N.xf, 0, GWd], [N.xf, GHt, GWd]]], OL, 8.6); lines(c, [[[N.xf, 0, GWd], [N.xf, GHt, GWd]]], '#f7f7fa', 5.2)
+  }
+  function goalFront(c, sx, g, t) {
+    const N = netFn(sx, g, t), S = []
+    for (let j = 0; j <= 5; j++) { const f = j / 5, x = lerp(N.xf, N.xb, f); S.push([[x, 0, -GWd], [x, lerp(GHt, N.hb, f), -GWd]]) }
+    for (let i = 0; i <= 5; i++) { const f = i / 5; S.push([[N.xf, f * GHt, -GWd], [N.xb, f * N.hb, -GWd]]) }
+    lines(c, S, '#ffffff', 1.0, .4)
+    for (const [w, col] of [[8.6, OL], [5.2, '#f7f7fa']]) lines(c, [[[N.xf, 0, -GWd], [N.xf, GHt, -GWd]], [[N.xf, GHt, -GWd], [N.xf, GHt, GWd]]], col, w)
+  }
+  function cornerFlags(P, T) {
+    for (const [x, z] of [[-PX, -PZW], [-PX, PZW], [PX, -PZW], [PX, PZW]]) {
+      const a = pj(x, 0, z), b = pj(x, 34, z); if (!a || !b) continue
+      P.push({ d: a[3], f: (c) => { c.strokeStyle = '#f2f2f5'; c.lineWidth = 2.2 * a[2]; c.lineCap = 'round'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(b[0] + (x < 0 ? 1 : -1) * 15 * a[2], b[1] + 4 * a[2]); c.lineTo(b[0], b[1] + 9 * a[2]); c.closePath(); c.fill() } })
+    }
+  }
+
+  // ----- stickman (billboard tegak di atas titik pijakan, tampak samping / depan) -----
+  const GKKIT = { c1: '#334155', c2: '#1e293b', c3: '#1e293b', glove: '#c6f432' }
+  function limb(c, ax, ay, bx, by, w, col) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke() }
+  // ----- stickman 3D sungguhan: kerangka sendi di ruang dunia, bisa menghadap ke arah mana pun (360°) -----
+  let rdt = .016
+  const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d }
+  // ruas tubuh berbentuk kapsul dengan garis tepi tipis; a,b = titik dunia
+  function bone(c, a, b, w, col, ol, lite) {
+    const A = pj(a[0], a[1], a[2]), B = pj(b[0], b[1], b[2]); if (!A || !B) return
+    const k = (A[2] + B[2]) / 2
+    c.lineCap = 'round'
+    c.strokeStyle = '#0b0d12'; c.lineWidth = (w + (ol == null ? 1.3 : ol)) * k; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke()
+    c.strokeStyle = col; c.lineWidth = w * k; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke()
+    if (lite) { const o = w * k * .2; c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = w * k * .28; c.beginPath(); c.moveTo(A[0] - o, A[1] - o); c.lineTo(B[0] - o, B[1] - o); c.stroke() }
+  }
+  function drawStick(c, p, g, o) {
+    const P0 = pj(p.x, 0, p.z); if (!P0) return
+    const kit = p.gk ? GKKIT : o.team, sp = Math.hypot(p.vx, p.vz), run = clamp(sp / 190, 0, 1.2)
+    const line = p.act === 'line', ph = p.ph
+    // ---- arah hadap: berputar halus ke arah gerak / arah tendangan ----
+    let tgt = Math.atan2(p.dz, p.dx), turn = 15
+    if (p.kt >= 0 && p.kick && (p.kick.dx || p.kick.dz) && p.kick.kind !== 'tk') { tgt = Math.atan2(p.kick.dz, p.kick.dx); turn = 26 }
+    if (p.hd === undefined || line) p.hd = tgt; else p.hd += angDiff(p.hd, tgt) * (1 - Math.exp(-rdt * turn))
+    const Fx = Math.cos(p.hd), Fz = Math.sin(p.hd), Rx = -Fz, Rz = Fx
+    // ---- pose ----
+    let lift = 0, tilt = 0, ux = 0, uz = 0, armsUp = false, hold = false, bob = 0
+    if (p.cel > 0 && p.act === 'run') { lift = Math.abs(Math.sin(tick * 8 + ph)) * 9; armsUp = true }
+    if (p.act === 'slide') { tilt = 1.28; ux = -Fx; uz = -Fz; lift = 1 }
+    else if (p.act === 'down') { tilt = 1.5 * (p.t > .18 ? 1 : p.t / .18); ux = -Fx; uz = -Fz }
+    else if (p.act === 'dive') { const d = p.dive ? p.dive.dir : 1; tilt = 1.15 * (1 - clamp(p.t / .6, 0, 1) * .25) * (Math.abs(p.vz) > 8 ? 1 : .6); ux = 0; uz = d; lift = p.dive && p.dive.h ? 24 : 12; armsUp = true }
+    else if (p.act === 'hold') hold = true
+    if (p.act === 'run' && !line) bob = Math.abs(Math.sin(ph)) * 2.4 * run
+    const ready = p.gk && p.act === 'run' && run < .35 && !p.cel && !line
+    if (ready) bob = -2.4
+    const vf = p.vx * Fx + p.vz * Fz
+    const lean = clamp(vf / 190, -.2, .6) * (p.act === 'run' ? 1 : 0) + (p.kt >= 0 && p.act === 'run' ? .12 : 0)
+    const cT = Math.cos(tilt), sT = Math.sin(tilt)
+    // lokal (kanan, atas, depan) -> titik dunia (dengan kemiringan badan & loncatan)
+    const W3 = (lx, ly, lz) => {
+      let ox = Fx * lz + Rx * lx, oy = ly, oz = Fz * lz + Rz * lx
+      if (tilt) { const h = ox * ux + oz * uz, nh = h * cT + oy * sT, ny = oy * cT - h * sT; ox += (nh - h) * ux; oz += (nh - h) * uz; oy = ny }
+      return [p.x + ox, Math.max(.7, oy + lift), p.z + oz]
+    }
+    const hipY = 17 + bob, shY = hipY + 14.5, hdY = shY + 9.5, hipZ = lean * 5, shZ = hipZ + lean * 9
+    const parts = [], add = (a, b2, f) => parts.push({ d: depth((a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2, (a[2] + b2[2]) / 2), f })
+    const shortCol = kit.c2 === '#f2f2f5' ? '#e7e9ee' : kit.c2, shirt = kit.c1
+    // ---- kaki ----
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1; let a, kb, spread = line ? 1.9 : 2.4
+      if (line) { a = 0; kb = 0 }
+      else if (p.act === 'slide') { a = i ? .55 : 1.15; kb = .05 }
+      else if (p.act === 'down') { a = .3 * (i ? 1 : -1); kb = .2 }
+      else if (lift > 8 && p.act === 'dive') { a = i ? .55 : -.25; kb = .35 }
+      else {
+        const s = ph + i * Math.PI
+        a = Math.sin(s) * (.1 + .85 * run); kb = .12 + Math.max(0, Math.cos(s)) * .95 * run
+        if (lift > 0) { a = i ? .5 : -.4; kb = .5 }
+      }
+      if (i === 0 && p.kt >= 0) {
+        const t = p.kt, u = clamp(t / .075, 0, 1), kd = p.kick && p.kick.kind
+        if (kd === 'tk') { a = lerp(.2, 1.3, clamp(t / .1, 0, 1)); kb = .08 }
+        else if (kd === 'pass') { a = t <= .075 ? lerp(-.55, .95, u * u) : lerp(.95, 0, clamp((t - .075) / .2, 0, 1)); kb = t <= .075 ? lerp(.5, .05, u) : .15 }
+        else { a = t <= .075 ? lerp(-1.15, 1.45, u * u) : lerp(1.45, .1, clamp((t - .075) / .24, 0, 1)); kb = t <= .075 ? lerp(1.05, .05, u) : .2 }
+      }
+      else if (i === 0 && p.chg > 0) { const u = clamp(p.chg / F.CHARGE, 0, 1); a = lerp(a, -1.05, u); kb = lerp(kb, .9, u) }
+      else if (i === 0 && p.pchg > 0) { const u = clamp(p.pchg / F.PCH, 0, 1); a = lerp(a, -.5, u); kb = lerp(kb, .45, u) }
+      else if (ready) { a = (i ? 1 : -1) * .12; kb = .38; spread = 6 }
+      const hipP = W3(side * spread, hipY, hipZ)
+      const kneeP = W3(side * spread, hipY - Math.cos(a) * 9, hipZ + Math.sin(a) * 9)
+      const kz = hipZ + Math.sin(a) * 9 + Math.sin(a - kb) * 9.4, ky = hipY - Math.cos(a) * 9 - Math.cos(a - kb) * 9.4
+      const ankP = W3(side * spread, Math.max(1.4, ky), kz), toeP = W3(side * spread, Math.max(1.1, ky - .4), kz + 4.6)
+      add(hipP, ankP, () => {
+        bone(c, hipP, kneeP, 3.5, shortCol, 1.3, true)                                   // paha (celana)
+        bone(c, kneeP, ankP, 3, i ? '#1a1d25' : '#14161c', 1.3)                         // betis (kaos kaki gelap)
+        const sk = pj((kneeP[0] * .45 + ankP[0] * .55), (kneeP[1] * .45 + ankP[1] * .55), (kneeP[2] * .45 + ankP[2] * .55))
+        if (sk) { c.fillStyle = kit.c3 === '#f2f2f5' ? '#eceef3' : kit.c3; c.beginPath(); c.arc(sk[0], sk[1], 1.7 * sk[2], 0, TAU); c.fill() }
+        bone(c, ankP, toeP, 3.6, '#0b0d12', .6)                                          // sepatu
+      })
+    }
+    // ---- badan ----
+    const hipC = W3(0, hipY, hipZ), shC = W3(0, shY, shZ), sL = W3(-4.3, shY - 1.2, shZ), sR = W3(4.3, shY - 1.2, shZ)
+    add(hipC, shC, () => {
+      bone(c, hipC, shC, line ? 8.6 : 8, shirt, 1.4, true)                              // kaos
+      bone(c, W3(0, hipY - 1.5, hipZ), W3(0, hipY + 3.2, hipZ), 8.4, shortCol, 1.2)     // celana pendek
+      bone(c, sL, sR, 4.2, shirt, 1.2)                                                   // bahu
+    })
+    // ---- lengan ----
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, shP = W3(side * 4.4, shY - 1.2, shZ)
+      let eL, hL // elbow & hand (lokal)
+      const fwd = (ang, len) => [side * .8, shY - 1.2 - Math.cos(ang) * len, shZ + Math.sin(ang) * len]
+      if (line) { eL = [side * 5.2, shY - 7.7, shZ]; hL = [side * 5.4, shY - 13.2, shZ] }
+      else if (armsUp) { const ang = 2.7 + Math.sin(tick * 10 + i) * .2 * (p.cel > 0 ? 1 : 0); eL = [side * (4.4 + Math.sin(ang) * 6.6), shY - 1.2 - Math.cos(ang) * 6.6, shZ]; hL = [side * (4.4 + Math.sin(ang) * 12.5), shY - 1.2 - Math.cos(ang) * 12.5, shZ] }
+      else if (hold) { const ang = .95 + i * .1; eL = fwd(ang, 6.6); hL = fwd(ang * .9, 12.5) }
+      else if (ready) { const ang = .95 + Math.sin(tick * 3 + i) * .08; eL = [side * (4.4 + Math.sin(ang) * 6.6), shY - 1.2 - Math.cos(ang) * 6.6, shZ + 1]; hL = [side * (4.4 + Math.sin(ang) * 12.5), shY - 1.2 - Math.cos(ang) * 12.5, shZ + 2.5] }
+      else {
+        let ang
+        if (p.kt >= 0 && i === 1) ang = .9
+        else if ((p.chg > 0 || p.pchg > 0) && i === 1) ang = .6
+        else { const s = ph + (i ? 0 : Math.PI); ang = Math.sin(s) * (.12 + .9 * run) }
+        const bend = p.act === 'run' ? .45 + .8 * run : 0
+        eL = fwd(ang, 6.6); const ez = eL[2], ey = eL[1]
+        hL = [side * .8, ey - Math.cos(ang + bend) * 6.2, ez + Math.sin(ang + bend) * 6.2]
+      }
+      const eP = W3(eL[0], eL[1], eL[2]), hP = W3(hL[0], hL[1], hL[2])
+      add(shP, hP, () => {
+        bone(c, shP, eP, 2.9, '#12141b', 1.2); bone(c, eP, hP, 2.6, '#12141b', 1.2)
+        if (p.gk) { const q = pj(hP[0], hP[1], hP[2]); if (q) { c.fillStyle = kit.glove; c.beginPath(); c.arc(q[0], q[1], 2.9 * q[2], 0, TAU); c.fill() } }
+      })
+    }
+    // ---- kepala: bola hitam; mata hanya terlihat bila wajah menghadap kamera ----
+    const hc = W3(0, hdY, shZ + lean * 3 + 1.2)
+    parts.push({ d: depth(hc[0], hc[1], hc[2]) - 3, f: () => {
+      const H = pj(hc[0], hc[1], hc[2]); if (!H) return
+      const R = 7.4 * H[2], hg = c.createRadialGradient(H[0] - R * .35, H[1] - R * .4, R * .12, H[0], H[1], R * 1.08)
+      hg.addColorStop(0, '#454b5c'); hg.addColorStop(.55, '#12141b'); hg.addColorStop(1, '#05060a')
+      c.fillStyle = hg; c.beginPath(); c.arc(H[0], H[1], R, 0, TAU); c.fill()
+      c.strokeStyle = '#0b0d12'; c.lineWidth = Math.max(1, R * .16); c.stroke()
+      c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.ellipse(H[0] - R * .32, H[1] - R * .4, R * .38, R * .24, -.5, 0, TAU); c.fill()
+      // mata: titik di permukaan bola ke arah hadap; tampak bila lebih dekat ke kamera daripada pusat kepala
+      c.fillStyle = '#fff'
+      for (const sx of [-2.7, 2.7]) {
+        const e = W3(sx, hdY + .4, shZ + lean * 3 + 1.2 + 6.1), E = pj(e[0], e[1], e[2]); if (!E) continue
+        const vis = E[3] < H[3] - 1.2; if (!vis) continue
+        const fa = clamp((H[3] - E[3] - 1.2) / 3.5, .35, 1)
+        c.globalAlpha = fa; c.beginPath(); c.ellipse(E[0], E[1], 1.55 * E[2], 1.8 * E[2] * (.8 + .2 * fa), 0, 0, TAU); c.fill(); c.globalAlpha = 1
+      }
+      if (p.act === 'down') { c.strokeStyle = '#ffe27a'; c.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const a = tick * 6 + i * 2.1; c.beginPath(); c.arc(H[0] + Math.cos(a) * 9 * H[2], H[1] - 9 * H[2] + Math.sin(a) * 2.5 * H[2], 1.5 * H[2], 0, TAU); c.stroke() } }
+    } })
+    parts.sort((x, y) => y.d - x.d)
+    for (const q of parts) q.f()
+  }
+  function playerShadow(c, p) {
+    const air = clamp((p.act === 'dive' ? 20 : 0) / 60, 0, .5)
+    const big = p.act === 'slide' || p.act === 'down' || p.act === 'dive'
+    const sx = p.x + (big ? p.fc * 6 : 0)
+    ground(sx, p.z, big ? 26 : 17, big ? 10 : 8, .1, c); ground(sx, p.z, big ? 20 : 13, big ? 7.5 : 6, .14, c)
+    ground(sx, p.z, big ? 17 : 11, 5.2, .3 - air * .1, c)
+  }
+  // lingkaran tipis di tanah di bawah pemain yang dikendalikan, dengan panah kecil di tepinya yang menunjuk arah (gaya Stickman Soccer).
+  // aim: { dx, dz, u, on, k } = arah tembak / oper dari F.arrows; tanpa aim panah mengikuti arah lari.
+  function ring(c, p, col, t, aim) {
+    const r = 21 + Math.sin(t * 6) * .5
+    const pts = Array.from({ length: 34 }, (_, i) => [p.x + Math.cos(i / 34 * TAU) * r, .6, p.z + Math.sin(i / 34 * TAU) * r])
+    const S = screenPoly(pts); if (S.length < 3) return
+    const k = S[0][2]
+    c.save(); c.beginPath(); S.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath()
+    c.fillStyle = 'rgba(255,255,255,.09)'; c.fill(); c.lineWidth = Math.max(1.3, 1.9 * k); c.strokeStyle = 'rgba(255,255,255,.92)'; c.stroke(); c.restore()
+    let dx = aim ? aim.dx : p.dx, dz = aim ? aim.dz : p.dz; const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n
+    const u = aim && aim.on ? clamp(aim.u, 0, 1) : 0, pxv = -dz, pzv = dx
+    const fc = !aim ? '#ffffff' : aim.k === 'pass' ? (aim.lob ? '#f472b6' : '#38bdf8') : u > .85 ? '#f04747' : u > .55 ? '#f0b232' : '#ffffff'
+    const tip = r + 12 + u * 14, base = r - 2, hw = 7 + u * 2.5
+    if (aim) fillPoly(c, [[p.x + dx * tip, .8, p.z + dz * tip], [p.x + dx * base + pxv * hw, .8, p.z + dz * base + pzv * hw], [p.x + dx * (base + 3.5) , .8, p.z + dz * (base + 3.5)], [p.x + dx * base - pxv * hw, .8, p.z + dz * base - pzv * hw]], fc, 'rgba(8,16,10,.6)', Math.max(1, 1.4 * k)) // panah kecil di cincin: hanya saat ada bidikan
+  }
+  function badge(c, x, y, z, team, t, i) { // bendera/lambang melayang di atas barisan pemain (sinematik pembuka)
+    const P = pj(x, y + Math.sin(t * 2 + i) * 4, z), G = pj(x, 0, z); if (!P || !G) return
+    const k = P[2], r = 30 * k
+    c.save(); c.globalAlpha = .28; c.fillStyle = '#000'; c.beginPath(); c.ellipse(G[0], G[1], 24 * G[2], 9 * G[2], 0, 0, TAU); c.fill(); c.restore()
+    c.save(); c.translate(P[0], P[1]); c.rotate(Math.sin(t * 1.3 + i) * .14); c.scale(1, .82)
+    c.beginPath(); c.arc(0, 0, r, 0, TAU); c.save(); c.clip()
+    c.fillStyle = team.c1; c.fillRect(-r, -r, 2 * r, 2 * r * .42); c.fillStyle = team.c3; c.fillRect(-r, -r + 2 * r * .42, 2 * r, 2 * r * .3); c.fillStyle = team.c2; c.fillRect(-r, -r + 2 * r * .72, 2 * r, 2 * r * .3)
+    const gg = c.createRadialGradient(-r * .4, -r * .5, r * .1, 0, 0, r); gg.addColorStop(0, 'rgba(255,255,255,.35)'); gg.addColorStop(1, 'rgba(0,0,0,.28)'); c.fillStyle = gg; c.fillRect(-r, -r, 2 * r, 2 * r)
+    c.restore(); c.lineWidth = 3 * k; c.strokeStyle = '#fff'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke()
+    c.restore()
+  }
+
+  // ----- teks di atas lapangan -----
+  const SPN = { throw: 'LEMPARAN KE DALAM', corner: 'SEPAK POJOK', goalkick: 'TENDANGAN GAWANG', free: 'TENDANGAN BEBAS', pen: 'PENALTI', offside: 'OFFSIDE' }
+  function pill(c, text, x, y, size, a = 1) {
+    c.save(); c.globalAlpha = a; c.font = font(size, "'UI', Poppins"); c.textAlign = 'center'; c.textBaseline = 'middle'
+    const w = c.measureText(text).width + size * 1.6, h = size * 1.9
+    c.fillStyle = 'rgba(18,26,40,.9)'; rr(c, x - w / 2, y - h / 2, w, h, h / 2); c.fill(); c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.5; c.stroke()
+    c.fillStyle = '#fff'; c.fillText(text, x, y + 1); c.restore()
+  }
+  function goalBanner(c, g, o) {
+    const u = g.pt, team = g.teams[g.lastScorer]; if (u > 3.1) return
+    const slide = ease(u / .35), out = clamp((3.05 - u) / .3, 0, 1), a = Math.min(slide, out), by = H - 120 + (1 - slide) * 90
+    const n = g.score[0] + g.score[1], w = 600, h = 78, x = (W - w) / 2
+    c.save(); c.globalAlpha = a
+    c.fillStyle = 'rgba(16,24,38,.94)'; rr(c, x, by, w, h, 8); c.fill()
+    c.fillStyle = team.c1; c.fillRect(x, by, 8, h)
+    c.textAlign = 'left'; c.textBaseline = 'middle'
+    c.font = font(30, "'UI', Poppins"); c.fillStyle = '#fff'; c.fillText(`${n}. GOL DI PERTANDINGAN INI`, x + 28, by + 28)
+    const by2 = g.goalBy ? `Stickman ${team.code} ${g.goalBy.num}` : `Gol bunuh diri · ${team.name}`
+    c.font = 'italic ' + font(22, "'UI', Poppins"); c.fillStyle = '#aab4c6'; c.fillText(by2, x + 28, by + 58)
+    // lambang tim
+    c.beginPath(); c.arc(x + w - 46, by + h / 2, 27, 0, TAU); c.save(); c.clip(); c.fillStyle = team.c1; c.fillRect(x + w - 80, by, 70, h * .42); c.fillStyle = team.c3; c.fillRect(x + w - 80, by + h * .42, 70, h * .3); c.fillStyle = team.c2; c.fillRect(x + w - 80, by + h * .72, 70, h * .3); c.restore()
+    c.lineWidth = 3; c.strokeStyle = '#fff'; c.beginPath(); c.arc(x + w - 46, by + h / 2, 27, 0, TAU); c.stroke()
+    c.restore()
+  }
+  function offscreen(c, p, col, label) { // panah ke pemain yang dikendalikan bila di luar layar
+    const P = pj(p.x, 20, p.z); if (!P) return
+    const m = 34; if (P[0] > m && P[0] < W - m && P[1] > 70 && P[1] < H - m) return
+    const x = clamp(P[0], m, W - m), y = clamp(P[1], 80, H - m), a = Math.atan2(P[1] - y, P[0] - x)
+    c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(16, 0); c.lineTo(-8, -12); c.lineTo(-8, 12); c.closePath(); c.fill(); c.stroke(); c.restore()
+    c.save(); c.font = font(15, "'UI', Poppins"); c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#000a'; c.lineWidth = 3; c.strokeText(label, x, y - 20); c.fillText(label, x, y - 20); c.restore()
+  }
+
+  // radar lapangan (selalu terbaca, tidak tertutup tombol)
+  function radar(c, g) {
+    const w = 236, h = 128, x = (W - w) / 2, y = H - h - 8, ix = x + 8, iy = y + 8, iw = w - 16, ih = h - 16, mx = (v) => ix + (v + PX) / (2 * PX) * iw, mz = (v) => iy + (v + PZW) / (2 * PZW) * ih
+    c.save(); c.globalAlpha = .9
+    c.fillStyle = 'rgba(10,18,14,.8)'; rr(c, x, y, w, h, 10); c.fill(); c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.5; c.stroke()
+    c.fillStyle = '#1f7a3b'; c.fillRect(ix, iy, iw, ih)
+    c.fillStyle = '#2a8b49'; for (let i = 0; i < 10; i += 2) c.fillRect(ix + i * iw / 10, iy, iw / 10, ih)
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.2
+    c.strokeRect(ix, iy, iw, ih); c.beginPath(); c.moveTo(mx(0), iy); c.lineTo(mx(0), iy + ih); c.stroke()
+    c.beginPath(); c.ellipse(mx(0), mz(0), CIRC / (2 * PX) * iw, CIRC / (2 * PZW) * ih, 0, 0, TAU); c.stroke()
+    for (const sx of [-1, 1]) { c.strokeRect(sx < 0 ? ix : mx(PX - BOXX), mz(-BOXZ), BOXX / (2 * PX) * iw, 2 * BOXZ / (2 * PZW) * ih); c.strokeRect(sx < 0 ? ix : mx(PX - SIXX), mz(-SIXZ), SIXX / (2 * PX) * iw, 2 * SIXZ / (2 * PZW) * ih) }
+    // area yang terlihat kamera
+    const vw = 1250 * (cam.zoom || 1) * 1.35; c.strokeStyle = 'rgba(255,255,255,.4)'; c.setLineDash([3, 3]); c.strokeRect(clamp(mx(cam.cx - vw / 2), ix, ix + iw), iy, clamp(vw / (2 * PX) * iw, 4, iw), ih); c.setLineDash([])
+    for (const p of g.P) {
+      if (p.act === 'line') continue
+      const tm = g.teams[p.team], px = mx(clamp(p.x, -PX, PX)), pz = mz(clamp(p.z, -PZW, PZW)), me = g.human[p.team] && g.act[p.team] === p
+      c.fillStyle = p.gk ? '#c6f432' : tm.c1; c.strokeStyle = '#fff'; c.lineWidth = me ? 2 : 1
+      c.beginPath(); c.arc(px, pz, me ? 5.2 : p.gk ? 3.4 : 3.8, 0, TAU); c.fill(); c.stroke()
+      if (me) { c.strokeStyle = '#7dff8a'; c.lineWidth = 1.6; c.beginPath(); c.arc(px, pz, 8 + Math.sin(tick * 7), 0, TAU); c.stroke() }
+    }
+    const b = g.ball, bx = mx(clamp(b.x, -PX, PX)), bz = mz(clamp(b.z, -PZW, PZW))
+    c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.6; c.beginPath(); c.arc(bx, bz, 3.4, 0, TAU); c.fill(); c.stroke()
+    c.font = font(10, "'UI', Poppins"); c.fillStyle = '#e8eefb'; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillText(g.teams[g.side ? 1 : 0].code, ix + 2, y + h + 0.5 - 1); c.textAlign = 'right'; c.fillText(g.teams[g.side ? 0 : 1].code, ix + iw - 2, y + h + 0.5 - 1)
+    c.restore()
+  }
+
+  let lastDraw = 0
+  // panah bidikan di lantai lapangan: berputar halus mengikuti stik, menunjuk persis ke arah bola akan meluncur.
+  // operan / restart: panah menunjuk rekan sasaran (cincin biru di rekan) · tembakan: panah ke gawang (warna menurut tenaga)
+  const arrAng = [null, null], arrT = [-9, -9]
+  function arrowShape(c, x, z, ang, len, wShaft, wHead, fill, stroke, k) {
+    const dx = Math.cos(ang), dz = Math.sin(ang), nx = -dz, nz = dx, r0 = 24, tip = r0 + len, hl = Math.min(36, Math.max(18, len * .32)), se = tip - hl
+    const P = (a, b) => [x + dx * a + nx * b, .7, z + dz * a + nz * b]
+    fillPoly(c, [P(r0, -wShaft), P(se, -wShaft), P(se, -wHead), P(tip, 0), P(se, wHead), P(se, wShaft), P(r0, wShaft)], fill, stroke, Math.max(1, 1.5 * k))
+  }
+  function drawArrows(c, g, t) {
+    const seen = [false, false]
+    for (const a of F.arrows(g)) {
+      if (a.k === 'ptarget') { fillPoly(c, Array.from({ length: 22 }, (_, i) => [a.tx + Math.cos(i / 22 * TAU) * 20, .8, a.tz + Math.sin(i / 22 * TAU) * 20]), 'rgba(56,189,248,.07)', 'rgba(56,189,248,.55)', 1.6); continue }
+      if (a.k === 'ball') continue
+      const tm = a.team ? 1 : 0, want = Math.atan2(a.dz, a.dx)
+      if (arrAng[tm] === null || t - arrT[tm] > .3) arrAng[tm] = want
+      let df = want - arrAng[tm]; while (df > Math.PI) df -= TAU; while (df < -Math.PI) df += TAU
+      arrAng[tm] += Math.abs(df) < .02 ? df : df * Math.min(1, rdt * 20); arrT[tm] = t; seen[tm] = true
+      const col = a.k === 'rshoot' ? ['rgba(255,212,94,.62)', 'rgba(60,40,0,.75)'] : a.k === 'pass' ? (a.lob ? ['rgba(244,114,182,.6)', 'rgba(60,10,40,.75)'] : ['rgba(56,189,248,.6)', 'rgba(5,30,50,.75)'])
+        : a.u > .85 ? ['rgba(240,71,71,.62)', 'rgba(50,5,5,.75)'] : a.u > .55 ? ['rgba(240,178,50,.62)', 'rgba(50,30,0,.75)'] : ['rgba(255,255,255,.55)', 'rgba(8,16,10,.7)']
+      const len = clamp(a.len - 24, 50, 520), k = clamp((pj(a.x, 0, a.z) || [0, 0, 1])[2], .6, 1.6)
+      arrowShape(c, a.x, a.z, arrAng[tm], len, 4.5 + (a.u || 0) * 3, 12 + (a.u || 0) * 4, col[0], col[1], k)
+      if (a.k === 'pass' && a.tx !== undefined) fillPoly(c, Array.from({ length: 22 }, (_, i) => [a.tx + Math.cos(i / 22 * TAU) * 26, .8, a.tz + Math.sin(i / 22 * TAU) * 26]), 'rgba(255,255,255,.1)', a.lob ? '#f472b6' : '#38bdf8', 2.6)
+      else if (a.k === 'rshoot') fillPoly(c, Array.from({ length: 22 }, (_, i) => [a.tx + Math.cos(i / 22 * TAU) * 16, .8, a.tz + Math.sin(i / 22 * TAU) * 16]), 'rgba(255,212,94,.18)', '#ffd45e', 2.6)
+    }
+    for (let i = 0; i < 2; i++) if (!seen[i] && t - arrT[i] > .3) arrAng[i] = null
+  }
+  // bar tenaga aksi di atas kepala pemain: OPER, TEMBAK, SLEDING, dan restart (lemparan, sepak pojok, tendangan gawang, tendangan bebas / offside, penalti)
+  const BAR_COL = { shoot: ['#23a55a', '#f0b232', '#f04747'], pass: ['#38bdf8', '#818cf8', '#f472b6'], slide: ['#fbbf24', '#fb923c', '#ef4444'] }
+  const BAR_TXT = { throw: 'LEMPARAN', corner: 'SEPAK POJOK', goalkick: 'TENDANGAN GAWANG', free: 'TENDANGAN BEBAS', offside: 'OFFSIDE · TENDANGAN BEBAS', pen: 'PENALTI' }
+  function actBar(c, b) {
+    const P = pj(b.p.x, 50, b.p.z); if (!P) return
+    const set = b.k === 'set', k = clamp(P[2], .9, 1.5), u = clamp(b.u, 0, 1), bw = (set ? 96 : b.k === 'ready' ? 56 : 70) * k, bh = 9 * k, bx = P[0] - bw / 2, by = P[1] - 24 * k
+    const ck = set ? (b.mode === 'OPER' ? 'pass' : 'shoot') : b.k === 'ready' ? 'pass' : b.k, cols = BAR_COL[ck]
+    c.save(); c.globalAlpha = b.idle ? (set ? .85 : .42) : 1
+    c.fillStyle = '#0d0f14d8'; rr(c, bx - 2.5, by - 2.5, bw + 5, bh + 5, (bh + 5) / 2); c.fill()
+    if (u > 0) { const gr = c.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, cols[0]); gr.addColorStop(.6, cols[1]); gr.addColorStop(1, cols[2]); c.fillStyle = gr; rr(c, bx, by, Math.max(bh, bw * u), bh, bh / 2); c.fill() }
+    if (b.tap > 0) { c.fillStyle = '#ffffff90'; c.fillRect(bx + bw * b.tap, by, 1.5 * k, bh) } // di bawah garis = tenaga otomatis (ketuk)
+    if (b.sweet) { c.fillStyle = '#ffe066'; c.fillRect(bx + bw * b.sweet - .75 * k, by - 2 * k, 1.8 * k, bh + 4 * k) } // oper: penuh sampai garis = bola lambung · restart: garis kuning = tepat sasaran
+    c.font = font(11 * k, "'UI', Poppins"); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = '#fff'; c.strokeStyle = '#000b'; c.lineWidth = 3
+    const pct = Math.round(u * 100) + '%'
+    let tx = ''
+    if (set) tx = BAR_TXT[b.kind] + (b.mode ? ' · ' + b.mode + ' ' + pct : '')
+    else if (b.k === 'shoot') tx = 'TEMBAK ' + pct
+    else if (b.k === 'slide') tx = 'SLEDING ' + pct
+    else if (b.k === 'pass') tx = u < b.tap ? 'OPER' : u >= .86 ? 'LAMBUNG ' + pct : 'OPER ' + pct
+    if (tx) { c.strokeText(tx, P[0], by - 6 * k); c.fillText(tx, P[0], by - 6 * k) }
+    if (set && b.idle) { c.font = font(9.5 * k, "'UI', Poppins"); const h2 = b.kind === 'pen' ? 'TAHAN TEMBAK = ATUR TENAGA' : 'TAHAN OPER / TEMBAK = ATUR TENAGA'; c.strokeText(h2, P[0], by + bh + 15 * k); c.fillText(h2, P[0], by + bh + 15 * k) }
+    c.restore()
+  }
+  function match(c, g, o = {}) {
+    const now = performance.now(); let dt = (now - lastDraw) / 1000; lastDraw = now; dt = dt > 0 && dt < .1 ? dt : .016; rdt = dt
+    const t = g.t; tick = t; if (!crowd) makeCrowd(g.teams); if (!bt) buildBoards()
+    const T = TH(), sh = o.shake || 0; shx = sh ? (Math.random() - .5) * sh : 0; shy = sh ? (Math.random() - .5) * sh : 0
+    const intro = g.phase === 'intro', E = intro ? introPose(g.pt) : followCam(g, dt)
+    look(E.ex, E.ey, E.ez, E.tx, E.ty, E.tz, E.f)
+    if (o.fx) o.fx.cx = cam.cx
+    sky(c)
+    const hz = pj(E.tx, 0, 9000)
+    hills(c, hz ? hz[1] : -200)
+    pitchFull(c)
+    towersM(c, T)
+    { stand(c, FAR, crowd.far, g.excite, t); stand(c, ENDL, crowd.end, g.excite, t); stand(c, ENDR, crowd.end, g.excite, t) }
+    boardsX(c, PZW + 46, -PX - 120, PX + 120, 26, false, 300); boardsZ(c, -PX - 90, -PZW - 46, PZW + 46, 26, 1, 220); boardsZ(c, PX + 90, -PZW - 46, PZW + 46, 26, -1, 220)
+    goalBack(c, -1, g, t); goalBack(c, 1, g, t)
+    // bayangan
+    for (const p of g.P) playerShadow(c, p)
+    const b = g.ball
+    const bh = clamp(b.y / 200, 0, 1)
+    ground(b.x, b.z, 12 * (1 - bh * .3), 6 * (1 - bh * .3), .12, c); ground(b.x, b.z, 8 * (1 - bh * .4), 4.2 * (1 - bh * .4), .4 - bh * .15, c)
+    // jejak bola cepat
+    if (b.sp > 560) { trail.push([b.x, b.y, b.z]); if (trail.length > 8) trail.shift() } else if (trail.length) trail.shift()
+    trail.forEach(([x, y, z], i) => { const P = pj(x, y, z); if (!P) return; c.globalAlpha = (i / trail.length) * .28; c.fillStyle = '#fff'; c.beginPath(); c.arc(P[0], P[1], 8 * P[2] * (.45 + i / trail.length * .5), 0, TAU); c.fill() }); c.globalAlpha = 1
+    if (!intro && !o.demo) drawArrows(c, g, t)
+    // pemain (urut kedalaman)
+    const prims = []
+    for (const p of g.P) { const P = pj(p.x, 0, p.z); if (P) prims.push({ d: P[3], f: (c2) => drawStick(c2, p, g, { team: g.teams[p.team] }) }) }
+    cornerFlags(prims, T)
+    const bp = pj(b.x, b.y, b.z); if (bp) prims.push({ d: bp[3] - 2, f: (c2) => ball3(c2, b.x, b.y, b.z, 8, b.roll * (Math.cos(b.rd) >= 0 ? 1 : -1)) })
+    prims.sort((a, d) => d.d - a.d)
+    if (!intro && !o.demo) { const AR = F.arrows(g); for (const t2 of [0, 1]) if (g.human[t2] && g.act[t2] && g.phase !== 'goal') { const gkp = g.phase === 'set' && g.sp && g.sp.team === t2 && g.sp.taker.gk ? g.sp.taker : g.phase === 'play' && g.owner && g.owner.gk && g.owner.team === t2 ? g.owner : null; ring(c, gkp || g.act[t2], g.teams[t2].c1, t, AR.find((q) => q.team === t2 && q.k !== 'ball' && q.k !== 'ptarget')) } }
+    for (const q of prims) q.f(c)
+    goalFront(c, -1, g, t); goalFront(c, 1, g, t)
+    if (E.ez > -700) { stand(c, NEARS, crowd.near, g.excite, t); boardsX(c, -PZW - 46, -PX - 120, PX + 120, 26, false, 300) }
+    o.fx && o.fx.draw(c, (x, y, z) => { const P = pj(x, 560 - y, z); return P ? [P[0], P[1], P[2]] : [-999, -999, 0] })
+    if (intro) {
+      for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; badge(c, s * 200, 96, 0, g.teams[i], t, i) }
+      roof(c, g.pt < 3.2 ? .96 : Math.max(0, .96 - (g.pt - 3.2) * .9), E.ey)
+      if (g.pt < 2.4) { c.save(); for (let i = 0; i < 7; i++) { const x = ((i * 233 + t * 38) % (W + 300)) - 150, y = 130 + (i * 71) % 380, a = (1 - g.pt / 2.4) * .3; const gr = c.createRadialGradient(x, y, 0, x, y, 120); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(x - 120, y - 120, 240, 240) } c.restore() }
+    }
+    night(c); haze(c)
+    // lapisan teks / penanda
+    if (!intro && !o.demo) {
+      for (const t2 of [0, 1]) {
+        const a = g.human[t2] ? g.act[t2] : null; if (!a || g.phase === 'goal') continue
+        offscreen(c, a, g.teams[t2].c1, g.two ? 'P' + (t2 + 1) : '')
+      }
+      if (g.phase !== 'goal' && g.phase !== 'end') { for (const bb of F.bars(g)) actBar(c, bb); radar(c, g) }
+      if (g.phase === 'set' && g.sp) {
+        pill(c, SPN[g.sp.pen ? 'pen' : g.sp.why === 'offside' ? 'offside' : g.sp.kind], W / 2, 112, 19, ease(g.sp.t / .25))
+        if (!g.sp.ready) pill(c, 'MENUNGGU SEMUA PEMAIN BERBARIS…', W / 2, 150, 14, ease((g.sp.t - .1) / .3))
+        const A = g.sp.ready ? g.sp.aim : null; if (A && g.human[g.sp.team]) { const tx = g.sp.pen ? 'GERAKKAN STIK UNTUK MEMILIH ARAH · TAHAN TEMBAK LALU LEPAS' : A.canShoot ? 'STIK: ARAH · TAHAN TEMBAK = KE GAWANG · TAHAN OPER = UMPAN KE REKAN · LEPAS = TENDANG' : g.sp.taker.gk ? 'STIK: PILIH REKAN · TAHAN OPER = PENDEK · TAHAN TEMBAK = JAUH · LEPAS = TENDANG' : 'STIK: PILIH REKAN · TAHAN OPER / TEMBAK LALU LEPAS'; pill(c, tx, W / 2, 150, 14, ease((g.sp.t - .15) / .3)) }
+      }
+      else if (g.phase === 'play' && g.owner && g.owner.gk && g.human[g.owner.team]) pill(c, 'KIPER MEMEGANG BOLA · STIK: PILIH REKAN · OPER = PENDEK · TEMBAK = JAUH', W / 2, 112, 14, ease((g.owner.t - .1) / .3))
+      if (g.phase === 'ready') { const u = g.pt / 1.15; if (u > .35) { pill(c, 'KICK OFF', W / 2, 112, 20, clamp((u - .35) * 4, 0, 1)); const tk = g.owner; if (tk && g.human[tk.team] && g.act[tk.team] === tk) pill(c, 'OPER BOLA UNTUK MEMULAI', W / 2, 150, 15, clamp((u - .6) * 3, 0, 1)) } }
+      if (g.phase === 'goal') goalBanner(c, g, o)
+      if (g.cardFx) { const f = g.cardFx, P = pj(f.x, 96 + Math.min(f.t, .4) * 30, f.z); if (P) { const k = clamp(P[2], .9, 1.6), a = clamp(2.4 - f.t, 0, 1); c.save(); c.globalAlpha = a; c.translate(P[0], P[1]); c.rotate(-.12); c.fillStyle = f.card === 2 ? '#e5303a' : '#ffd23f'; c.strokeStyle = '#fff'; c.lineWidth = 2; rr(c, -9 * k, -13 * k, 18 * k, 26 * k, 3 * k); c.fill(); c.stroke(); c.restore() } }
+      else if (g.phase === 'half') banner(c, 'BABAK PERTAMA SELESAI', g.score[0] + ' - ' + g.score[1] + ' · TIM BERTUKAR SISI', '#fff', g.pt / 2.4, 250, 64)
+      else if (g.phase === 'end' && (g.forfeit === 0 || g.forfeit === 1)) banner(c, g.teams[g.forfeit].name.toUpperCase() + ' KALAH', 'Tersisa 6 pemain · ' + g.score[0] + ' - ' + g.score[1], '#fff', Math.min(1, g.pt / 1), 250, 58)
+      else if (g.phase === 'end') banner(c, 'PELUIT PANJANG', g.score[0] + ' - ' + g.score[1], '#fff', Math.min(1, g.pt / 1), 250, 84)
+    }
+    // transisi potong (sinematik -> permainan)
+    let dip = 0
+    if (intro && g.pt > 5.1) dip = clamp((g.pt - 5.1) / .5, 0, 1); else if (g.phase === 'ready' && g.pt < .45) dip = 1 - g.pt / .45
+    if (dip > 0) { c.save(); c.globalAlpha = dip; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.restore() }
+  }
+
+  // ======================================================= ADEGAN PENALTI (kamera di belakang penendang) =======================================================
+  const GX0 = 340, GX1 = 940, GBAR = 170, GGND = 430, GZP = 900, SPOT = 600
+  const GW = (GX1 - GX0) / 2, GHP = GGND - GBAR
+  // rangka manusia dari depan / belakang. o: {x, y (pinggul), z, sc, view, tilt, arms, legs}
+  function rig(P, o) {
+    const sc = o.sc, T = o.tilt || 0, ct = Math.cos(T), st = Math.sin(T)
+    const L = (lx, ly, lz = 0) => [o.x + (lx * ct + ly * st) * sc, o.y + (-lx * st + ly * ct) * sc, o.z + lz * sc]
+    const hip = L(0, 0), sh = L(0, 30), head = L(0, 50)
+    const d = pj(...L(0, 20)); if (!d) return
+    const kit = o.kit, view = o.view
+    const arms = o.arms, legs = o.legs
+    const limb = (a, b, w, col, far = false) => (c) => tube(c, a, b, w * sc, far ? shade(col, -.3) : col)
+    const items = []
+    legs.forEach((lg, i) => { items.push({ d: pj(...L(lg.k[0], lg.k[1], lg.k[2] || 0))?.[3] ?? d[3], f: (c) => { const hp = L(i ? 8 : -8, 0), kn = L(...lg.k), ft = L(...lg.f); tube(c, hp, kn, 11 * sc, kit.c2); tube(c, kn, ft, 8.4 * sc, kit.c3); tube(c, ft, L(lg.f[0], lg.f[1] - 3, (lg.f[2] || 0) + (view === 'back' ? 6 : -6)), 8.6 * sc, '#0d0f14', false) } }) })
+    arms.forEach((ar, i) => { items.push({ d: d[3] + (view === 'back' ? -2 : 2), f: (c) => { const s0 = L(i ? 12 : -12, 27), el = L(...ar.e), hd = L(...ar.h); tube(c, s0, el, 8 * sc, kit.c1); tube(c, el, hd, 6.4 * sc, o.skin); const Hh = pj(...hd); if (Hh) { c.fillStyle = o.glove || o.skin; c.strokeStyle = OL; c.lineWidth = 1.8 * Hh[2]; c.beginPath(); c.arc(Hh[0], Hh[1], (o.glove ? 7.2 : 4.6) * sc * Hh[2], 0, TAU); c.fill(); c.stroke() } } }) })
+    items.push({ d: d[3], f: (c) => { tube(c, sh, hip, 21 * sc, kit.c1); tube(c, hip, L(0, -6), 19 * sc, kit.c2, false); tube(c, L(0, 32), L(0, 40), 7 * sc, o.skin); head3(c, head, 13.4 * sc, { skin: o.skin, hair: o.hair, view, f: 1, band: o.band }) } })
+    // pemain "belakang" (menjauh dari kamera) digambar dulu
+    items.sort((a, b) => b.d - a.d); for (const it of items) P.push({ d: it.d + (o.bias || 0), f: it.f })
+  }
+  function pen(c, s, o = {}) {
+    const t = s.t; tick = t; if (!crowd) makeCrowd(s.teams); if (!bt) buildBoards()
+    const T = TH(), sh = o.shake || 0; shx = sh ? (Math.random() - .5) * sh : 0; shy = sh ? (Math.random() - .5) * sh : 0
+    if (o.fx) o.fx.cx = 640
+    look(640, 110, 0, 640, 110, GZP, 900)
+    sky(c)
+    const hz = pj(640, 0, 9000); pitchPen(c); hills(c, hz ? hz[1] : 300)
+    stand(c, PENSTAND, crowd.pen, o.excite || 0, t)
+    boardsX(c, 1030, -1800, 3100, 60, false, 480)
+    // gawang
+    const gz0 = GZP, gz1 = GZP + 110, X0 = GX0, X1 = GX1, hb = GHP * .86
+    const rip = o.rip || 0, sx = s.shot ? s.shot.x : 640, sy = s.shot ? GGND - s.shot.y : 100
+    const net = (u, v) => { const x = lerp(X0, X1, u), y = lerp(0, hb, v); const dz = rip > .01 ? Math.exp(-(((x - sx) ** 2) + ((y - sy) ** 2)) / 14000) * rip * 26 * Math.sin(t * 24) : 0; return [x, y, gz1 + dz] }
+    const S = []
+    for (let i = 0; i <= 26; i++) S.push([net(i / 26, 0), net(i / 26, 1)])
+    for (let j = 0; j <= 9; j++) S.push([net(0, j / 9), net(1, j / 9)])
+    for (let i = 0; i <= 13; i++) { const x = lerp(X0, X1, i / 13); S.push([[x, GHP, gz0], net(i / 13, 1)]) }
+    for (let j = 0; j <= 6; j++) { const f = j / 6; S.push([[X0, lerp(GHP, hb, f), lerp(gz0, gz1, f)], [X1, lerp(GHP, hb, f), lerp(gz0, gz1, f)]]) }
+    for (const x of [X0, X1]) for (let j = 0; j <= 6; j++) { const f = j / 6; S.push([[x, 0, lerp(gz0, gz1, f)], [x, lerp(GHP, hb, f), lerp(gz0, gz1, f)]]) }
+    for (const x of [X0, X1]) for (let i = 0; i <= 8; i++) { const f = i / 8; S.push([[x, f * GHP, gz0], [x, f * hb, gz1]]) }
+    lines(c, S, '#ffffff', 1.4, .55)
+    lines(c, [[[X0, 0, gz1], [X0, hb, gz1]], [[X1, 0, gz1], [X1, hb, gz1]], [[X0, hb, gz1], [X1, hb, gz1]], [[X0, GHP, gz0], [X0, hb, gz1]], [[X1, GHP, gz0], [X1, hb, gz1]]], '#d9dce6', 4)
+    // ---- tokoh & bola (urut kedalaman) ----
+    const prims = [], shadows = []
+    const st = s.teams[s.k % 2], kt = s.teams[1 - (s.k % 2)], kp = s.keeper
+    const tilt = kp.dive ? clamp((kp.x - 640) / 230, -1, 1) * 1.15 : 0
+    const upk = kp.dive ? clamp((392 - kp.y) / 120, 0, 1) : 0
+    const kcx = kp.x, kcy = GGND - kp.y + 62 + (kp.dive ? 0 : 0)
+    const gk = { x: kcx, y: Math.max(kcy - 0, 36), z: gz0 - 22, sc: 1.55, tilt, view: 'front', kit: { c1: '#2b2f3a', c2: '#2b2f3a', c3: '#2b2f3a' }, skin: '#f1c9a0', hair: '#17120d', glove: '#c6f432', band: kt.c1 }
+    const sw = Math.sin(t * 6) * .06
+    const dive = kp.dive
+    gk.arms = dive ? [{ e: [-12, 52 + 12 * upk], h: [-14, 74 + 16 * upk] }, { e: [12, 52 + 12 * upk], h: [14, 74 + 16 * upk] }] : [{ e: [-26, 20 + sw * 20], h: [-33, 8 + sw * 20] }, { e: [26, 20 - sw * 20], h: [33, 8 - sw * 20] }]
+    gk.legs = dive ? [{ k: [-10, -22], f: [-13, -46] }, { k: [10, -22], f: [13, -46] }] : [{ k: [-14, -22], f: [-19, -46] }, { k: [14, -22], f: [19, -46] }]
+    gk.y = dive ? kcy : 46 * 1.55 + 0
+    if (!dive) gk.y = 70
+    shadows.push((c2) => ground(kcx, gz0 - 22, 44, 14, .3, c2))
+    rig(prims, gk)
+    // penendang dari belakang
+    const kk = s.phase === 'fly' && s.shot ? s.shot.t : (s.phase === 'result' ? 9 : 0), run = s.phase === 'aim' && s.hold ? s.pow : 0
+    const swing = s.phase === 'fly' || s.phase === 'result' ? (kk < .22 ? ease(kk / .1) * (kk > .1 ? clamp(1 - (kk - .1) / .12, 0, 1) : 1) : 0) : 0
+    const back0 = s.phase === 'aim' ? -run * .9 : 0, ang = swing * 1.25 + back0
+    const px0 = 640 - 52, pz0 = SPOT - 64
+    const lk = (a, kn) => ({ k: [-8 + 18, -22 * Math.cos(a), 22 * Math.sin(a)], f: [-8 + 18, -22 * Math.cos(a) - 22 * Math.cos(a - kn), 22 * Math.sin(a) + 22 * Math.sin(a - kn)] })
+    const rl = (() => { const a = ang, kn = swing > 0 ? .1 : .25 + Math.abs(back0) * .5; return { k: [0, -22 * Math.cos(a), 22 * Math.sin(a)], f: [0, -22 * Math.cos(a) - 22 * Math.cos(a - kn), 22 * Math.sin(a) + 22 * Math.sin(a - kn)] } })()
+    void lk
+    const pl = { x: px0, y: 70 * .62, z: pz0, sc: .92, view: 'back', kit: st, skin: '#d9a273', hair: '#17120d', band: null, bias: 0 }
+    pl.legs = [{ k: [-7, -22, 0], f: [-8, -45, 0] }, { k: [0, rl.k[1], rl.k[2]], f: [0, rl.f[1], rl.f[2]] }]
+    pl.legs[1].k[0] = 8 + swing * 22; pl.legs[1].f[0] = 8 + swing * 46
+    pl.arms = [{ e: [-27, 14], h: [-33, 0] }, { e: [27, 14 - swing * 6], h: [33, 0 + swing * 8] }]
+    const showP = s.phase !== 'result' || (s.shot && s.shot.res && s.pt < 1.2)
+    if (showP) { shadows.push((c2) => ground(px0, pz0, 36, 12, .3, c2)); rig(prims, pl) }
+    // bola
+    let bx = 640, byy = 11, bz = SPOT
+    if (s.phase === 'fly' && s.shot) { const u = clamp(s.shot.t / s.shot.fly, 0, 1); bx = lerp(640, s.shot.x, u); byy = Math.max(11, lerp(11, GGND - s.shot.y, u) + Math.sin(u * Math.PI) * 26); bz = lerp(SPOT, GZP, u) }
+    else if (s.phase === 'result' && s.shot) {
+      const sh2 = s.shot, tt = s.pt; bx = sh2.x; byy = Math.max(11, GGND - sh2.y); bz = GZP
+      if (sh2.res === 'goal') { bz = GZP + Math.min(tt * 240, 80); byy = Math.max(11, byy - tt * tt * 160) }
+      else if (sh2.res === 'save') { bz = GZP - tt * 330; byy = Math.max(11, byy - tt * tt * 260); bx = sh2.x + (sh2.x - kp.x) * tt * .9 }
+      else if (sh2.res === 'post') { bx = s.ball.x; byy = Math.max(11, GGND - s.ball.y); bz = GZP - tt * 200 }
+      else { bz = GZP + tt * 420; byy = Math.max(11, byy + (sh2.res === 'over' ? tt * 80 : 0) - tt * tt * 60) }
+    }
+    const spinning = s.phase === 'fly' || s.phase === 'result'
+    shadows.push((c2) => ground(bx, bz, 11 * (1 - clamp(byy / 400, 0, .5)), 5, .38, c2))
+    const bp = pj(bx, byy, bz); if (bp) prims.push({ d: bp[3], f: (c2) => ball3(c2, bx, byy, bz, 11, t * (spinning ? 12 : 0)) })
+    for (const f of shadows) f(c)
+    prims.sort((a, d) => d.d - a.d); for (const q of prims) q.f(c)
+    // bingkai gawang (depan)
+    for (const [w, col] of [[15, OL], [10, '#f7f7fa']]) lines(c, [[[X0, 0, gz0], [X0, GHP, gz0]], [[X0, GHP, gz0], [X1, GHP, gz0]], [[X1, GHP, gz0], [X1, 0, gz0]]], col, w)
+    o.fx && o.fx.draw(c, (x, y) => [x, y, 1])
+    night(c)
+    // bidikan & tenaga
+    if (s.phase === 'aim' && s.human[s.k % 2]) {
+      const sp = 6 + 62 * s.pow * s.pow
+      c.strokeStyle = '#fff'; c.lineWidth = 2.6; c.globalAlpha = .95; c.setLineDash([7, 6]); c.beginPath(); c.arc(s.aim.x, s.aim.y, sp + 12, 0, TAU); c.stroke(); c.setLineDash([])
+      c.beginPath(); c.moveTo(s.aim.x - 18, s.aim.y); c.lineTo(s.aim.x + 18, s.aim.y); c.moveTo(s.aim.x, s.aim.y - 18); c.lineTo(s.aim.x, s.aim.y + 18); c.stroke(); c.globalAlpha = 1
+      { // panah dari bola menuju titik bidikan (warna sesuai tenaga)
+        const bx0 = s.ball.x, by0 = s.ball.y - 18, ax = s.aim.x - bx0, ay = s.aim.y - by0, al = Math.hypot(ax, ay) || 1, ux = ax / al, uy = ay / al, tl = Math.max(20, al - sp - 18), hl = Math.min(34, tl * .5), hw = 15 + s.pow * 6, sw = 4 + s.pow * 3
+        const col = s.pow > .85 ? 'rgba(240,71,71,.8)' : s.pow > .55 ? 'rgba(240,178,50,.8)' : 'rgba(255,255,255,.75)', ex = bx0 + ux * tl, ey = by0 + uy * tl, bxh = ex - ux * hl, byh = ey - uy * hl
+        c.save(); c.fillStyle = col; c.strokeStyle = 'rgba(8,16,10,.7)'; c.lineWidth = 2; c.beginPath()
+        c.moveTo(bx0 - uy * sw, by0 + ux * sw); c.lineTo(bxh - uy * sw, byh + ux * sw); c.lineTo(bxh - uy * hw, byh + ux * hw); c.lineTo(ex, ey); c.lineTo(bxh + uy * hw, byh - ux * hw); c.lineTo(bxh + uy * sw, byh - ux * sw); c.lineTo(bx0 + uy * sw, by0 - ux * sw); c.closePath(); c.fill(); c.stroke(); c.restore()
+      }
+      c.fillStyle = '#0d0f14cc'; rr(c, 428, 540, 424, 14, 7); c.fill()
+      const g = c.createLinearGradient(430, 0, 850, 0); g.addColorStop(0, '#23a55a'); g.addColorStop(.6, '#f0b232'); g.addColorStop(1, '#f04747'); c.fillStyle = g; rr(c, 431, 543, 418 * s.pow, 8, 4); c.fill()
+      ptext(c, 'TENAGA TEMBAKAN ' + Math.round(s.pow * 100) + '%', W / 2, 528, 15, '#fff', .9)
+    }
+    if (s.phase === 'aim' && s.human[s.k % 2]) ptext(c, 'GERAKKAN STIK UNTUK MEMBIDIK · TAHAN TEMBAK LALU LEPAS', W / 2, 150, 22, '#fff', .8)
+    if (s.phase === 'aim' && s.human[1 - (s.k % 2)] && !s.dived) ptext(c, 'TEKAN ARAH UNTUK MENYELAM!', W / 2, 118, 40, '#fff', .55 + .45 * Math.sin(t * 8))
+    if (s.phase === 'intro') ptext(c, 'PENALTI ' + (Math.floor(s.k / 2) + 1) + ' — ' + s.teams[s.k % 2].name.toUpperCase(), W / 2, 118, 52, st.c1)
+    if (s.phase === 'result' && s.text) { const gol = s.shot.res === 'goal'; banner(c, s.text.toUpperCase(), '', gol ? '#ffe27a' : '#fff', s.pt / 1.4, 215, gol ? 150 : 100) }
+    if (s.phase === 'over') banner(c, s.teams[s.winner].name.toUpperCase() + ' MENANG', s.goals[0] + ' - ' + s.goals[1], s.teams[s.winner].c1, Math.min(1, s.pt), 215, 90)
+  }
+  return { init(th, teams) { theme = THEMES[th] ? th : 'siang'; makeCrowd(teams); buildBoards(); trail = []; cam.init = false; lastDraw = performance.now() }, setScale() {}, punch(v) { cam.pn = Math.max(cam.pn, v) }, rebuild() { buildBoards() }, match, pen, banner, ptext, THEMES, get tick() { return tick } }
+})()
