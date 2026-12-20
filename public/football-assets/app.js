@@ -152,7 +152,7 @@
     for (const b of $('dur').children) b.classList.toggle('on', +b.dataset.v === set.dur)
     for (const b of $('form').children) b.classList.toggle('on', b.dataset.v === set.form)
     for (const b of $('tac').children) b.classList.toggle('on', b.dataset.v === set.tac)
-    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, hanya menendang). OPER: ketuk = oper otomatis, tahan = atur kecepatan oper (bar biru, penuh = bola lambung). SERANG (tekel), GANTI (pindah pemain), LARI (tahan). Ada offside, tembok tendangan bebas, dan menekel dari belakang = pelanggaran.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras), <b>G</b> oper (tahan = atur kecepatan), <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>R</b> ganti taktik, <b>Shift</b> lari. <b>P</b> jeda.'
+    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, hanya menendang). OPER: ketuk = oper otomatis, tahan = atur kecepatan oper (bar biru, penuh = bola lambung). Panah di lantai = arah bola, ikuti joystik. Saat lemparan, sepak pojok, tendangan gawang/bebas, penalti, atau kiper memegang bola: gerakkan joystik untuk memilih rekan / arah tembak lalu tekan OPER atau TEMBAK. SERANG (tekel), GANTI (pindah pemain), LARI (tahan). Ada offside, tembok tendangan bebas, dan menekel dari belakang = pelanggaran.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras), <b>G</b> oper (tahan = atur kecepatan), panah di lantai = arah bola; saat restart / kiper pegang bola arahkan dengan <b>WASD</b> lalu <b>G</b> / <b>F</b>, <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>R</b> ganti taktik, <b>Shift</b> lari. <b>P</b> jeda.'
     syncMute()
   }
   $('teams').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.team = +b.dataset.i; save(); paintMenu(); SFX.click() } }
@@ -357,7 +357,7 @@
       if (!S.paused) {
         const sh = F.shooter(s)
         if (s.phase === 'aim' && s.human[sh]) {
-          const c = ctl[S.two ? sh : 0]; const [vx, vy] = vec(c); s.aim.x = clamp(s.aim.x + vx * 380 * dt, F.GX0 - 60, F.GX1 + 60); s.aim.y = clamp(s.aim.y - vy * 320 * dt, F.GBAR - 50, F.GGND)
+          const c = ctl[S.two ? sh : 0]; const [vx, vy] = vec(c); s.aim.x = clamp(s.aim.x + vx * 560 * dt, F.GX0 - 60, F.GX1 + 60); s.aim.y = clamp(s.aim.y - vy * 440 * dt, F.GBAR - 50, F.GGND)
           s.hold = !!c.k; if (S.wh && !c.k) { F.penShoot(s, s.aim.x, s.aim.y, Math.max(.3, s.pow), true); s.hold = false } S.wh = !!c.k
         } else S.wh = false
         F.penUpdate(s, dt); FX.update(dt); marksDom()

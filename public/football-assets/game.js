@@ -6,7 +6,7 @@
 ;(function (root) {
   'use strict'
   const PX = 1000, PZ = 600, GW = 100, GHT = 66, GD = 54, BR = 7, BOXX = 330, BOXZ = 380, SIXX = 125, SIXZ = 175, SPOT = 230, CIRC = 170
-  const GRAV = 1000, DT = 1 / 120, TAU = Math.PI * 2, V0 = 150, SPR = 1.34, CHARGE = .35, PCH = .31, PR = 11, REACH = 30
+  const GRAV = 1000, DT = 1 / 120, TAU = Math.PI * 2, V0 = 150, SPR = 1.34, CHARGE = .2, PCH = .19, TAPP = .05, PR = 11, REACH = 30
   const W = 1280, H = 640
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a)
   const pick = (a) => a[(Math.random() * a.length) | 0], hyp = Math.hypot
@@ -180,7 +180,7 @@
       const ch = clamp(k.ch, .1, 1)
       sp = lerp(430, 1000, ch); vy = lerp(20, 300, ch * ch)
       if (b.y > 20) vy *= .6
-      const noise = (1 - (p.gk ? .8 : (g.human[p.team] ? .72 : g.lv.acc))) * (.08 + .17 * ch)
+      const noise = g.human[p.team] && !p.gk ? 0 : (1 - (p.gk ? .8 : g.lv.acc)) * (.08 + .17 * ch)
       const a = Math.atan2(dz, dx) + rnd(-noise, noise); dx = Math.cos(a); dz = Math.sin(a)
     } else if (k.kind === 'pass') { sp = k.sp; vy = k.vy || 0 }
     else if (k.kind === 'lob') { // bola lambung: kecepatan & tinggi dihitung agar mendarat di sasaran
@@ -188,7 +188,7 @@
     }
     g.owner = null
     b.x = p.x + dx * 12; b.z = p.z + dz * 12; b.y = Math.max(BR, b.y)
-    const inh = k.kind === 'pass' || k.kind === 'lob' ? 0 : .2; b.lob = k.kind === 'lob'; b.vx = dx * sp + p.vx * inh; b.vz = dz * sp + p.vz * inh; b.vy = vy
+    const inh = k.kind === 'pass' || k.kind === 'lob' || (g.human[p.team] && !p.gk) ? 0 : .2; b.lob = k.kind === 'lob'; b.vx = dx * sp + p.vx * inh; b.vz = dz * sp + p.vz * inh; b.vy = vy
     p.noPick = .28; g.last = p; g.lastTeam = p.team
     if ((k.kind === 'pass' || k.kind === 'lob') && !p.gk && g.phase === 'play') markOffside(g, p, k.target); else if (k.kind === 'shoot' || p.gk) g.off = null
     g.recv = k.target ? { p: k.target, t: g.t } : null
@@ -351,7 +351,7 @@
       }
     }
     g.off = null
-    g.sp = { kind, team, taker, x, z, pen: !!pen, t: 0, auto: kind === 'corner' ? rnd(1.3, 1.9) : rnd(1.7, 2.4) }
+    g.sp = { kind, team, taker, x, z, pen: !!pen, t: 0, auto: kind === 'corner' ? rnd(1.3, 1.9) : rnd(1.7, 2.4), defTz: (Math.random() < .5 ? -1 : 1) * rnd(25, GW - 28), aim: null }
     if (g.human[team] && !taker.gk) g.act[team] = taker
     emit(g, 'out', { kind, team })
   }
@@ -374,11 +374,62 @@
     const b = g.ball, d = hyp(tx - sp.x, tz - sp.z) || 1, T = clamp(d / 430, .3, 1.15), v = passSpeed(d, T)
     Object.assign(b, { x: sp.x, y: BR, z: sp.z, vx: (tx - sp.x) / d * v, vz: (tz - sp.z) / d * v, vy: 0 }); b.lob = false
   }
+  // ===== bidikan manusia: restart (lemparan, pojok, tendangan gawang/bebas, penalti) & kiper memegang bola =====
+  const aimStick = (c) => (c && c.mx * c.mx + c.mz * c.mz > .12 ? [c.mx, c.mz] : null)
+  // rekan sasaran umpan menurut arah stik: SELALU rekan setim (tidak pernah lawan / tempat kosong). prev = pilihan sebelumnya (agar tidak berkedip)
+  function aimTarget(g, from, team, st, prev, o) {
+    o = o || {}
+    const s = att(team), lo = o.min || 70, hi = o.max || 1100
+    let best = null, bs = -1e9
+    for (let pass = 0; pass < 2 && !best; pass++) {
+      for (const q of g.field[team]) {
+        if (q === from || q.act === 'down' || q.act === 'line') continue
+        const vx = q.x - from.x, vz = q.z - from.z, d = hyp(vx, vz)
+        if (pass === 0 && (d < lo || d > hi)) continue
+        let sc
+        if (st) sc = (vx * st[0] + vz * st[1]) / ((d || 1) * hyp(st[0], st[1])) * 260 - d * .06
+        else sc = -d * .12 + (q.x - from.x) * s * .05
+        // lebih suka rekan yang tidak dijaga lawan & jalur operannya tidak dilewati lawan (tetap hanya rekan setim)
+        const [, od] = nearestOpp(g, q, 160); sc += Math.min(od, 160) * .6 - (od < 60 ? 60 : 0)
+        for (const o2 of g.P) { if (o2.team === team) continue; const tt = ((o2.x - from.x) * vx + (o2.z - from.z) * vz) / (d * d || 1); if (tt > .08 && tt < .95 && hyp(from.x + vx * tt - o2.x, from.z + vz * tt - o2.z) < 30) sc -= 90 }
+        if (o.box !== undefined) sc -= hyp(q.x - o.box, q.z) * .15
+        if (q === prev) sc += st ? 18 : 120
+        if (sc > bs) { bs = sc; best = q }
+      }
+    }
+    return best
+  }
+  function faceTo(p, tx, tz, dt) {
+    const dx = tx - p.x, dz = tz - p.z, n = hyp(dx, dz); if (n < 1) return
+    const k = Math.min(1, 14 * dt); p.dx += (dx / n - p.dx) * k; p.dz += (dz / n - p.dz) * k
+    const m = hyp(p.dx, p.dz) || 1; p.dx /= m; p.dz /= m; if (Math.abs(dx) > 14) p.fc = Math.sign(dx)
+  }
+  // dipanggil tiap langkah selama restart milik tim manusia: menentukan sasaran (rekan atau titik di gawang) dari arah stik
+  function updSetAim(g, dt) {
+    const sp = g.sp, t = sp.team
+    if (!g.human[t]) { sp.aim = null; return }
+    const c = g.ctrl[t], st = aimStick(c), p = sp.taker, gx = -ownX(t), dg = hyp(gx - sp.x, sp.z)
+    const canShoot = !!(sp.pen || (sp.kind === 'free' && dg < 540))
+    const A = sp.aim || (sp.aim = { q: null })
+    const o = sp.kind === 'corner' ? { box: Math.sign(sp.x) * (PX - 210), min: 120 } : p.gk ? { min: 110, max: 1500 } : { max: sp.kind === 'throw' ? 600 : 1100 }
+    A.q = aimTarget(g, p, t, st, A.q, o)
+    A.canShoot = canShoot; A.gx = gx
+    if (canShoot) A.tz = st ? clamp(st[1] * 1.6, -1, 1) * (GW - 22) : sp.defTz
+    A.mode = canShoot && (sp.pen || !c.pass) ? 'shoot' : 'pass'
+    const tx = A.mode === 'shoot' ? gx : A.q ? A.q.x : sp.x + att(t) * 100, tz = A.mode === 'shoot' ? A.tz : A.q ? A.q.z : sp.z
+    faceTo(p, tx, tz, dt)
+  }
+  // kiper manusia memegang bola: pilih rekan dengan stik
+  function gkAim(g, p) {
+    const c = g.ctrl[p.team]
+    p.aimQ = aimTarget(g, p, p.team, aimStick(c), p.aimQ, { min: 90, max: 1500 })
+    if (p.aimQ) faceTo(p, p.aimQ.x, p.aimQ.z, DT)
+  }
   function takeSetpiece(g) {
     const sp = g.sp, p = sp.taker, b = g.ball, team = sp.team, s = att(team)
-    const c = g.human[team] ? g.ctrl[team] : null, far = !!(c && c.shoot) // manusia: OPER = pendek, TEMBAK = jauh
+    const c = g.human[team] ? g.ctrl[team] : null, far = !!(c && c.shoot), A = c && sp.aim ? sp.aim : null // manusia: OPER = pendek, TEMBAK = jauh; A = bidikan stik
     if (sp.kind === 'throw') {
-      const inZ = -Math.sign(sp.z), q = pickRestart(g, p, c, s * .35, inZ, far ? 760 : 430)
+      const inZ = -Math.sign(sp.z), q = A && A.q ? A.q : pickRestart(g, p, c, s * .35, inZ, far ? 760 : 430)
       const t = q ? lead(q, .45) : { x: p.x + s * 170, z: sp.z + inZ * 230 }
       const tx = clamp(t.x, -PX + 40, PX - 40), tz = clamp(t.z, -PZ + 45, PZ - 45)
       const from = { x: sp.x, y: 26, z: sp.z - Math.sign(sp.z) * 2 }
@@ -387,12 +438,13 @@
       g.recv = q ? { p: q, t: g.t } : null; if (q && g.human[team] && !q.gk) g.act[team] = q
     } else if (sp.kind === 'free') {
       const gx = -ownX(team), dg = hyp(gx - sp.x, sp.z)
-      if (sp.pen || dg < 540) {
-        const acc = g.human[team] ? .8 : g.lv.acc, tz = (Math.random() < .5 ? -1 : 1) * rnd(25, GW - 28) + rnd(-1, 1) * (1 - acc) * 80
+      const wantPass = !!(A && !sp.pen && dg < 540 && c.pass && !far && A.q)
+      if (sp.pen || (dg < 540 && !wantPass)) {
+        const acc = g.human[team] ? 1 : g.lv.acc, tz = A && A.tz !== undefined ? A.tz : (Math.random() < .5 ? -1 : 1) * rnd(25, GW - 28) + rnd(-1, 1) * (1 - acc) * 80
         const o = lobShot(p, b, gx, tz, clamp(dg / (sp.pen ? 600 : 520), .36, .95))
         Object.assign(b, { x: sp.x, y: 10, z: sp.z, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy }); b.lob = false
       } else { // tendangan bebas jauh dari gawang: oper ke rekan terdekat yang bebas, rendah dan tepat sasaran
-        const q = pickRestart(g, p, c, s * .7, sp.z > 0 ? -.3 : .3, far ? 780 : 440)
+        const q = A && A.q ? A.q : pickRestart(g, p, c, s * .7, sp.z > 0 ? -.3 : .3, far ? 780 : 440)
         const t = q ? lead(q, .4) : { x: sp.x + s * 200, z: sp.z * .5 }, tx = clamp(t.x, -PX + 40, PX - 40), tz = clamp(t.z, -PZ + 45, PZ - 45)
         const d = hyp(tx - sp.x, tz - sp.z)
         if (d < 520 && !far) groundPass(g, sp, tx, tz)
@@ -400,7 +452,9 @@
         g.recv = q ? { p: q, t: g.t } : null; if (q && g.human[team] && !q.gk) g.act[team] = q
       }
     } else if (sp.kind === 'corner') {
-      const tz = rnd(-170, 170), tx = Math.sign(sp.x) * (PX - rnd(190, 300)), from = { x: sp.x - Math.sign(sp.x) * 6, y: 8, z: sp.z - Math.sign(sp.z) * 6 }
+      let tz = rnd(-170, 170), tx = Math.sign(sp.x) * (PX - rnd(190, 300))
+      if (A && A.q) { const L2 = lead(A.q, .5); tx = clamp(L2.x, -PX + 40, PX - 40); tz = clamp(L2.z, -PZ + 45, PZ - 45); g.recv = { p: A.q, t: g.t }; if (!A.q.gk) g.act[team] = A.q }
+      const from = { x: sp.x - Math.sign(sp.x) * 6, y: 8, z: sp.z - Math.sign(sp.z) * 6 }
       const o = lobTo(p, from, tx, tz, rnd(.85, 1.1))
       Object.assign(b, { x: from.x, y: 8, z: from.z, vx: o.dx * o.sp, vz: o.dz * o.sp, vy: o.vy }); b.lob = true
     } else {
@@ -714,9 +768,14 @@
       return move(g, p, dt)
     }
     if (p.act === 'hold') {
-      p.ai.hold -= dt; p.t += dt; if (p.t > 2.2) p.ai.hold = 0; p.vx *= 1 - 8 * dt; p.vz *= 1 - 8 * dt
+      const hum = g.human[p.team] && g.owner === p // kiper tim manusia: umpan dipilih sendiri dengan stik
+      p.ai.hold -= dt; p.t += dt; if (!hum && p.t > 2.2) p.ai.hold = 0; p.vx *= 1 - 8 * dt; p.vz *= 1 - 8 * dt
       if (g.phase !== 'play') { p.ai.hold = Math.max(p.ai.hold, .4); return move(g, p, dt) }
-      if (p.ai.hold <= 0) gkDistribute(g, p)
+      if (hum) {
+        const c2 = g.ctrl[p.team], pS = c2.shoot && !c2.ws, pP = c2.pass && !c2.wp
+        gkAim(g, p)
+        if (p.kt < 0 && p.cd <= 0 && ((p.t > .3 && (pS || pP)) || p.t > 6.5)) gkDistribute(g, p, { dx: c2.mx, dz: c2.mz, long: !!pS, q: p.aimQ })
+      } else if (p.ai.hold <= 0) gkDistribute(g, p)
       return move(g, p, dt)
     }
     // ----- niat gerak -----
@@ -724,7 +783,9 @@
     if (g.phase === 'ready' && human && g.owner === p && p.kt < 0 && c.pass && !c.wp) { const mv = Math.abs(c.mx) + Math.abs(c.mz) > .2; kickoffPass(g, p, mv ? c.mx : 0, mv ? c.mz : 0) }
     if (live && g.phase !== 'ready') {
       const taker = g.phase === 'set' && g.sp && g.sp.taker === p
-      if (human && !taker) {
+      const frozen = human && !taker && ((g.phase === 'play' && g.owner && g.owner.gk && g.owner.team === p.team) || (g.phase === 'set' && g.sp && g.sp.team === p.team))
+      if (frozen) { ix = iz = 0; p.chg = 0; p.pchg = 0 }
+      else if (human && !taker) {
         ix = c.mx; iz = c.mz; spr = c.sprint
         if (g.phase === 'play') {
           const hav = g.owner === p, nearLoose = !g.owner && dist2(p, b) < 28 && b.y < 30, moving = Math.abs(ix) + Math.abs(iz) > .2
@@ -745,7 +806,7 @@
           if (c.pass && p.pchg > 0) p.pchg = Math.min(PCH, p.pchg + dt)
           if (!c.pass && c.wp && p.pchg > 0) { // lepas tombol: oper dengan kecepatan sesuai bar
             const u = p.pchg / PCH; p.pchg = 0
-            if (hav || nearLoose) doPass(g, p, aimx, aimz, moving ? .3 : -.2, u < .2 ? 0 : u)
+            if (hav || nearLoose) doPass(g, p, aimx, aimz, moving ? .3 : -.2, u < TAPP / PCH ? 0 : u)
           }
           if (!c.pass && p.pchg > 0 && !c.wp) p.pchg = 0
           if (p.pchg > 0 && !(hav || nearLoose)) p.pchg = 0
@@ -810,8 +871,8 @@
     const gk = g.gk[1 - t], side = gk.z > 8 ? -1 : gk.z < -8 ? 1 : (p.z > 0 ? -1 : 1), tz = side * (GW - 30)
     const tx = gx - p.x, tzz = tz - p.z, tn = hyp(tx, tzz) || 1
     const cs = (dx * tx + dz * tzz) / tn
-    if (cs < Math.cos(.62)) return [dx, dz]
-    const w = .62
+    if (cs < Math.cos(.5)) return [dx, dz]
+    const w = .38
     return [dx * (1 - w) + tx / tn * w, dz * (1 - w) + tzz / tn * w]
   }
   // aim (manusia): { dx, dz, long } — arah stik & tendangan jauh. Tanpa aim = pilihan AI.
@@ -819,7 +880,8 @@
     const t = p.team, s = att(t), b = g.ball, am = aim && (aim.dx || aim.dz) ? aim : null, fl = !!(aim && aim.long)
     const [opp, od] = nearestOpp(g, p, 420), pressed = opp && od < 240
     let best = null, bs = -1e9
-    for (const q of g.field[t]) { // pilih rekan paling bebas dengan jalur operan aman; yang dekat lebih disukai
+    const forced = aim && aim.q ? aim.q : null
+    if (forced) { best = forced; bs = 0 } else for (const q of g.field[t]) { // pilih rekan paling bebas dengan jalur operan aman; yang dekat lebih disukai
       if (q.act === 'down') continue
       const vx = q.x - p.x, vz = q.z - p.z, d = hyp(vx, vz); if (d < 110 || d > (fl ? 1100 : 900) || (fl && d < 450)) continue
       let cs = 0; if (am) { cs = (vx * am.dx + vz * am.dz) / (d * (hyp(am.dx, am.dz) || 1)); if (cs < -.1) continue }
@@ -832,7 +894,7 @@
     if (best && bs > -10) {
       q = best; tgt = lead(best, .45)
       const d = hyp(tgt.x - p.x, tgt.z - p.z)
-      kind = fl ? 'long' : d < 520 && !pressed ? 'roll' : d < 760 && !pressed ? 'throw' : 'long'
+      const prs = forced ? false : pressed; kind = fl ? 'long' : d < 520 && !prs ? 'roll' : d < (forced ? 900 : 760) && !prs ? 'throw' : 'long'
     } else if (am) { const n = hyp(am.dx, am.dz) || 1; kind = fl ? 'long' : 'throw'; const R = fl ? 640 : 380; tgt = { x: p.x + am.dx / n * R, z: p.z + am.dz / n * R } }
     else { kind = 'long'; tgt = { x: ownX(t) + s * rnd(560, 780), z: (p.z >= 0 ? -1 : 1) * rnd(160, 380) } } // sapuan ke sisi lapangan
     tgt.x = clamp(tgt.x, -PX + 40, PX - 40); tgt.z = clamp(tgt.z, -PZ + 45, PZ - 45)
@@ -1037,11 +1099,12 @@
     if (g.phase === 'set') {
       const sp = g.sp; sp.t += dt
       const hum = g.human[sp.team], c = g.ctrl[sp.team]
-      const press = hum && ((c.shoot && !c.ws) || (c.pass && !c.wp))
-      if ((hum && (press || sp.t > (sp.taker.gk ? 4.5 : 7))) || (!hum && sp.t >= sp.auto)) {
+      if (hum) updSetAim(g, dt)
+      const press = hum && sp.t > .4 && ((c.shoot && !c.ws) || (c.pass && !c.wp))
+      if ((hum && (press || sp.t > (sp.taker.gk ? 8 : 10))) || (!hum && sp.t >= sp.auto)) {
         if (sp.taker.gk) {
           const aimed = hum && c.mx * c.mx + c.mz * c.mz > .1
-          gkDistribute(g, sp.taker, hum ? { dx: aimed ? c.mx : 0, dz: aimed ? c.mz : 0, long: !!(press && c.shoot) } : null); g.phase = 'play'; g.pt = 0; g.sp = null
+          gkDistribute(g, sp.taker, hum ? { dx: aimed ? c.mx : 0, dz: aimed ? c.mz : 0, long: !!(press && c.shoot), q: sp.aim && sp.aim.q } : null); g.phase = 'play'; g.pt = 0; g.sp = null
         } else takeSetpiece(g)
       }
     }
@@ -1105,12 +1168,21 @@
   function arrows(g) {
     SIDE = g.side
     const out = [], b = g.ball
+    // restart milik tim manusia: panah menunjuk rekan yang akan menerima (atau titik tembak di gawang)
+    if (g.phase === 'set' && g.sp && g.sp.aim && g.human[g.sp.team]) {
+      const sp = g.sp, A = sp.aim, t = sp.team
+      if (A.mode === 'shoot') { const dx = A.gx - sp.x, dz = A.tz - sp.z; out.push({ k: 'rshoot', x: sp.x, z: sp.z, dx, dz, len: Math.min(hyp(dx, dz), 520), u: .6, team: t, tx: A.gx, tz: A.tz, on: true }) }
+      else if (A.q) { const dx = A.q.x - sp.x, dz = A.q.z - sp.z; out.push({ k: 'pass', x: sp.x, z: sp.z, dx, dz, len: hyp(dx, dz), u: .5, team: t, tx: A.q.x, tz: A.q.z, on: true, rest: true }) }
+      return out
+    }
     if (g.phase !== 'play') return out
     if (!g.owner) {
       const v = hyp(b.vx, b.vz)
       if (v > 260) out.push({ k: 'ball', x: b.x, z: b.z, dx: b.vx / v, dz: b.vz / v, len: clamp(80 + v * .3, 100, 400), u: clamp(v / 900, 0, 1), team: g.lastTeam })
     }
     for (let t = 0; t < 2; t++) {
+      const gk0 = g.gk[t]
+      if (g.human[t] && g.owner === gk0 && gk0.aimQ) { const q = gk0.aimQ, dx = q.x - gk0.x, dz = q.z - gk0.z; out.push({ k: 'pass', x: gk0.x, z: gk0.z, dx, dz, len: hyp(dx, dz), u: .5, team: t, tx: q.x, tz: q.z, on: true, rest: true }); continue }
       const p = g.human[t] ? g.act[t] : null, c = g.ctrl[t]
       if (!p || p.act === 'down' || p.act === 'slide') continue
       const hav = g.owner === p, nearLoose = !g.owner && dist2(p, b) < 28 && b.y < 30
@@ -1123,6 +1195,7 @@
       } else {
         const ch = p.chg > 0 ? clamp(p.chg / CHARGE, .25, 1) : .3, d = aimAssist(g, p, ax, az, ch)
         out.push({ k: 'shoot', x: p.x, z: p.z, dx: d[0], dz: d[1], len: lerp(150, 480, ch), u: ch, team: t, on: p.chg > 0 })
+        const pq = passTarget(g, p, ax, az, moving ? .3 : -.2); if (pq) out.push({ k: 'ptarget', team: t, tx: pq.x, tz: pq.z })
       }
     }
     return out
@@ -1195,7 +1268,7 @@
     const sh = shooter(s), gk = 1 - sh, k = s.keeper
     if (s.phase === 'intro' && s.pt > 1.15) { s.phase = 'aim'; s.pt = 0; emit(s, 'pwhistle', {}) }
     if (s.phase === 'aim') {
-      if (s.human[sh]) { if (s.hold) s.pow = Math.min(1, s.pow + dt / .9) }
+      if (s.human[sh]) { if (s.hold) s.pow = Math.min(1, s.pow + dt / .55) }
       else if (s.pt > s.wait) { // CPU menendang
         const L = s.lv, corner = Math.random() < .35 + .4 * L.acc
         const tx = corner ? pick([GX0 + 50, GX1 - 50]) + rnd(-20, 20) : 640 + rnd(-160, 160), ty = corner ? pick([GBAR + 50, GGND - 55]) : rnd(260, 380)
@@ -1216,7 +1289,7 @@
     void gk
   }
 
-  const api = { FORMS, FORM_KEYS, TACS, TAC_KEYS, setTactic, REACH, PX, PZ, GW, GHT, GD, BR, BOXX, BOXZ, SIXX, SIXZ, SPOT, CIRC, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, PCH, V0, create, update, arrows, minute, clockText, skip, createPen, penUpdate, penShoot, penDive, shooter, kickoff }
+  const api = { FORMS, FORM_KEYS, TACS, TAC_KEYS, setTactic, REACH, PX, PZ, GW, GHT, GD, BR, BOXX, BOXZ, SIXX, SIXZ, SPOT, CIRC, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, PCH, TAPP, V0, create, update, arrows, minute, clockText, skip, createPen, penUpdate, penShoot, penDive, shooter, kickoff }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else root.FBGame = api
 })(typeof window !== 'undefined' ? window : globalThis)

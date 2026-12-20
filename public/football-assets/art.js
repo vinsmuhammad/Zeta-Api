@@ -559,11 +559,31 @@ window.FbArt = (() => {
   }
 
   let lastDraw = 0
-  // cincin tipis di rekan sasaran operan (panah arah sendiri ada di lingkaran pemain)
+  // panah bidikan di lantai lapangan: berputar halus mengikuti stik, menunjuk persis ke arah bola akan meluncur.
+  // operan / restart: panah menunjuk rekan sasaran (cincin biru di rekan) · tembakan: panah ke gawang (warna menurut tenaga)
+  const arrAng = [null, null], arrT = [-9, -9]
+  function arrowShape(c, x, z, ang, len, wShaft, wHead, fill, stroke, k) {
+    const dx = Math.cos(ang), dz = Math.sin(ang), nx = -dz, nz = dx, r0 = 24, tip = r0 + len, hl = Math.min(36, Math.max(18, len * .32)), se = tip - hl
+    const P = (a, b) => [x + dx * a + nx * b, .7, z + dz * a + nz * b]
+    fillPoly(c, [P(r0, -wShaft), P(se, -wShaft), P(se, -wHead), P(tip, 0), P(se, wHead), P(se, wShaft), P(r0, wShaft)], fill, stroke, Math.max(1, 1.5 * k))
+  }
   function drawArrows(c, g, t) {
+    const seen = [false, false]
     for (const a of F.arrows(g)) {
-      if (a.k === 'pass' && a.tx !== undefined) fillPoly(c, Array.from({ length: 22 }, (_, i) => [a.tx + Math.cos(i / 22 * TAU) * 24, .8, a.tz + Math.sin(i / 22 * TAU) * 24]), 'rgba(255,255,255,.08)', a.lob ? '#f472b6' : '#38bdf8', 2.2)
+      if (a.k === 'ptarget') { fillPoly(c, Array.from({ length: 22 }, (_, i) => [a.tx + Math.cos(i / 22 * TAU) * 20, .8, a.tz + Math.sin(i / 22 * TAU) * 20]), 'rgba(56,189,248,.07)', 'rgba(56,189,248,.55)', 1.6); continue }
+      if (a.k === 'ball') continue
+      const tm = a.team ? 1 : 0, want = Math.atan2(a.dz, a.dx)
+      if (arrAng[tm] === null || t - arrT[tm] > .3) arrAng[tm] = want
+      let df = want - arrAng[tm]; while (df > Math.PI) df -= TAU; while (df < -Math.PI) df += TAU
+      arrAng[tm] += Math.abs(df) < .02 ? df : df * Math.min(1, rdt * 20); arrT[tm] = t; seen[tm] = true
+      const col = a.k === 'rshoot' ? ['rgba(255,212,94,.62)', 'rgba(60,40,0,.75)'] : a.k === 'pass' ? (a.lob ? ['rgba(244,114,182,.6)', 'rgba(60,10,40,.75)'] : ['rgba(56,189,248,.6)', 'rgba(5,30,50,.75)'])
+        : a.u > .85 ? ['rgba(240,71,71,.62)', 'rgba(50,5,5,.75)'] : a.u > .55 ? ['rgba(240,178,50,.62)', 'rgba(50,30,0,.75)'] : ['rgba(255,255,255,.55)', 'rgba(8,16,10,.7)']
+      const len = clamp(a.len - 24, 50, 520), k = clamp((pj(a.x, 0, a.z) || [0, 0, 1])[2], .6, 1.6)
+      arrowShape(c, a.x, a.z, arrAng[tm], len, 4.5 + (a.u || 0) * 3, 12 + (a.u || 0) * 4, col[0], col[1], k)
+      if (a.k === 'pass' && a.tx !== undefined) fillPoly(c, Array.from({ length: 22 }, (_, i) => [a.tx + Math.cos(i / 22 * TAU) * 26, .8, a.tz + Math.sin(i / 22 * TAU) * 26]), 'rgba(255,255,255,.1)', a.lob ? '#f472b6' : '#38bdf8', 2.6)
+      else if (a.k === 'rshoot') fillPoly(c, Array.from({ length: 22 }, (_, i) => [a.tx + Math.cos(i / 22 * TAU) * 16, .8, a.tz + Math.sin(i / 22 * TAU) * 16]), 'rgba(255,212,94,.18)', '#ffd45e', 2.6)
     }
+    for (let i = 0; i < 2; i++) if (!seen[i] && t - arrT[i] > .3) arrAng[i] = null
   }
   function match(c, g, o = {}) {
     const now = performance.now(); let dt = (now - lastDraw) / 1000; lastDraw = now; dt = dt > 0 && dt < .1 ? dt : .016; rdt = dt
@@ -594,7 +614,7 @@ window.FbArt = (() => {
     cornerFlags(prims, T)
     const bp = pj(b.x, b.y, b.z); if (bp) prims.push({ d: bp[3] - 2, f: (c2) => ball3(c2, b.x, b.y, b.z, 8, b.roll * (Math.cos(b.rd) >= 0 ? 1 : -1)) })
     prims.sort((a, d) => d.d - a.d)
-    if (!intro && !o.demo) { const AR = F.arrows(g); for (const t2 of [0, 1]) if (g.human[t2] && g.act[t2] && g.phase !== 'goal') ring(c, g.act[t2], g.teams[t2].c1, t, AR.find((q) => q.team === t2 && q.k !== 'ball')) }
+    if (!intro && !o.demo) { const AR = F.arrows(g); for (const t2 of [0, 1]) if (g.human[t2] && g.act[t2] && g.phase !== 'goal') { const gkp = g.phase === 'set' && g.sp && g.sp.team === t2 && g.sp.taker.gk ? g.sp.taker : g.phase === 'play' && g.owner && g.owner.gk && g.owner.team === t2 ? g.owner : null; ring(c, gkp || g.act[t2], g.teams[t2].c1, t, AR.find((q) => q.team === t2 && q.k !== 'ball' && q.k !== 'ptarget')) } }
     for (const q of prims) q.f(c)
     goalFront(c, -1, g, t); goalFront(c, 1, g, t)
     if (E.ez > -700) { stand(c, NEARS, crowd.near, g.excite, t); boardsX(c, -PZW - 46, -PX - 120, PX + 120, 26, false, 300) }
@@ -617,13 +637,17 @@ window.FbArt = (() => {
           const P = pj(a.x, 50, a.z); if (P) { const k = clamp(P[2], .9, 1.5), u = clamp(a.pchg / F.PCH, 0, 1), bw = 62 * k, bx = P[0] - bw / 2, by = P[1] - (a.chg > .02 ? 34 : 20) * k
             c.fillStyle = '#0d0f14d0'; rr(c, bx - 2, by - 2, bw + 4, 12 * k, 6 * k); c.fill()
             const gr = c.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#38bdf8'); gr.addColorStop(.6, '#818cf8'); gr.addColorStop(1, '#f472b6'); c.fillStyle = gr; rr(c, bx, by, Math.max(4, bw * u), 8 * k, 4 * k); c.fill()
-            c.fillStyle = '#ffffff88'; c.fillRect(bx + bw * .2, by, 1.5 * k, 8 * k) // batas: di bawah garis = oper otomatis
-            c.font = font(11 * k, "'UI', Poppins"); c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#000b'; c.lineWidth = 3; const tx = u < .2 ? 'OPER' : u > .86 ? 'LAMBUNG ' + Math.round(u * 100) + '%' : 'OPER ' + Math.round(u * 100) + '%'; c.strokeText(tx, P[0], by - 3 * k); c.fillText(tx, P[0], by - 3 * k) }
+            c.fillStyle = '#ffffff88'; c.fillRect(bx + bw * (F.TAPP / F.PCH), by, 1.5 * k, 8 * k) // batas: di bawah garis = oper otomatis
+            c.font = font(11 * k, "'UI', Poppins"); c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#000b'; c.lineWidth = 3; const tx = u < F.TAPP / F.PCH ? 'OPER' : u > .86 ? 'LAMBUNG ' + Math.round(u * 100) + '%' : 'OPER ' + Math.round(u * 100) + '%'; c.strokeText(tx, P[0], by - 3 * k); c.fillText(tx, P[0], by - 3 * k) }
         }
         offscreen(c, a, g.teams[t2].c1, g.two ? 'P' + (t2 + 1) : '')
       }
       if (g.phase !== 'goal' && g.phase !== 'end') radar(c, g)
-      if (g.phase === 'set' && g.sp) pill(c, SPN[g.sp.pen ? 'pen' : g.sp.kind], W / 2, 112, 19, ease(g.sp.t / .25))
+      if (g.phase === 'set' && g.sp) {
+        pill(c, SPN[g.sp.pen ? 'pen' : g.sp.kind], W / 2, 112, 19, ease(g.sp.t / .25))
+        const A = g.sp.aim; if (A && g.human[g.sp.team]) { const tx = g.sp.pen ? 'GERAKKAN STIK UNTUK MEMILIH ARAH · TEMBAK' : A.canShoot ? 'STIK: ARAH · TEMBAK = KE GAWANG · TAHAN OPER = UMPAN KE REKAN' : g.sp.taker.gk ? 'STIK: PILIH REKAN · OPER = PENDEK · TEMBAK = JAUH' : 'STIK: PILIH REKAN · OPER / TEMBAK'; pill(c, tx, W / 2, 150, 14, ease((g.sp.t - .15) / .3)) }
+      }
+      else if (g.phase === 'play' && g.owner && g.owner.gk && g.human[g.owner.team]) pill(c, 'KIPER MEMEGANG BOLA · STIK: PILIH REKAN · OPER = PENDEK · TEMBAK = JAUH', W / 2, 112, 14, ease((g.owner.t - .1) / .3))
       if (g.phase === 'ready') { const u = g.pt / 1.15; if (u > .35) { pill(c, 'KICK OFF', W / 2, 112, 20, clamp((u - .35) * 4, 0, 1)); const tk = g.owner; if (tk && g.human[tk.team] && g.act[tk.team] === tk) pill(c, 'OPER BOLA UNTUK MEMULAI', W / 2, 150, 15, clamp((u - .6) * 3, 0, 1)) } }
       if (g.phase === 'goal') goalBanner(c, g, o)
       if (g.cardFx) { const f = g.cardFx, P = pj(f.x, 96 + Math.min(f.t, .4) * 30, f.z); if (P) { const k = clamp(P[2], .9, 1.6), a = clamp(2.4 - f.t, 0, 1); c.save(); c.globalAlpha = a; c.translate(P[0], P[1]); c.rotate(-.12); c.fillStyle = f.card === 2 ? '#e5303a' : '#ffd23f'; c.strokeStyle = '#fff'; c.lineWidth = 2; rr(c, -9 * k, -13 * k, 18 * k, 26 * k, 3 * k); c.fill(); c.stroke(); c.restore() } }
@@ -731,9 +755,16 @@ window.FbArt = (() => {
       const sp = 6 + 62 * s.pow * s.pow
       c.strokeStyle = '#fff'; c.lineWidth = 2.6; c.globalAlpha = .95; c.setLineDash([7, 6]); c.beginPath(); c.arc(s.aim.x, s.aim.y, sp + 12, 0, TAU); c.stroke(); c.setLineDash([])
       c.beginPath(); c.moveTo(s.aim.x - 18, s.aim.y); c.lineTo(s.aim.x + 18, s.aim.y); c.moveTo(s.aim.x, s.aim.y - 18); c.lineTo(s.aim.x, s.aim.y + 18); c.stroke(); c.globalAlpha = 1
+      { // panah dari bola menuju titik bidikan (warna sesuai tenaga)
+        const bx0 = s.ball.x, by0 = s.ball.y - 18, ax = s.aim.x - bx0, ay = s.aim.y - by0, al = Math.hypot(ax, ay) || 1, ux = ax / al, uy = ay / al, tl = Math.max(20, al - sp - 18), hl = Math.min(34, tl * .5), hw = 15 + s.pow * 6, sw = 4 + s.pow * 3
+        const col = s.pow > .85 ? 'rgba(240,71,71,.8)' : s.pow > .55 ? 'rgba(240,178,50,.8)' : 'rgba(255,255,255,.75)', ex = bx0 + ux * tl, ey = by0 + uy * tl, bxh = ex - ux * hl, byh = ey - uy * hl
+        c.save(); c.fillStyle = col; c.strokeStyle = 'rgba(8,16,10,.7)'; c.lineWidth = 2; c.beginPath()
+        c.moveTo(bx0 - uy * sw, by0 + ux * sw); c.lineTo(bxh - uy * sw, byh + ux * sw); c.lineTo(bxh - uy * hw, byh + ux * hw); c.lineTo(ex, ey); c.lineTo(bxh + uy * hw, byh - ux * hw); c.lineTo(bxh + uy * sw, byh - ux * sw); c.lineTo(bx0 + uy * sw, by0 - ux * sw); c.closePath(); c.fill(); c.stroke(); c.restore()
+      }
       c.fillStyle = '#0d0f14cc'; rr(c, 428, 540, 424, 14, 7); c.fill()
       const g = c.createLinearGradient(430, 0, 850, 0); g.addColorStop(0, '#23a55a'); g.addColorStop(.6, '#f0b232'); g.addColorStop(1, '#f04747'); c.fillStyle = g; rr(c, 431, 543, 418 * s.pow, 8, 4); c.fill()
     }
+    if (s.phase === 'aim' && s.human[s.k % 2]) ptext(c, 'GERAKKAN STIK UNTUK MEMBIDIK · TAHAN TEMBAK LALU LEPAS', W / 2, 150, 22, '#fff', .8)
     if (s.phase === 'aim' && s.human[1 - (s.k % 2)] && !s.dived) ptext(c, 'TEKAN ARAH UNTUK MENYELAM!', W / 2, 118, 40, '#fff', .55 + .45 * Math.sin(t * 8))
     if (s.phase === 'intro') ptext(c, 'PENALTI ' + (Math.floor(s.k / 2) + 1) + ' — ' + s.teams[s.k % 2].name.toUpperCase(), W / 2, 118, 52, st.c1)
     if (s.phase === 'result' && s.text) { const gol = s.shot.res === 'goal'; banner(c, s.text.toUpperCase(), '', gol ? '#ffe27a' : '#fff', s.pt / 1.4, 215, gol ? 150 : 100) }

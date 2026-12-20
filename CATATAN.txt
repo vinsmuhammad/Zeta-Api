@@ -1,3 +1,12 @@
 Ekstrak di root proyek (folder berisi server.js) dan timpa semua file.
 File: public/football.html + public/football-assets/*
 Tidak ada perubahan di server.js / vercel.json / loader.js.
+
+Pembaruan:
+- Bar TEMBAK dan OPER terisi lebih cepat (tembak 0,2 dtk, oper 0,19 dtk). Ketuk singkat tetap = oper otomatis.
+- Panah bidikan di lantai lapangan, berputar halus mengikuti joystik/WASD. Bola meluncur persis searah panah (tanpa acak untuk pemain).
+- Lemparan, sepak pojok, tendangan gawang, tendangan bebas (termasuk setelah sliding/pelanggaran), dan penalti dalam pertandingan:
+  gerakkan joystik untuk memilih rekan (panah + cincin biru pindah ke rekan yang dipilih, selalu rekan setim). OPER = pendek, TEMBAK = jauh.
+  Tendangan bebas/penalti dekat gawang: joystik atas/bawah menentukan sudut tembak, TEMBAK = ke gawang, tahan OPER = umpan ke rekan.
+- Kiper tim kamu memegang bola: joystik memilih rekan, OPER = pendek, TEMBAK = jauh (otomatis lepas setelah 6,5 dtk).
+- Adu penalti: bidikan lebih responsif, ada panah dari bola ke titik bidik, tenaga terisi lebih cepat.
