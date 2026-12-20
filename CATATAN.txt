@@ -2,7 +2,21 @@ Ekstrak di root proyek (folder berisi server.js) dan timpa semua file.
 File: public/football.html + public/football-assets/*
 Tidak ada perubahan di server.js / vercel.json / loader.js.
 
-Pembaruan terbaru:
+Pembaruan terbaru (offside, formasi restart, operan):
+- OFFSIDE (aturan FIFA): pemain di separuh lapangan lawan yang lebih dekat ke gawang daripada bola DAN pemain lawan kedua dari belakang, saat rekan mengoper/menembak, dihukum bila ia menyentuh bola itu. Tidak ada offside pada lemparan, tendangan gawang, sepak pojok. Tepisan kiper / blok / tekel lawan menghapus status offside. Hukuman = tendangan bebas untuk lawan di tempat pemain itu menyentuh bola (tanpa tembok).
+  Tampilan: garis kuning putus-putus muncul sesaat setelah operan bila ada pemain di posisi offside (segitiga kuning di atas kepalanya); setelah peluit: garis kuning tebal, lingkaran merah, bendera hakim garis, spanduk OFFSIDE!, dan garis kuning di radar.
+  Level komputer memengaruhi seringnya penyerang AI terjebak offside (mudah lebih sering). Nilainya ada di LV.*.risk pada game.js.
+- SEMUA PEMAIN MENATAP PEMEGANG BOLA saat menata formasi setelah offside / bola keluar / pelanggaran-sleding (dan saat kickoff). Pemain yang masih berlari jauh menghadap arah lari dulu, begitu dekat langsung menatap pengambil restart.
+- FORMASI RESTART ala Piala Dunia tanpa tumpang-tindih (fungsi layoutRestart + deconflict):
+  Lemparan / tendangan bebas jauh / offside: 4 rekan membuka diri (pendek, depan, diagonal, jauh), lawan menjaga dari sisi gawangnya.
+  Tendangan gawang: bek tengah melebar di kotak, bek sayap melebar & tinggi, gelandang bertahan menjemput; lawan menekan di tepi kotak (tidak masuk kotak).
+  Sepak pojok: penyerang 7 orang (titik penalti, tiang dekat/jauh, tengah, tepi kotak) + 2 menjaga lini belakang; bertahan: 2 di tiang, 7 zona, 1 menunggu serangan balik.
+  Tendangan bebas dekat gawang: tembok, 3 penyerang di kotak + 1 pengecoh, bek menjaga di kotak. Penalti: semua pemain berselang-seling di luar kotak & busur D.
+  Saat bermain: posisi formasi tiap tim dipisahkan otomatis (minimal 76 satuan) sehingga tidak ada dua pemain di satu tempat.
+- OPERAN AI ala Piala Dunia: pembawa bola menilai semua rekan (kemajuan, ruang kosong, jalur operan, offside, tekanan, jarak) lalu oper bila lebih baik daripada menggiring; operan pendek (tiki-taka) dan umpan terobosan ke ruang; tidak langsung dioper balik; 3 opsi dukungan di sekitar pembawa bola (samping, diagonal, lari ke depan). Taktik 'langsung' lebih suka umpan jauh.
+File yang berubah: public/football.html, public/football-assets/{game,art,app}.js (versi cache ?v=10). Tidak ada perubahan di server.js / vercel.json / loader.js / style.css.
+
+Pembaruan sebelumnya:
 - Panah bidikan di lantai HANYA muncul saat menahan TEMBAK / OPER (bukan terus-menerus). Panah kecil di cincin pemain juga ikut hilang bila tidak membidik. Saat restart & kiper memegang bola panah tetap ada karena dipakai untuk memilih rekan, tetapi baru muncul setelah semua pemain berbaris.
 - Bola keluar (lemparan, sepak pojok, tendangan gawang) dan pelanggaran/sleding (tendangan bebas, penalti): semua pemain berjalan dulu ke posisinya, tulisan "MENUNGGU SEMUA PEMAIN BERBARIS...". Operan/tendangan baru bisa dilakukan setelah semua pemain siap (batas tunggu 9 dtk). Tujuan pemain dikunci supaya tidak bergeser-geser; pemain manusia (selain pengambil) berjalan otomatis selama menunggu.
 - Kamera belakang kepala pemain yang dikendalikan (mode 1 pemain / turnamen). Joystik/WASD jadi relatif kamera (atas = maju). Kamera ikut berputar mengikuti arah hadap saat stik ke depan/diam; stik ke belakang atau murni ke samping tidak memutar kamera. Mode 2 pemain & penalti tetap kamera lama.

@@ -584,6 +584,7 @@ window.FbArt = (() => {
     for (const sx of [-1, 1]) { c.strokeRect(sx < 0 ? ix : mx(PX - BOXX), mz(-BOXZ), BOXX / (2 * PX) * iw, 2 * BOXZ / (2 * PZW) * ih); c.strokeRect(sx < 0 ? ix : mx(PX - SIXX), mz(-SIXZ), SIXX / (2 * PX) * iw, 2 * SIXZ / (2 * PZW) * ih) }
     // area yang terlihat kamera
     const vw = 1250 * (cam.zoom || 1) * 1.35; c.strokeStyle = 'rgba(255,255,255,.4)'; c.setLineDash([3, 3]); c.strokeRect(clamp(mx(cam.cx - vw / 2), ix, ix + iw), iy, clamp(vw / (2 * PX) * iw, 4, iw), ih); c.setLineDash([])
+    { const ol = g.off && g.phase === 'play' ? g.off.lx : g.offFx ? g.offFx.lx : null; if (ol !== null) { c.strokeStyle = '#ffd45e'; c.lineWidth = 1.4; c.setLineDash([3, 2]); c.beginPath(); c.moveTo(mx(ol), iy); c.lineTo(mx(ol), iy + ih); c.stroke(); c.setLineDash([]) } }
     for (const p of g.P) {
       if (p.act === 'line') continue
       const tm = g.teams[p.team], px = mx(clamp(p.x, -PX, PX)), pz = mz(clamp(p.z, -PZW, PZW)), me = g.human[p.team] && g.act[p.team] === p
@@ -624,6 +625,39 @@ window.FbArt = (() => {
     }
     for (let i = 0; i < 2; i++) if (!seen[i] && t - arrT[i] > .3) arrAng[i] = null
   }
+  // ----- offside: garis putus-putus, penanda pemain yang offside, lingkaran merah + bendera setelah peluit -----
+  function offsideLine(c, x, col, alpha, wd) {
+    const segs = []; for (let z = -PZW; z < PZW; z += 96) segs.push([[x, .5, z], [x, .5, Math.min(z + 58, PZW)]])
+    lines(c, segs, col, wd, alpha)
+  }
+  function drawOffside(c, g) {
+    const o = g.off, f = g.offFx
+    if (o && g.phase === 'play') { // bola baru dioper: tampilkan garis offside & pemain yang berdiri di posisi offside
+      const a = clamp(1 - (g.t - o.t) / 2.6, 0, 1) * .85
+      if (a > .02) {
+        offsideLine(c, o.lx, '#ffd45e', a, 5)
+        for (const q of o.set) {
+          const P = pj(q.x, 60, q.z); if (!P || q.act === 'down') continue
+          const k = clamp(P[2], .8, 1.6)
+          c.save(); c.globalAlpha = a; c.fillStyle = '#ffd45e'; c.strokeStyle = '#0d0f14'; c.lineWidth = 1.6 * k
+          c.beginPath(); c.moveTo(P[0], P[1] + 9 * k); c.lineTo(P[0] - 7 * k, P[1] - 5 * k); c.lineTo(P[0] + 7 * k, P[1] - 5 * k); c.closePath(); c.fill(); c.stroke(); c.restore()
+        }
+      }
+    }
+    if (f) { // offside sudah ditiup
+      const a = clamp((3.4 - f.t) / .6, 0, 1) * clamp(f.t / .08, 0, 1)
+      offsideLine(c, f.lx, '#ffd45e', a * .95, 6.5)
+      fillPoly(c, Array.from({ length: 26 }, (_, i) => [f.x + Math.cos(i / 26 * TAU) * 30, .8, f.z + Math.sin(i / 26 * TAU) * 30]), `rgba(240,71,71,${.2 * a})`, `rgba(240,71,71,${.95 * a})`, 2.6)
+      const P = pj(f.x, 66, f.z)
+      if (P) { // bendera hakim garis
+        const k = clamp(P[2], .8, 1.6), wv = Math.sin(tick * 9) * 2 * k
+        c.save(); c.globalAlpha = a; c.strokeStyle = '#0d0f14'; c.lineWidth = 3.2 * k; c.beginPath(); c.moveTo(P[0], P[1] + 14 * k); c.lineTo(P[0], P[1] - 12 * k); c.stroke()
+        c.fillStyle = '#ffd23f'; c.strokeStyle = '#0d0f14'; c.lineWidth = 1.6 * k
+        c.beginPath(); c.moveTo(P[0], P[1] - 12 * k); c.lineTo(P[0] + 15 * k, P[1] - 9 * k + wv); c.lineTo(P[0] + 14 * k, P[1] - 1 * k + wv); c.lineTo(P[0], P[1] + 1 * k); c.closePath(); c.fill(); c.stroke()
+        c.fillStyle = '#e5303a'; c.beginPath(); c.moveTo(P[0], P[1] - 5 * k); c.lineTo(P[0] + 14.5 * k, P[1] - 5 * k + wv); c.lineTo(P[0] + 14 * k, P[1] - 1 * k + wv); c.lineTo(P[0], P[1] + 1 * k); c.closePath(); c.fill(); c.restore()
+      }
+    }
+  }
   function match(c, g, o = {}) {
     const now = performance.now(); let dt = (now - lastDraw) / 1000; lastDraw = now; dt = dt > 0 && dt < .1 ? dt : .016; rdt = dt
     const t = g.t; tick = t; if (!crowd) makeCrowd(g.teams); if (!bt) buildBoards()
@@ -655,6 +689,7 @@ window.FbArt = (() => {
     if (b.sp > 560) { trail.push([b.x, b.y, b.z]); if (trail.length > 8) trail.shift() } else if (trail.length) trail.shift()
     trail.forEach(([x, y, z], i) => { const P = pj(x, y, z); if (!P) return; c.globalAlpha = (i / trail.length) * .28; c.fillStyle = '#fff'; c.beginPath(); c.arc(P[0], P[1], 8 * P[2] * (.45 + i / trail.length * .5), 0, TAU); c.fill() }); c.globalAlpha = 1
     if (!intro && !o.demo) drawArrows(c, g, t)
+    if (!intro) drawOffside(c, g)
     // pemain (urut kedalaman)
     const prims = []
     for (const p of g.P) { const P = pj(p.x, 0, p.z); if (P) prims.push({ d: P[3], f: (c2) => drawStick(c2, p, g, { team: g.teams[p.team] }) }) }
@@ -691,7 +726,8 @@ window.FbArt = (() => {
       }
       if (g.phase !== 'goal' && g.phase !== 'end') radar(c, g)
       if (g.phase === 'set' && g.sp) {
-        pill(c, SPN[g.sp.pen ? 'pen' : g.sp.kind], W / 2, 112, 19, ease(g.sp.t / .25))
+        if (g.offFx) { const f = g.offFx, u = f.t, a = clamp((3.1 - u) / .4, 0, 1) * clamp(u / .1, 0, 1), sc = lerp(1.9, 1, ease(u / .25)); c.save(); c.translate(W / 2, 250); c.scale(sc, sc); ptext(c, 'OFFSIDE!', 0, 0, 96, '#ffd45e', a); ptext(c, g.teams[f.team].code + ' #' + f.num + ' · posisi offside', 0, 64, 28, '#fff', a); c.restore() }
+        pill(c, g.sp.off ? 'OFFSIDE · TENDANGAN BEBAS' : SPN[g.sp.pen ? 'pen' : g.sp.kind], W / 2, 112, 19, ease(g.sp.t / .25))
         if (!g.sp.ready) pill(c, 'MENUNGGU SEMUA PEMAIN BERBARIS…', W / 2, 150, 14, ease((g.sp.t - .1) / .3))
         const A = g.sp.ready ? g.sp.aim : null; if (A && g.human[g.sp.team]) { const tx = g.sp.pen ? 'GERAKKAN STIK UNTUK MEMILIH ARAH · TEMBAK' : A.canShoot ? 'STIK: ARAH · TEMBAK = KE GAWANG · TAHAN OPER = UMPAN KE REKAN' : g.sp.taker.gk ? 'STIK: PILIH REKAN · OPER = PENDEK · TEMBAK = JAUH' : 'STIK: PILIH REKAN · OPER / TEMBAK'; pill(c, tx, W / 2, 150, 14, ease((g.sp.t - .15) / .3)) }
       }
