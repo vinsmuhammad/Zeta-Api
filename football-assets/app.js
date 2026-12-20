@@ -1,0 +1,360 @@
+// FOOTBALL — antarmuka, kontrol (sentuh / keyboard / mouse), alur permainan, dan layout landscape untuk semua perangkat.
+;(() => {
+  'use strict'
+  const $ = (id) => document.getElementById(id), F = window.FBGame, SFX = window.FbSfx, FX = window.FbFx, ART = window.FbArt
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), W = 1280, H = 640
+  const stage = $('stage'), box = $('box'), cv = $('cv'), ctx = cv.getContext('2d'), pad = $('pad')
+  const LEVELS = ['mudah', 'sedang', 'susah'], LNAME = { mudah: 'Mudah', sedang: 'Sedang', susah: 'Susah' }
+  let set = { team: 0, level: 'sedang', dur: 120 }
+  const DURS = [60, 120, 180, 300, 600]
+  try { Object.assign(set, JSON.parse(localStorage.getItem('fb-set') || '{}')) } catch {}
+  set.dur = DURS.reduce((a, b) => (Math.abs(b - set.dur) < Math.abs(a - set.dur) ? b : a), DURS[1]) // nilai lama (60/90/150) dipetakan ke yang terdekat
+  // ----- cegah zoom: ketuk dua kali, cubit, dan gestur zoom Safari -----
+  {
+    let lastT = 0, lx = 0, ly = 0
+    const opt = { passive: false }
+    document.addEventListener('touchend', (e) => {
+      const t = e.changedTouches && e.changedTouches[0], now = Date.now()
+      if (t && now - lastT < 350 && Math.hypot(t.clientX - lx, t.clientY - ly) < 60) e.preventDefault()
+      lastT = now; if (t) { lx = t.clientX; ly = t.clientY }
+    }, opt)
+    document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault() }, opt)
+    for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), opt)
+    document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault() }, opt)
+    document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) e.preventDefault() })
+    document.addEventListener('contextmenu', (e) => e.preventDefault())
+  }
+  const save = () => { try { localStorage.setItem('fb-set', JSON.stringify(set)) } catch {} }
+  let touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window
+  const ico = (b) => `<svg class="gi-svg" viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`
+  const IC = { pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M8 5.5v13l10.5-6.5z"/>', fs: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', up: '<path d="M6 14l6-6 6 6"/>', kick: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8.5l3.2 2.3-1.2 3.7h-4l-1.2-3.7z"/>',
+    cup: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1.5A3 3 0 0 0 8 10.5M16 6h3v1.5a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7M10 17h4"/>' }
+
+  // ================= layout: SELALU landscape (HP berdiri otomatis diputar lewat CSS) =================
+  const L = { left: 0, top: 0, bw: 1280, bh: 640, rot: false, iw: 1, k: 1 }
+  function layout() {
+    const iw = innerWidth, ih = innerHeight, rot = ih > iw, SW = rot ? ih : iw, SH = rot ? iw : ih
+    stage.style.width = SW + 'px'; stage.style.height = SH + 'px'; stage.style.transform = rot ? `translate(${iw}px,0) rotate(90deg)` : 'none'
+    const bw = Math.min(SW, SH * 2), bh = bw / 2
+    Object.assign(L, { left: (SW - bw) / 2, top: (SH - bh) / 2, bw, bh, rot, iw })
+    box.style.left = L.left + 'px'; box.style.top = L.top + 'px'; box.style.width = bw + 'px'; box.style.height = bh + 'px'
+    stage.style.setProperty('--u', clamp(Math.min(SW / 800, SH / 400), .6, 2.1) + 'px')
+    let dpr = Math.min(devicePixelRatio || 1, 2); if (bw * dpr > 1920) dpr = 1920 / bw
+    L.k = bw * dpr / W; cv.width = Math.round(W * L.k); cv.height = Math.round(H * L.k); ART.setScale(L.k)
+  }
+  addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 120))
+  const toLogical = (e) => { const sx = L.rot ? e.clientY : e.clientX, sy = L.rot ? L.iw - e.clientX : e.clientY; return [(sx - L.left) / L.bw * W, (sy - L.top) / L.bh * H] }
+  const toStage = (e) => (L.rot ? [e.clientY, L.iw - e.clientX] : [e.clientX, e.clientY])
+
+  // ================= kontrol =================
+  const mkc = () => ({ l: 0, r: 0, u: 0, d: 0, k: 0, p: 0, s: 0, a: 0, w: 0, ax: 0, ay: 0 })
+  const ctl = [mkc(), mkc()]
+  const clr = () => { for (const c of ctl) Object.assign(c, mkc()) }
+  let S = { mode: null, g: null, pen: null, run: false, paused: false, two: false }
+  const KEYS = {
+    KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyF: [0, 'k'], KeyJ: [0, 'k'], KeyG: [0, 'p'], KeyK: [0, 'p'], ShiftLeft: [0, 's'], KeyH: [0, 's'], KeyE: [0, 'a'], KeyC: [0, 'a'], KeyQ: [0, 'w'], Tab: [0, 'w'],
+    ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], Enter: [1, 'k'], KeyL: [1, 'k'], Slash: [1, 'p'], ShiftRight: [1, 's'], Period: [1, 'a'], Comma: [1, 'w']
+  }
+  const keyOf = (code) => {
+    let m = KEYS[code]; if (!m) { if (code === 'Space' || code === 'KeyZ') m = [0, 'k']; else if (code === 'KeyX') m = [0, 'p']; else return null }
+    return S.two ? m : [0, m[1]] // 1 pemain: kedua set tombol milik pemain 1
+  }
+  const paintAuto = () => { for (const b of pad.querySelectorAll('.pt')) { const on = !S.g || S.g.autoSw[+b.dataset.p] !== false; b.classList.toggle('on2', on); b.textContent = on ? 'AUTO' : 'MANUAL' } }
+  const toggleAuto = (p) => { if (!S.g || S.mode !== 'match') return; const i = S.two ? p : 0; S.g.autoSw[i] = !(S.g.autoSw[i] !== false); paintAuto(); toast((S.two ? 'P' + (i + 1) + ': ' : '') + (S.g.autoSw[i] ? 'Ganti pemain otomatis AKTIF' : 'Ganti pemain MANUAL'), 1400) }
+  addEventListener('keydown', (e) => {
+    if (S.run && !S.paused && S.mode === 'match' && !e.repeat && (e.code === 'KeyT' || e.code === 'KeyM')) { e.preventDefault(); toggleAuto(e.code === 'KeyM' ? 1 : 0); return }
+    if (e.code === 'Escape' || e.code === 'KeyP') { if (S.run) setPause(!S.paused); return }
+    if (S.g && S.g.phase === 'intro' && ['Space', 'Enter'].includes(e.code)) { e.preventDefault(); F.skip(S.g); return }
+    if (!S.run || S.paused) return
+    const m = keyOf(e.code); if (!m) return
+    e.preventDefault(); if (e.repeat) return
+    ctl[m[0]][m[1]] = 1; if (m[1] === 'u') keeperDive(m[0], 'u'); else if (m[1] === 'l' || m[1] === 'r') keeperDive(m[0], m[1])
+  })
+  addEventListener('keyup', (e) => { const m = keyOf(e.code); if (m) ctl[m[0]][m[1]] = 0 })
+  addEventListener('blur', clr)
+  addEventListener('touchstart', () => { if (!touch) { touch = true; padShow() } }, { passive: true })
+  const offs = (el) => { let x = 0, y = 0; while (el && el !== stage) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent } return [x, y] }
+  // tombol sentuh: LARI (tahan), OPER, SERANG (tekel), TEMBAK (tahan = lebih keras)
+  for (const b of pad.querySelectorAll('.pb')) {
+    const p = +b.dataset.p, a = b.dataset.a
+    if (b.classList.contains('pt')) { b.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleAuto(p) }); b.addEventListener('contextmenu', (e) => e.preventDefault()); continue }
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch {} b.classList.add('on'); ctl[p][a] = 1; if (a === 'k' && S.pen) keeperDive(p, 'k') })
+    const up = () => { b.classList.remove('on'); ctl[p][a] = 0 }
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up)
+    b.addEventListener('contextmenu', (e) => e.preventDefault())
+  }
+  // joystik analog
+  for (const d of pad.querySelectorAll('.stick')) {
+    const p = +d.dataset.p, nub = d.querySelector('.nub'); let id = null
+    const set2 = (e) => {
+      const [ox, oy] = offs(d), R = d.offsetWidth / 2, [sx, sy] = toStage(e)
+      let vx = (sx - ox - R) / R, vy = (sy - oy - R) / R; const m = Math.hypot(vx, vy); if (m > 1) { vx /= m; vy /= m }
+      ctl[p].ax = vx; ctl[p].ay = -vy; nub.style.transform = `translate(${vx * R * .5}px,${vy * R * .5}px)`
+    }
+    const off = () => { id = null; ctl[p].ax = ctl[p].ay = 0; nub.style.transform = '' }
+    d.addEventListener('pointerdown', (e) => { e.preventDefault(); id = e.pointerId; try { d.setPointerCapture(id) } catch {} set2(e) })
+    d.addEventListener('pointermove', (e) => { if (id === e.pointerId) set2(e) })
+    d.addEventListener('pointerup', off); d.addEventListener('pointercancel', off); d.addEventListener('lostpointercapture', off)
+  }
+  const padShow = () => { pad.classList.toggle('pen', !!S && S.mode === 'pen'); paintAuto(); pad.classList.toggle('hide', !(touch && S.run && !(S.g && S.g.phase === 'intro'))) }
+  // vektor gerak (tombol arah + joystik); atas layar = sisi jauh lapangan (+z)
+  const vec = (c) => { let x = c.r - c.l + c.ax, y = c.u - c.d + c.ay; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m } return [x, y] }
+  // penalti: bidik / menyelam
+  const penShooter = () => F.shooter(S.pen), keeperTeam = () => 1 - penShooter()
+  function keeperDive(p, a) {
+    const s = S.pen; if (!s || !S.run || S.paused || (s.phase !== 'aim' && s.phase !== 'fly') || s.shot && s.shot.t > s.shot.fly * .5) return
+    const kt = keeperTeam(); if (!s.human[kt] || (S.two ? p !== kt : p !== 0)) return
+    const c = ctl[p], [vx, vy] = vec(c); F.penDive(s, c.l || a === 'l' || vx < -.4 ? 440 : c.r || a === 'r' || vx > .4 ? 840 : 640, c.u || a === 'u' || vy > .5 ? 262 : 392)
+  }
+  cv.addEventListener('pointerdown', (e) => { if (S.g && S.g.phase === 'intro') F.skip(S.g); canvasPoint(e, true) }); cv.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'mouse') canvasPoint(e, false) })
+  function canvasPoint(e, down) {
+    const s = S.pen; if (!s || !S.run || S.paused || s.phase === 'result') return
+    const [x, y] = toLogical(e), sh = penShooter()
+    if (s.human[sh]) { if (s.phase === 'aim') { s.aim.x = clamp(x, F.GX0 - 60, F.GX1 + 60); s.aim.y = clamp(y, F.GBAR - 50, F.GGND) } }
+    else if (down && s.human[1 - sh]) F.penDive(s, x, y)
+  }
+  $('skip').onclick = () => { if (S.g) F.skip(S.g) }
+
+  // ================= HUD / menu =================
+  const syncMute = () => { const h = window.GIcon.mute(SFX.muted); $('bmute').innerHTML = h; $('mmute').innerHTML = h }
+  const toast = (t, ms = 1800) => { const el = $('toast'); el.textContent = t; el.classList.remove('hide'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hide'), ms) }
+  for (const id of ['bmute', 'mmute']) $(id).onclick = () => { SFX.toggle(); syncMute(); SFX.click() }
+  const fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled)
+  function fullscreen(on) {
+    try {
+      const d = document, el = d.documentElement
+      if (on) { (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el); screen.orientation?.lock?.('landscape').catch(() => {}) } else (d.exitFullscreen || d.webkitExitFullscreen)?.call(d)
+    } catch {}
+  }
+  const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement)
+  for (const id of ['bfs', 'mfs']) { $(id).innerHTML = ico(IC.fs); if (!fsOK) $(id).classList.add('hide'); $(id).onclick = () => { fullscreen(!isFs()); SFX.click() } }
+  $('bpause').innerHTML = ico(IC.pause)
+  addEventListener('game-start', () => { if (touch && fsOK && !isFs()) fullscreen(true) })
+
+  const TEAMS = F.TEAMS
+  $('teams').innerHTML = TEAMS.map((t, i) => `<button type="button" data-i="${i}" style="--c:${t.c1}" aria-label="${t.name}" title="${t.name}"></button>`).join('')
+  function paintMenu() {
+    for (const b of $('teams').children) b.classList.toggle('on', +b.dataset.i === set.team)
+    for (const b of $('lvl').children) b.classList.toggle('on', b.dataset.v === set.level)
+    for (const b of $('dur').children) b.classList.toggle('on', +b.dataset.v === set.dur)
+    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, hanya menendang). OPER: ketuk = oper otomatis, tahan = atur kecepatan oper (bar biru, penuh = bola lambung). SERANG (tekel), GANTI (pindah pemain), LARI (tahan). Ada offside, tembok tendangan bebas, dan menekel dari belakang = pelanggaran.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras), <b>G</b> oper (tahan = atur kecepatan), <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>Shift</b> lari. <b>P</b> jeda.'
+    syncMute()
+  }
+  $('teams').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.team = +b.dataset.i; save(); paintMenu(); SFX.click() } }
+  $('lvl').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.level = b.dataset.v; save(); paintMenu(); SFX.click() } }
+  $('dur').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.dur = +b.dataset.v; save(); paintMenu(); SFX.click() } }
+  $('menu').querySelector('.modes').onclick = (e) => { const b = e.target.closest('.mode'); if (b) { SFX.click(); newMode(b.dataset.mode) } }
+
+  // ================= alur permainan =================
+  const THEMES = ['siang', 'senja', 'malam'], pickT = () => THEMES[(Math.random() * 3) | 0]
+  const others = (n, mine) => { const a = TEAMS.map((t, i) => i).filter((i) => i !== mine).sort(() => Math.random() - .5); return a.slice(0, n).map((i) => TEAMS[i]) }
+  let cfg = null, tour = null, demo = null
+  function newMode(mode) {
+    const mine = TEAMS[set.team]
+    if (mode === 'tourn') { const [a, b] = others(2, set.team); tour = { stage: 0, opp: [a, b] }; return setup(tourCfg()) }
+    if (mode === 'two') return setup({ mode, label: '2 Pemain', teams: [mine, others(1, set.team)[0]], human: [true, true], theme: pickT(), sub: ['Pemain 1', 'Pemain 2'] })
+    if (mode === 'pen') return setup({ mode, label: 'Adu Penalti', teams: [mine, others(1, set.team)[0]], human: [true, false], theme: pickT(), sub: ['Kamu', 'Komputer · ' + LNAME[set.level]] })
+    setup({ mode: 'quick', label: 'Pertandingan Cepat', teams: [mine, others(1, set.team)[0]], human: [true, false], theme: pickT(), sub: ['Kamu', 'Komputer · ' + LNAME[set.level]] })
+  }
+  function tourCfg() {
+    const fin = tour.stage === 1, li = Math.min(2, LEVELS.indexOf(set.level) + (fin ? 1 : 0)), lv = LEVELS[li]
+    return { mode: 'tourn', label: fin ? 'Final' : 'Semifinal', teams: [TEAMS[set.team], tour.opp[tour.stage]], human: [true, false], level: lv, theme: fin ? 'malam' : 'senja', sub: ['Kamu', 'Komputer · ' + LNAME[lv]] }
+  }
+  function setup(c) {
+    cfg = c; cfg.level = cfg.level || set.level; S.two = c.mode === 'two'
+    $('istage').textContent = c.label; $('ib0').style.setProperty('--c', c.teams[0].c1); $('ib1').style.setProperty('--c', c.teams[1].c1)
+    $('in0').textContent = c.teams[0].name; $('in1').textContent = c.teams[1].name; $('ir0').textContent = c.sub[0]; $('ir1').textContent = c.sub[1]
+    const kb = c.mode === 'two' ? 'Pemain 1: WASD + F tembak, G oper, E serang, Q ganti, Shift lari. Pemain 2: panah + Enter tembak, / oper, . serang, , ganti, Shift kanan lari.' : 'WASD / panah bergerak, F / Spasi tembak, G oper, Shift lari.'
+    $('ihint').textContent = c.mode === 'pen' ? (touch ? 'Sentuh gawang untuk membidik, tahan tombol tendang untuk tenaga, lepas untuk menembak. Saat menjaga, sentuh arah untuk menyelam.' : 'Gerakkan mouse / panah untuk membidik, tahan tendang untuk tenaga, lepas untuk menembak. Saat menjaga, tekan arah untuk menyelam.')
+      : c.mode === 'two' ? (touch ? 'Pemain 1 di kiri layar, pemain 2 di kanan. Joystik untuk bergerak, TEMBAK / OPER / SERANG / GANTI / LARI di sampingnya.' : kb) : touch ? 'Joystik kiri untuk bergerak. TEMBAK (tahan untuk tembakan keras), OPER ke rekan (ketuk = otomatis, tahan = atur kecepatan, penuh = lambung), SERANG untuk menekel, GANTI untuk pindah ke pemain terdekat (AUTO = otomatis), LARI untuk berlari cepat.' : kb + ' Tahan tembak untuk tembakan keras.'
+    $('menu').classList.add('hide'); $('res').classList.add('hide'); $('intro').classList.remove('hide'); $('igo').focus?.()
+  }
+  $('igo').onclick = () => { SFX.click(); $('intro').classList.add('hide'); cfg.mode === 'pen' ? startPen(cfg, false) : startMatch(cfg) }
+  $('iback').onclick = () => { SFX.back(); toMenu() }
+  const crest = (el, t) => { el.style.setProperty('--c1', t.c1); el.style.setProperty('--c2', t.c2); el.style.setProperty('--c3', t.c3) }
+  function hudNames(c) {
+    $('n0').textContent = c.teams[0].code; $('n1').textContent = c.teams[1].code
+    for (const [i, el] of [...$('sb').querySelectorAll('.cr')].entries()) crest(el, c.teams[i])
+    $('s0').textContent = $('s1').textContent = '0'; $('clk').textContent = '00:00'
+  }
+  function startMatch(c, secs) {
+    FX.clear(); FX.world = true; ART.init(c.theme, c.teams); hudNames(c)
+    const g = F.create({ teams: c.teams, human: c.human, level: c.level, secs: secs || set.dur, theme: c.theme, on: evMatch }); g.two = c.mode === 'two'
+    S = { mode: 'match', g, pen: null, run: true, paused: false, two: c.mode === 'two', done: false, ui: '' }
+    $('marks').classList.add('hide'); pad.classList.toggle('two', S.two); $('who1').classList.toggle('hide', !S.two); syncUI(); SFX.crowd(.25)
+  }
+  function startPen(c, tie) {
+    FX.clear(); FX.world = false; ART.init(c.theme, c.teams); hudNames(c)
+    const s = F.createPen({ teams: c.teams, human: c.human, level: c.level, on: evPen })
+    S = { mode: 'pen', g: null, pen: s, run: true, paused: false, two: c.mode === 'two', done: false, tie, wh: false, seen: '' }
+    $('hud').classList.remove('hide'); $('marks').classList.remove('hide'); $('who0').classList.add('hide'); $('who1').classList.add('hide'); $('clk').textContent = 'PEN'; padShow(); pad.classList.toggle('two', S.two); SFX.crowd(.3)
+  }
+  function toMenu() {
+    S = { mode: null, g: null, pen: null, run: false, paused: false, two: false }
+    clr(); $('skip').classList.add('hide')
+    $('hud').classList.add('hide'); $('pad').classList.add('hide'); $('intro').classList.add('hide'); $('res').classList.add('hide'); $('pause').classList.add('hide'); $('menu').classList.remove('hide')
+    SFX.crowd(0); FX.clear(); newDemo(); paintMenu()
+  }
+  function newDemo() { FX.world = true; ART.init('senja', [TEAMS[set.team], TEAMS[(set.team + 2) % 6]]); demo = F.create({ teams: [TEAMS[set.team], TEAMS[(set.team + 2) % 6]], human: [false, false], level: 'sedang', secs: 99999, intro: false, on: () => {} }) }
+  function setPause(v) {
+    if (!S.run) return; S.paused = v; $('pause').classList.toggle('hide', !v); $('bpause').innerHTML = ico(v ? IC.play : IC.pause); if (v) SFX.crowd(0); else SFX.crowd(.25)
+    clr()
+  }
+  $('bpause').onclick = () => { SFX.click(); setPause(!S.paused) }
+  $('pres').onclick = () => { SFX.click(); setPause(false) }
+  $('prst').onclick = () => { SFX.click(); setPause(false); $('pause').classList.add('hide'); cfg.mode === 'pen' ? startPen(cfg, false) : startMatch(cfg) }
+  $('pmenu').onclick = () => { SFX.back(); $('pause').classList.add('hide'); toMenu() }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && S.run && !S.paused) setPause(true) })
+
+  // ================= kejadian pertandingan -> suara & efek =================
+  const dnY = (y) => 560 - y // FX memakai y ke bawah dengan tanah di 560
+  function evMatch(n, d) {
+    const g = S.g || demo; if (!g || g !== S.g) return
+    switch (n) {
+      case 'kick': FX.z = d.z; SFX.kick(Math.min(1, d.ch)); FX.kick(d.x, dnY(d.y), d.p.fc, Math.min(1, d.ch)); if (d.ch > .85) { FX.shake(3, .1); ART.punch(1) } break
+      case 'swing': if (d.ch > .5) SFX.swing(); break
+      case 'touch': SFX.touch(d.v); FX.z = d.z; if (d.v > 350) FX.hit(d.x, dnY(d.y), .3); break
+      case 'head': SFX.head(d.v); FX.z = d.z; FX.hit(d.x, dnY(d.y), .4); break
+      case 'save': SFX.save(d.v); FX.z = d.z; FX.hit(d.x, dnY(d.y), .6, '#c6f432'); break
+      case 'bounce': SFX.bounce(d.v); if (d.v > 260) FX.dust(d.x, 3, .8, d.z); break
+      case 'post': SFX.post(d.v); FX.z = d.z; FX.post(d.x, dnY(d.y)); FX.shake(4, .2); break
+      case 'jump': SFX.jump(); FX.dust(d.p.x, 3, 1, d.p.z); break
+      case 'slide': SFX.swing(); FX.dust(d.p.x, 6, 1.4, d.p.z); break
+      case 'tackle': SFX.touch(420); if (d.ok) FX.dust(d.o.x, 4, 1, d.o.z); break
+      case 'fall': SFX.land(500); FX.dust(d.p.x, 4, 1.2, d.p.z); break
+      case 'switch': SFX.switch(); break
+      case 'foul': SFX.whistle('start'); FX.dust(d.q.x, 5, 1.2, d.q.z); toast((d.card === 2 ? 'KARTU MERAH' : d.card === 1 ? 'KARTU KUNING' : 'PELANGGARAN') + ' · ' + g.teams[d.p.team].code + ' #' + d.p.num + (d.pen ? ' · PENALTI' : ''), 2200); break
+      case 'out': SFX.whistle('start'); break
+      case 'offside': SFX.whistle('start'); toast('OFFSIDE · ' + g.teams[d.p.team].code + ' #' + d.p.num, 2200); break
+      case 'whistle': SFX.whistle(d.kind); break
+      case 'sendoff': { const tm = g.teams[d.team]; if (d.left >= 7) toast(tm.code + ' tersisa ' + d.left + ' pemain' + (d.left === 7 ? ' · satu kartu merah lagi = KALAH' : ''), 2600); break }
+      case 'forfeit': { toast(g.teams[d.team].name + ' tersisa 6 pemain · DINYATAKAN KALAH', 3200); for (const i of [0, 1]) $('s' + i).textContent = d.score[i]; break }
+      case 'half': toast('Babak pertama selesai'); break
+      case 'goal': {
+        const t = g.teams[d.team]; SFX.goal(); SFX.net(g.ball.sp); FX.confetti([t.c1, t.c2 === '#f2f2f5' ? '#fff' : t.c2, '#ffe27a', '#fff'], 70); FX.shake(8, .4); FX.flash(.35); ART.punch(1.8)
+        const el = $('s' + d.team); el.textContent = g.score[d.team]; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); break
+      }
+      case 'end': { const [a, b] = d.score; if (a === b) SFX.draw(); break }
+    }
+  }
+  function evPen(n, d) {
+    const s = S.pen; FX.z = 0
+    switch (n) {
+      case 'pwhistle': SFX.pen(); break
+      case 'pkick': SFX.kick(d.pow); FX.shake(3, .1); break
+      case 'pdive': SFX.jump(); break
+      case 'presult': {
+        const t = s.teams[d.team]
+        if (d.res === 'goal') { SFX.goal(); SFX.net(900); FX.confetti([t.c1, '#ffe27a', '#fff']); FX.fireworks([t.c1, '#fff']); FX.shake(8, .4); FX.flash(.35) }
+        else if (d.res === 'save') { SFX.save(700); SFX.groan(); FX.hit(s.keeper.x, s.keeper.y, .8, '#c6f432') }
+        else if (d.res === 'post') { SFX.post(900); SFX.ooh(); FX.post(s.ball.x, s.ball.y); FX.shake(5, .2) }
+        else SFX.groan()
+        $('s' + d.team).textContent = s.goals[d.team]; if (d.res === 'goal') { const el = $('s' + d.team); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop') }
+        break
+      }
+    }
+  }
+  function marksDom() {
+    const s = S.pen, key = s.marks.map((m) => m.join('')).join('|'); if (key === S.seen) return; S.seen = key
+    for (let t = 0; t < 2; t++) { const n = Math.max(5, s.marks[t].length + (s.marks[t].length < 5 ? 0 : 1)); $('m' + t).innerHTML = Array.from({ length: n }, (_, i) => `<span class="${s.marks[t][i] || ''}"></span>`).join('') }
+  }
+
+  // ================= hasil =================
+  function showResult(o) {
+    S.run = false; SFX.crowd(0); $('pad').classList.add('hide'); $('hud').classList.add('hide'); $('marks').classList.add('hide')
+    $('trophy').innerHTML = ico(IC.cup); $('trophy').style.setProperty('--tc', o.kind === 'win' ? '#ffd45e' : o.kind === 'draw' ? '#c6cedc' : '#6b6c72')
+    $('rt').textContent = o.title; $('rn0').textContent = o.n0; $('rn1').textContent = o.n1; $('rs').textContent = o.score; $('rsub').textContent = o.sub || ''
+    $('rnext').textContent = o.next.label; $('rnext').onclick = () => { SFX.click(); o.next.go() }; $('rmenu').onclick = () => { SFX.back(); toMenu() }
+    $('res').classList.remove('hide'); o.kind === 'win' ? (SFX.win(), confetti()) : o.kind === 'lose' ? SFX.lose() : SFX.draw()
+  }
+  function confetti() {
+    const c = $('conf'), x = c.getContext('2d'); c.width = 800; c.height = 400; const cols = ['#ffd45e', '#fff', '#4da3ff', '#23a55a', '#f04747'], P = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * 800, y: -Math.random() * 400, v: 60 + Math.random() * 120, a: Math.random() * 6, c: cols[i % 5] }))
+    let last = performance.now(); const run = (n) => { if ($('res').classList.contains('hide')) return; const dt = (n - last) / 1000; last = n; x.clearRect(0, 0, 800, 400); for (const p of P) { p.y += p.v * dt; p.a += dt * 6; p.x += Math.sin(p.a) * .6; if (p.y > 410) p.y = -10; x.fillStyle = p.c; x.fillRect(p.x, p.y, 7, 10 * Math.abs(Math.cos(p.a)) + 1) } requestAnimationFrame(run) }
+    requestAnimationFrame(run)
+  }
+  const again = () => ({ label: 'Main lagi', go: () => setup(cfg) })
+  function matchEnded() {
+    const g = S.g, [a, b] = g.score, c = cfg, n0 = c.teams[0].name, n1 = c.teams[1].name
+    const ff = g.forfeit === 0 || g.forfeit === 1 ? c.teams[g.forfeit].name + ' tersisa 6 pemain karena kartu merah, dinyatakan kalah.' : ''
+    if (c.mode === 'two') return showResult({ kind: 'win', title: a === b ? 'Seri' : (a > b ? 'Pemain 1' : 'Pemain 2') + ' menang!', n0, n1, score: a + ' – ' + b, sub: ff, next: again() })
+    if (a === b) {
+      if (c.mode === 'tourn') { toast('Seri! Lanjut adu penalti', 2400); return startPen(c, true) }
+      return showResult({ kind: 'draw', title: 'Seri', n0, n1, score: a + ' – ' + b, sub: 'Skor imbang setelah waktu habis.', next: again() })
+    }
+    outcome(a > b, a + ' – ' + b, ff)
+  }
+  function outcome(win, score, sub) {
+    const c = cfg, n0 = c.teams[0].name, n1 = c.teams[1].name
+    if (c.mode === 'tourn') {
+      if (!win) return showResult({ kind: 'lose', title: 'Tersingkir di ' + c.label, n0, n1, score, sub, next: { label: 'Coba lagi', go: () => newMode('tourn') } })
+      if (tour.stage === 0) { tour.stage = 1; return showResult({ kind: 'win', title: 'Lolos ke final!', n0, n1, score, sub, next: { label: 'Lanjut ke final', go: () => setup(tourCfg()) } }) }
+      return showResult({ kind: 'win', title: 'Juara turnamen!', n0, n1, score, sub: c.teams[0].name + ' membawa pulang piala.', next: { label: 'Main lagi', go: () => newMode('tourn') } })
+    }
+    showResult({ kind: win ? 'win' : 'lose', title: win ? 'Kamu menang!' : 'Kamu kalah', n0, n1, score, sub, next: again() })
+  }
+  function penEnded() {
+    const s = S.pen, w = s.winner, sc = s.goals[0] + ' – ' + s.goals[1]
+    if (S.tie) return outcome(w === 0, sc, 'Ditentukan lewat adu penalti.')
+    if (S.two) return showResult({ kind: 'win', title: (w === 0 ? 'Pemain 1' : 'Pemain 2') + ' menang!', n0: cfg.teams[0].name, n1: cfg.teams[1].name, score: sc, sub: 'Adu penalti', next: again() })
+    outcome(w === 0, sc, 'Adu penalti')
+  }
+
+  // ================= HUD pertandingan =================
+  function syncUI() {
+    const g = S.g; if (!g) return
+    const intro = g.phase === 'intro', k = intro ? 'i' : 'g'
+    if (S.ui === k) return; S.ui = k
+    $('hud').classList.toggle('hide', intro); $('skip').classList.toggle('hide', !intro); padShow()
+    if (intro) SFX.crowd(.5)
+  }
+  function hudMatch(g) {
+    $('clk').textContent = g.phase === 'half' ? 'HT' : g.phase === 'end' ? 'FT' : F.clockText(g)
+    for (let t = 0; t < (S.two ? 2 : 1); t++) {
+      const a = g.act[t], el = $('who' + t); if (!a) continue
+      el.firstChild.textContent = `Stickman ${g.teams[t].code} ${a.num}`; el.lastChild.firstChild.style.width = Math.round(a.st * 100) + '%'
+      el.lastChild.firstChild.style.background = a.st > .35 ? '#36e06a' : '#f04747'
+    }
+  }
+
+  // ================= loop =================
+  let last = performance.now(), hudT = 0
+  function frame(now) {
+    requestAnimationFrame(frame)
+    const dt = Math.min(.05, (now - last) / 1000); last = now
+    ctx.setTransform(L.k, 0, 0, L.k, 0, 0)
+    if (S.run && S.mode === 'match') {
+      const g = S.g
+      if (!S.paused) {
+        for (let t = 0; t < 2; t++) if (g.human[t]) { const c = ctl[S.two ? t : 0], q = g.ctrl[t], [mx, mz] = vec(c); q.mx = mx; q.mz = mz; q.sprint = !!c.s; q.shoot = !!c.k; q.pass = !!c.p; q.attack = !!c.a; q.swap = !!c.w }
+        F.update(g, dt); FX.update(dt); syncUI()
+        for (const bp of pad.querySelectorAll('.bp')) { const t = S.two ? +bp.dataset.p : 0, a = g.human[t] ? g.act[t] : null; bp.style.setProperty('--pw', a ? Math.min(1, a.pchg / F.PCH).toFixed(3) : 0) }
+        for (const p of g.P) if (p.act === 'run' && Math.hypot(p.vx, p.vz) > 150 && Math.random() < dt * 7) FX.dust(p.x - p.fc * 6, 1, .6, p.z)
+        SFX.crowd(clamp(.22 + g.excite * .78 + (Math.abs(g.ball.x) > 600 ? .1 : 0), 0, 1))
+        hudT -= dt; if (hudT <= 0) { hudT = .1; hudMatch(g) }
+        if (g.phase === 'end' && g.pt > 2.4 && !S.done) { S.done = true; matchEnded() }
+      }
+      ART.match(ctx, g, { shake: FX.shakeAmt, fx: FX })
+    } else if (S.run && S.mode === 'pen') {
+      const s = S.pen
+      if (!S.paused) {
+        const sh = F.shooter(s)
+        if (s.phase === 'aim' && s.human[sh]) {
+          const c = ctl[S.two ? sh : 0]; const [vx, vy] = vec(c); s.aim.x = clamp(s.aim.x + vx * 380 * dt, F.GX0 - 60, F.GX1 + 60); s.aim.y = clamp(s.aim.y - vy * 320 * dt, F.GBAR - 50, F.GGND)
+          s.hold = !!c.k; if (S.wh && !c.k) { F.penShoot(s, s.aim.x, s.aim.y, Math.max(.3, s.pow), true); s.hold = false } S.wh = !!c.k
+        } else S.wh = false
+        F.penUpdate(s, dt); FX.update(dt); marksDom()
+        $('s0').textContent = s.goals[0]; $('s1').textContent = s.goals[1]
+        if (s.phase === 'over' && s.pt > 1.8 && !S.done) { S.done = true; penEnded() }
+      }
+      ART.pen(ctx, s, { shake: FX.shakeAmt, fx: FX, rip: s.phase === 'result' && s.shot && s.shot.res === 'goal' ? Math.max(0, 1 - s.pt * .8) : 0, excite: s.phase === 'result' && s.shot.res === 'goal' ? 1 : .15 })
+    } else {
+      if (demo) { F.update(demo, dt); ART.match(ctx, demo, { demo: true }) }
+    }
+  }
+  layout(); paintMenu(); syncMute(); padShow()
+  const boot = () => { ART.rebuild(); toMenu() }
+  boot()
+  ;(document.fonts?.load ? Promise.all([document.fonts.load('40px Anton'), document.fonts.load('13px UI')]) : Promise.resolve()).catch(() => {}).then(() => ART.rebuild())
+  requestAnimationFrame(frame)
+  window.__fb = { get S() { return S } }
+})()

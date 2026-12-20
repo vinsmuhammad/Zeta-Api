@@ -614,7 +614,7 @@ window.FbArt = (() => {
     if (E.ez > -700) { stand(c, NEARS, crowd.near, g.excite, t); boardsX(c, -PZW - 46, -PX - 120, PX + 120, 26, false, 300) }
     o.fx && o.fx.draw(c, (x, y, z) => { const P = pj(x, 560 - y, z); return P ? [P[0], P[1], P[2]] : [-999, -999, 0] })
     if (intro) {
-      for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; badge(c, s * 142, 96, 0, g.teams[i], t, i) }
+      for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; badge(c, s * 200, 96, 0, g.teams[i], t, i) }
       roof(c, g.pt < 3.2 ? .96 : Math.max(0, .96 - (g.pt - 3.2) * .9), E.ey)
       if (g.pt < 2.4) { c.save(); for (let i = 0; i < 7; i++) { const x = ((i * 233 + t * 38) % (W + 300)) - 150, y = 130 + (i * 71) % 380, a = (1 - g.pt / 2.4) * .3; const gr = c.createRadialGradient(x, y, 0, x, y, 120); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(x - 120, y - 120, 240, 240) } c.restore() }
     }
@@ -642,6 +642,7 @@ window.FbArt = (() => {
       if (g.phase === 'goal') goalBanner(c, g, o)
       if (g.cardFx) { const f = g.cardFx, P = pj(f.x, 96 + Math.min(f.t, .4) * 30, f.z); if (P) { const k = clamp(P[2], .9, 1.6), a = clamp(2.4 - f.t, 0, 1); c.save(); c.globalAlpha = a; c.translate(P[0], P[1]); c.rotate(-.12); c.fillStyle = f.card === 2 ? '#e5303a' : '#ffd23f'; c.strokeStyle = '#fff'; c.lineWidth = 2; rr(c, -9 * k, -13 * k, 18 * k, 26 * k, 3 * k); c.fill(); c.stroke(); c.restore() } }
       else if (g.phase === 'half') banner(c, 'BABAK PERTAMA SELESAI', g.score[0] + ' - ' + g.score[1], '#fff', g.pt / 2.4, 250, 64)
+      else if (g.phase === 'end' && (g.forfeit === 0 || g.forfeit === 1)) banner(c, g.teams[g.forfeit].name.toUpperCase() + ' KALAH', 'Tersisa 6 pemain · ' + g.score[0] + ' - ' + g.score[1], '#fff', Math.min(1, g.pt / 1), 250, 58)
       else if (g.phase === 'end') banner(c, 'PELUIT PANJANG', g.score[0] + ' - ' + g.score[1], '#fff', Math.min(1, g.pt / 1), 250, 84)
     }
     // transisi potong (sinematik -> permainan)
