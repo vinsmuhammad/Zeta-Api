@@ -39,6 +39,18 @@ button, .ov, .ov * { touch-action: manipulation }
 #tl { left: calc(8 * var(--u)) } #tr { right: calc(8 * var(--u)) }
 .ib { display: inline-grid; place-items: center; width: calc(34 * var(--u)); height: calc(34 * var(--u)); padding: 0; background: rgba(20, 20, 22, .9); border: 1px solid var(--line); border-radius: calc(9 * var(--u)); color: var(--text); cursor: pointer }
 .ib:hover { border-color: #6b6c72 } .ib .gi { width: calc(18 * var(--u)); height: calc(18 * var(--u)) }
+#bcam.on { border-color: #f2f2f5; background: rgba(60, 62, 70, .95) }
+#campanel { position: absolute; left: calc(8 * var(--u)); top: calc(46 * var(--u)); width: calc(150 * var(--u)); padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u)); background: rgba(16, 16, 18, .9); border: 1px solid var(--line); border-radius: calc(10 * var(--u)); pointer-events: auto; z-index: 5; touch-action: none; backdrop-filter: blur(4px); box-sizing: border-box }
+#campanel .ch { display: flex; align-items: center; justify-content: space-between; font-size: calc(11 * var(--u)); margin-bottom: calc(4 * var(--u)) }
+#campanel .ib.sm { width: calc(20 * var(--u)); height: calc(20 * var(--u)); font-size: calc(14 * var(--u)); line-height: 1; border-radius: calc(7 * var(--u)) }
+.cseg { display: grid; grid-template-columns: 1fr 1fr; gap: calc(3 * var(--u)); margin-bottom: calc(2 * var(--u)) }
+.cseg button, .cres { padding: calc(4 * var(--u)) calc(2 * var(--u)); background: var(--panel2); color: var(--mute); border: 1px solid var(--line); border-radius: calc(7 * var(--u)); font-weight: 600; font-size: calc(9 * var(--u)); cursor: pointer; white-space: nowrap }
+.cseg button.on { background: #f2f2f5; color: #101012; border-color: #f2f2f5 }
+.cs label { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: calc(9 * var(--u)); color: #c9cad0; margin-top: calc(3 * var(--u)); line-height: 1.2 }
+.cs output { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums }
+.cs input[type=range] { grid-column: 1 / -1; width: 100%; box-sizing: border-box; height: calc(13 * var(--u)); margin: 0; accent-color: #f2f2f5; touch-action: none }
+#campanel.flat .cs label { opacity: .35 }
+.cres { width: 100%; margin-top: calc(6 * var(--u)) }
 #toast { position: absolute; left: 50%; bottom: calc(92 * var(--u)); translate: -50% 0; padding: calc(6 * var(--u)) calc(14 * var(--u)); background: rgba(20, 20, 22, .92); border: 1px solid var(--line); border-radius: 99px; font-weight: 600 }
 
 /* ===== kontrol sentuh ===== */

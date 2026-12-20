@@ -351,7 +351,7 @@
       }
     }
     g.off = null
-    g.sp = { kind, team, taker, x, z, pen: !!pen, t: 0, auto: kind === 'corner' ? rnd(1.3, 1.9) : rnd(1.7, 2.4), defTz: (Math.random() < .5 ? -1 : 1) * rnd(25, GW - 28), aim: null }
+    g.sp = { kind, team, taker, x, z, pen: !!pen, t: 0, auto: kind === 'corner' ? rnd(1.3, 1.9) : rnd(1.7, 2.4), defTz: (Math.random() < .5 ? -1 : 1) * rnd(25, GW - 28), aim: null, ready: false, rt: 0 }
     if (g.human[team] && !taker.gk) g.act[team] = taker
     emit(g, 'out', { kind, team })
   }
@@ -424,6 +424,15 @@
     const c = g.ctrl[p.team]
     p.aimQ = aimTarget(g, p, p.team, aimStick(c), p.aimQ, { min: 90, max: 1500 })
     if (p.aimQ) faceTo(p, p.aimQ.x, p.aimQ.z, DT)
+  }
+  // semua pemain (selain pengambil & tembok) sudah berdiri di posisi restart? Selama belum, restart tidak boleh dioper / ditendang.
+  function linedUp(g, sp) {
+    for (const p of g.P) {
+      if (p === sp.taker || p.wall || p.act === 'line') continue
+      if (p.act === 'down' || p.act === 'slide' || p.act === 'dive') return false // masih jatuh / bangun
+      if (hyp(p.ai.tx - p.x, p.ai.tz - p.z) > (p.gk ? 46 : 34) || hyp(p.vx, p.vz) > 60) return false
+    }
+    return true
   }
   function takeSetpiece(g) {
     const sp = g.sp, p = sp.taker, b = g.ball, team = sp.team, s = att(team)
@@ -582,7 +591,14 @@
     else { const A = [[-80, -140], [130, 150], [240, -70], [360, 100]][k]; x = sp.x + s * A[0]; z = sp.z + A[1] }
     return { x: clamp(x, -PX + 80, PX - 80), z: clamp(z, -PZ + 70, PZ - 70) }
   }
+  // saat restart, posisi tujuan tiap pemain DIKUNCI begitu dipilih (kalau terus dihitung ulang, targetnya bergeser-geser dan pemain tidak pernah sampai)
   function think(g, p) {
+    const sp = g.phase === 'set' && g.sp && !p.gk ? g.sp : null, a = p.ai
+    if (sp && a.frz && a.frz.sp === sp) { a.t = g.lv.think * rnd(.7, 1.3); aiSteer(g, p, a.frz.x, a.frz.z, dist2(p, a.frz) > 220); return }
+    thinkAI(g, p)
+    if (sp) a.frz = { sp, x: a.tx, z: a.tz }
+  }
+  function thinkAI(g, p) {
     const L = g.lv, b = g.ball, t = p.team, s = att(t), a = p.ai, o = g.owner
     a.t = L.think * rnd(.7, 1.3)
     if (p.gk) return thinkGK(g, p)
@@ -735,7 +751,8 @@
 
   // ======================================================= SATU LANGKAH TETAP =======================================================
   function updPlayer(g, p, dt) {
-    const b = g.ball, human = !p.gk && g.human[p.team] && g.act[p.team] === p, c = g.ctrl[p.team]
+    const b = g.ball, lining = g.phase === 'set' && !!g.sp && !g.sp.ready && g.sp.taker !== p // restart: semua berbaris ke posisinya (pemain manusia pun jalan otomatis)
+    const human = !lining && !p.gk && g.human[p.team] && g.act[p.team] === p, c = g.ctrl[p.team]
     p.cd = Math.max(0, p.cd - dt); p.noPick = Math.max(0, p.noPick - dt); p.cel = Math.max(0, p.cel - dt)
     const live = g.phase === 'play' || g.phase === 'set'
     if (p.kt >= 0) { p.kt += dt; if (p.kick && !p.kick.done && p.kt >= .075) strike(g, p); if (p.kt > .32) { p.kt = -1; p.kick = null } }
@@ -829,7 +846,8 @@
     let sp = V0 * (human ? 1.04 : g.lv.spd) * (p.gk ? 1.05 : 1)
     const sprinting = spr && m > .3 && p.st > (p.spr ? .02 : .18)
     p.spr = sprinting
-    if (sprinting) { sp *= SPR; p.st = Math.max(0, p.st - .26 * dt) } else p.st = Math.min(1, p.st + .12 * dt)
+    if (sprinting) { sp *= SPR; if (!lining) p.st = Math.max(0, p.st - .26 * dt) } else p.st = Math.min(1, p.st + .12 * dt)
+    if (lining) sp *= 1.5 // berbaris sedikit lebih cepat supaya tidak menunggu lama
     if (g.owner === p) sp *= .94
     if (p.kt >= 0 || p.chg > 0) sp *= .55
     else if (p.pchg > 0) sp *= .8
@@ -1099,9 +1117,12 @@
     if (g.phase === 'set') {
       const sp = g.sp; sp.t += dt
       const hum = g.human[sp.team], c = g.ctrl[sp.team]
-      if (hum) updSetAim(g, dt)
-      const press = hum && sp.t > .4 && ((c.shoot && !c.ws) || (c.pass && !c.wp))
-      if ((hum && (press || sp.t > (sp.taker.gk ? 8 : 10))) || (!hum && sp.t >= sp.auto)) {
+      // tunggu semua pemain berbaris ke posisinya dulu (bola keluar / pelanggaran sleding); batas tunggu 9 detik
+      if (!sp.ready) { if (sp.t > .6 && (linedUp(g, sp) || sp.t > 9)) { sp.ready = true; sp.rt = 0; emit(g, 'setready', { kind: sp.kind, team: sp.team }) } }
+      else sp.rt += dt
+      if (hum && sp.ready) updSetAim(g, dt)
+      const press = hum && sp.ready && sp.rt > .4 && ((c.shoot && !c.ws) || (c.pass && !c.wp))
+      if (sp.ready && ((hum && (press || sp.rt > (sp.taker.gk ? 8 : 10))) || (!hum && sp.rt >= sp.auto))) {
         if (sp.taker.gk) {
           const aimed = hum && c.mx * c.mx + c.mz * c.mz > .1
           gkDistribute(g, sp.taker, hum ? { dx: aimed ? c.mx : 0, dz: aimed ? c.mz : 0, long: !!(press && c.shoot), q: sp.aim && sp.aim.q } : null); g.phase = 'play'; g.pt = 0; g.sp = null
@@ -1169,12 +1190,13 @@
     SIDE = g.side
     const out = [], b = g.ball
     // restart milik tim manusia: panah menunjuk rekan yang akan menerima (atau titik tembak di gawang)
-    if (g.phase === 'set' && g.sp && g.sp.aim && g.human[g.sp.team]) {
+    if (g.phase === 'set' && g.sp && g.sp.aim && g.sp.ready && g.human[g.sp.team]) {
       const sp = g.sp, A = sp.aim, t = sp.team
       if (A.mode === 'shoot') { const dx = A.gx - sp.x, dz = A.tz - sp.z; out.push({ k: 'rshoot', x: sp.x, z: sp.z, dx, dz, len: Math.min(hyp(dx, dz), 520), u: .6, team: t, tx: A.gx, tz: A.tz, on: true }) }
       else if (A.q) { const dx = A.q.x - sp.x, dz = A.q.z - sp.z; out.push({ k: 'pass', x: sp.x, z: sp.z, dx, dz, len: hyp(dx, dz), u: .5, team: t, tx: A.q.x, tz: A.q.z, on: true, rest: true }) }
       return out
     }
+    if (g.phase === 'set') return out // restart: panah baru muncul setelah semua pemain berbaris
     if (g.phase !== 'play') return out
     if (!g.owner) {
       const v = hyp(b.vx, b.vz)
@@ -1188,14 +1210,14 @@
       const hav = g.owner === p, nearLoose = !g.owner && dist2(p, b) < 28 && b.y < 30
       if (!hav && !nearLoose) continue
       const moving = Math.abs(c.mx) + Math.abs(c.mz) > .2, ax = moving ? c.mx : p.dx, az = moving ? c.mz : p.dz
+      // panah hanya muncul saat pemain menahan tombol (mau menembak / mengoper); selain itu tidak ada panah
       if (p.pchg > 0) {
         const u = clamp(p.pchg / PCH, 0, 1), q = passTarget(g, p, ax, az, moving ? .3 : -.2)
         if (q) { const L = lead(q, .35), dx = L.x - p.x, dz = L.z - p.z; out.push({ k: 'pass', x: p.x, z: p.z, dx, dz, len: hyp(dx, dz), u, team: t, tx: q.x, tz: q.z, lob: u > .86, on: true }) }
         else out.push({ k: 'pass', x: p.x, z: p.z, dx: ax, dz: az, len: lerp(120, 420, u), u, team: t, on: true })
-      } else {
-        const ch = p.chg > 0 ? clamp(p.chg / CHARGE, .25, 1) : .3, d = aimAssist(g, p, ax, az, ch)
-        out.push({ k: 'shoot', x: p.x, z: p.z, dx: d[0], dz: d[1], len: lerp(150, 480, ch), u: ch, team: t, on: p.chg > 0 })
-        const pq = passTarget(g, p, ax, az, moving ? .3 : -.2); if (pq) out.push({ k: 'ptarget', team: t, tx: pq.x, tz: pq.z })
+      } else if (p.chg > 0) {
+        const ch = clamp(p.chg / CHARGE, .25, 1), d = aimAssist(g, p, ax, az, ch)
+        out.push({ k: 'shoot', x: p.x, z: p.z, dx: d[0], dz: d[1], len: lerp(150, 480, ch), u: ch, team: t, on: true })
       }
     }
     return out

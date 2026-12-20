@@ -2,7 +2,16 @@ Ekstrak di root proyek (folder berisi server.js) dan timpa semua file.
 File: public/football.html + public/football-assets/*
 Tidak ada perubahan di server.js / vercel.json / loader.js.
 
-Pembaruan:
+Pembaruan terbaru:
+- Panah bidikan di lantai HANYA muncul saat menahan TEMBAK / OPER (bukan terus-menerus). Panah kecil di cincin pemain juga ikut hilang bila tidak membidik. Saat restart & kiper memegang bola panah tetap ada karena dipakai untuk memilih rekan, tetapi baru muncul setelah semua pemain berbaris.
+- Bola keluar (lemparan, sepak pojok, tendangan gawang) dan pelanggaran/sleding (tendangan bebas, penalti): semua pemain berjalan dulu ke posisinya, tulisan "MENUNGGU SEMUA PEMAIN BERBARIS...". Operan/tendangan baru bisa dilakukan setelah semua pemain siap (batas tunggu 9 dtk). Tujuan pemain dikunci supaya tidak bergeser-geser; pemain manusia (selain pengambil) berjalan otomatis selama menunggu.
+- Kamera belakang kepala pemain yang dikendalikan (mode 1 pemain / turnamen). Joystik/WASD jadi relatif kamera (atas = maju). Kamera ikut berputar mengikuti arah hadap saat stik ke depan/diam; stik ke belakang atau murni ke samping tidak memutar kamera. Mode 2 pemain & penalti tetap kamera lama.
+- Offset kamera: tombol kamera (ikon) di kiri atas HUD -> Mode (Belakang / Atas), Jarak belakang, Tinggi kamera, Geser samping, Zoom, Ikut berputar, Atur ulang. Tersimpan otomatis di perangkat. Tombol keyboard V = ganti mode kamera.
+- Radar pindah ke kanan atas saat kamera belakang kepala supaya tidak menutupi pemain.
+- Perbaikan pemotongan poligon dekat kamera (bidang dekat) agar lapangan tidak bolong saat kamera rendah.
+File yang berubah: public/football.html, public/football-assets/{game,art,app}.js, public/football-assets/style.css (versi cache ?v=9).
+
+Pembaruan sebelumnya:
 - Bar TEMBAK dan OPER terisi lebih cepat (tembak 0,2 dtk, oper 0,19 dtk). Ketuk singkat tetap = oper otomatis.
 - Panah bidikan di lantai lapangan, berputar halus mengikuti joystik/WASD. Bola meluncur persis searah panah (tanpa acak untuk pemain).
 - Lemparan, sepak pojok, tendangan gawang, tendangan bebas (termasuk setelah sliding/pelanggaran), dan penalti dalam pertandingan:
