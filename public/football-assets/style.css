@@ -15,7 +15,7 @@ button, .ov, .ov * { touch-action: manipulation }
 
 /* ===== HUD ===== */
 #hud { position: absolute; inset: 0; pointer-events: none }
-#sb { position: absolute; left: 50%; top: 0; translate: -50% 0; display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(4 * var(--u)) calc(16 * var(--u)) calc(5 * var(--u)); background: linear-gradient(#22324d, #16213a); border: 1px solid #2f4263; border-top: 0;
+#sb { position: absolute; left: 50%; top: 0; translate: -50% 0; display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(4 * var(--u)) calc(16 * var(--u)) calc(5 * var(--u)); background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 45%), linear-gradient(#24365a, #121b32); backdrop-filter: blur(4px); border: 1px solid #2f4263; border-top: 0;
   border-radius: 0 0 calc(14 * var(--u)) calc(14 * var(--u)); font-weight: 700; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, .45) }
 #sb .brand { display: grid; line-height: 1; font-size: calc(7 * var(--u)); letter-spacing: .12em; color: #8fa2c4; text-align: left }
 #sb .tm { display: flex; align-items: center; gap: calc(6 * var(--u)); font-size: calc(15 * var(--u)); letter-spacing: .04em; min-width: calc(62 * var(--u)) }
@@ -46,9 +46,9 @@ button, .ov, .ov * { touch-action: manipulation }
 #pad > * { pointer-events: auto; position: absolute; touch-action: none }
 .stick { bottom: calc(18 * var(--u)); width: calc(124 * var(--u)); height: calc(124 * var(--u)); border-radius: 50% }
 .stick .ring { position: absolute; inset: 0; border-radius: 50%; background: rgba(255, 255, 255, .09); border: 2px solid rgba(255, 255, 255, .38) }
-.stick .nub { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; background: rgba(255, 255, 255, .3); border: 2px solid rgba(255, 255, 255, .75); transition: transform .05s }
+.stick .nub { box-shadow: 0 3px 8px rgba(0, 0, 0, .4), inset 0 2px 3px rgba(255, 255, 255, .5); position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; background: rgba(255, 255, 255, .3); border: 2px solid rgba(255, 255, 255, .75); transition: transform .05s }
 .stick[data-p="0"] { left: calc(22 * var(--u)) } .stick[data-p="1"] { right: calc(22 * var(--u)) }
-.pb { width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: 50%; padding: 0; background: rgba(255, 255, 255, .11); border: 2px solid rgba(255, 255, 255, .5); backdrop-filter: blur(2px); color: #fff; font-weight: 700; font-size: calc(10 * var(--u)); letter-spacing: .03em; display: grid; place-items: center }
+.pb { box-shadow: 0 4px 10px rgba(0, 0, 0, .35), inset 0 2px 3px rgba(255, 255, 255, .35), inset 0 -4px 8px rgba(0, 0, 0, .25); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: 50%; padding: 0; background: rgba(255, 255, 255, .11); border: 2px solid rgba(255, 255, 255, .5); backdrop-filter: blur(2px); color: #fff; font-weight: 700; font-size: calc(10 * var(--u)); letter-spacing: .03em; display: grid; place-items: center }
 .pb.on { background: rgba(255, 255, 255, .42) }
 .bk { width: calc(78 * var(--u)); height: calc(78 * var(--u)); font-size: calc(12 * var(--u)) }
 .bp { background: conic-gradient(rgba(90, 200, 255, .75) calc(var(--pw, 0) * 360deg), rgba(255, 255, 255, .11) 0) }

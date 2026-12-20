@@ -512,7 +512,7 @@
         if (g.phase === 'play') {
           const hav = g.owner === p, nearLoose = !g.owner && dist2(p, b) < 28 && b.y < 30, moving = Math.abs(ix) + Math.abs(iz) > .2
           const aimx = moving ? ix : p.dx, aimz = moving ? iz : p.dz
-          if (c.shoot && !c.ws) { if (hav || nearLoose) p.chg = Math.max(p.chg, .001); else slide(g, p) }
+          if (c.shoot && !c.ws && (hav || nearLoose)) p.chg = Math.max(p.chg, .001) // TEMBAK hanya menendang; tekel hanya lewat SERANG
           if (c.shoot && p.chg > 0) p.chg = Math.min(CHARGE, p.chg + dt)
           if (!c.shoot && c.ws && p.chg > 0) {
             const ch = p.chg / CHARGE, dir = aimAssist(g, p, aimx, aimz, ch)

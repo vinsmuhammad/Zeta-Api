@@ -14,7 +14,7 @@ window.FbArt = (() => {
   const TXT = ['ZETA', 'FOOTBALL', 'GOL!', 'ARENA', 'LIGA', 'BOLA', 'SPORT', 'JUARA']
   const GK = { c1: '#2b2f3a', c2: '#2b2f3a', c3: '#2b2f3a', glove: '#c6f432' }
   let theme = 'siang', crowd = null, bt = null, tick = 0, shx = 0, shy = 0, trail = []
-  const cam = { cx: 0, cz: 0, zoom: 1, init: false }
+  const cam = { cx: 0, cz: 0, zoom: 1, init: false, pn: 0 }
   const TH = () => THEMES[theme]
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
   const shade = (h, a) => { const [r, g, b] = hex(h), f = (v) => Math.round(clamp(a < 0 ? v * (1 + a) : v + (255 - v) * a, 0, 255)); return `rgb(${f(r)},${f(g)},${f(b)})` }
@@ -213,12 +213,12 @@ window.FbArt = (() => {
   const ENDR = { N: 6, TY: 34, TD: 36, sc: 1.3, p: (u, y, d) => [PX + 150 + d, y, lerp(-PZW - 160, PZW + 160, u)] }
   const sstep = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u) }
   const rectPts = (x0, z0, x1, z1, y = 0) => [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]
-  const FRONT = { eye: 700, back: 560, tz: 30, f: 930 }
+  const FRONT = { eye: 800, back: 520, tz: 30, f: 900 }
 
   // pose kamera permainan dari titik fokus (cx, cz) dan zoom
   function gamePose(cx, cz, zoom) {
-    const tz = cz * .5 + FRONT.tz
-    return { ex: cx, ey: FRONT.eye * zoom, ez: tz - FRONT.back * zoom, tx: cx, ty: 0, tz, f: FRONT.f }
+    const tz = clamp(cz * .95 - 70, -PZW + 30, PZW - 150) // titik pandang agak di depan bola -> bola tampil di atas tengah layar, sisi bawah lapangan terlihat
+    return { ex: cx, ey: FRONT.eye * zoom, ez: tz - FRONT.back * zoom, tx: cx, ty: 0, tz, f: FRONT.f * (1 + (cam.pn || 0) * .06) }
   }
   function followCam(g, dt) {
     const b = g.ball
@@ -235,6 +235,7 @@ window.FbArt = (() => {
     else if (g.phase === 'set') zoom = .96
     const tx = clamp(fx, -PX + 340, PX - 340), tz = clamp(fz, -PZW + 60, PZW - 60)
     if (!cam.init) { cam.cx = tx; cam.cz = tz; cam.zoom = zoom; cam.init = true }
+    cam.pn *= Math.exp(-dt * 5)
     const a = 1 - Math.exp(-dt * (g.phase === 'goal' ? 2.2 : 4.4))
     cam.cx += (tx - cam.cx) * a; cam.cz += (tz - cam.cz) * a; cam.zoom += (zoom - cam.zoom) * (1 - Math.exp(-dt * 2.4))
     return gamePose(cam.cx, cam.cz, cam.zoom)
@@ -259,7 +260,7 @@ window.FbArt = (() => {
     fillPoly(c, rectPts(-PX - 160, -PZW - 150, PX + 160, PZW + 150), shade(T.grass[0], -.24))
     fillPoly(c, rectPts(-PX, -PZW, PX, PZW), T.grass[0])
     const n = 20, sw = 2 * PX / n
-    for (let i = 0; i < n; i += 2) fillPoly(c, rectPts(-PX + i * sw, -PZW, -PX + (i + 1) * sw + .6, PZW), T.grass[1])
+    for (let i = 0; i < n; i += 2) fillPoly(c, rectPts(-PX + i * sw, -PZW, -PX + (i + 1) * sw + .6, PZW), shade(T.grass[1], .05))
     const L = [], R = (x0, z0, x1, z1) => { L.push([[x0, 0, z0], [x1, 0, z0]], [[x1, 0, z0], [x1, 0, z1]], [[x1, 0, z1], [x0, 0, z1]], [[x0, 0, z1], [x0, 0, z0]]) }
     R(-PX, -PZW, PX, PZW); L.push([[0, 0, -PZW], [0, 0, PZW]])
     R(-PX, -BOXZ, -PX + BOXX, BOXZ); R(PX - BOXX, -BOXZ, PX, BOXZ); R(-PX, -SIXZ, -PX + SIXX, SIXZ); R(PX - SIXX, -SIXZ, PX, SIXZ)
@@ -386,16 +387,20 @@ window.FbArt = (() => {
       const L = legs[i], dx = line ? (i ? 3.6 : -3.6) : 0
       limb(c, hx + dx, hipY, L[0] + dx, L[1], lw + 1.2, OLc); limb(c, L[0] + dx, L[1], L[2] + dx, L[3], lw + 1, OLc)
       limb(c, hx + dx, hipY, L[0] + dx, L[1], lw, shortCol)                      // celana
+      limb(c, hx + dx - .7, hipY, L[0] + dx - .7, L[1], lw * .3, 'rgba(255,255,255,.3)')
       limb(c, L[0] + dx, L[1], L[2] + dx, L[3], lw * .85, i ? '#1a1d25' : '#14161c')
+      limb(c, L[0] + dx - .6, L[1], L[2] + dx - .6, L[3], lw * .22, 'rgba(255,255,255,.22)')
       c.fillStyle = kit.c3 === '#f2f2f5' ? '#eceef3' : kit.c3; c.beginPath(); c.arc(L[0] + dx + (L[2] - L[0]) * .55, L[1] + (L[3] - L[1]) * .55, 1.7, 0, TAU); c.fill() // kaos kaki
       c.fillStyle = '#0b0d12'; c.beginPath(); c.ellipse(L[2] + dx + f * 1.7, L[3] + .4, 3.5, 1.9, 0, 0, TAU); c.fill()   // sepatu
     }
     // badan (kaos)
     c.save()
     const tw = line ? 8.6 : 7.4
-    c.fillStyle = kit.c1; c.strokeStyle = OLc; c.lineWidth = 1.2
+    const tg = c.createLinearGradient(hx - tw / 2 - 1, 0, hx + tw / 2 + 1, 0); tg.addColorStop(0, shade(kit.c1, .3)); tg.addColorStop(.5, kit.c1); tg.addColorStop(1, shade(kit.c1, -.34))
+    c.fillStyle = tg; c.strokeStyle = OLc; c.lineWidth = 1.2
     c.beginPath(); c.moveTo(hx - tw / 2 + lean * 1, hipY + 1); c.lineTo(hx + tw / 2 + lean * 1, hipY + 1); c.lineTo(hx + tw / 2 + 1 + lean * 7, shY); c.lineTo(hx - tw / 2 - 1 + lean * 7, shY); c.closePath(); c.fill(); c.stroke()
     c.fillStyle = shortCol; c.fillRect(hx - tw / 2 + lean, hipY - .5, tw, 3.4)
+    c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(hx + lean * 3 - tw * .12, shY + 1.5, 1.4, Math.abs(shY - hipY) - 2) // garis cahaya tengah badan
     c.restore()
     // lengan
     for (const i of [1, 0]) {
@@ -407,14 +412,16 @@ window.FbArt = (() => {
       else if (p.kt >= 0 && i === 1) ang = f * .9
       else if ((p.chg > 0 || p.pchg > 0) && i === 1) ang = f * .6
       else { const s = ph + (i ? 0 : Math.PI); ang = f * Math.sin(s) * (.12 + .9 * run) * (i ? 1 : 1) }
-      const sx = hx + lean * 7, ay = shY + 1.5, ex = sx + Math.sin(ang) * 6.6 * (line ? 1 : 1), ey = ay + Math.cos(ang) * 6.6, hx2 = sx + Math.sin(ang * (hold ? .9 : 1.15)) * 12.5, hy2 = ay + Math.cos(ang * (hold ? .9 : 1.15)) * 12.5
+      const sx = hx + lean * 7, ay = shY + 1.5, ex = sx + Math.sin(ang) * 6.6, ey = ay + Math.cos(ang) * 6.6, bend = !line && !armsUp && !hold && p.act === 'run' ? f * (.45 + .8 * run) : 0
+      const hx2 = bend ? ex + Math.sin(ang + bend) * 6.2 : sx + Math.sin(ang * (hold ? .9 : 1.15)) * 12.5, hy2 = bend ? ey + Math.cos(ang + bend) * 6.2 : ay + Math.cos(ang * (hold ? .9 : 1.15)) * 12.5
       if (line) { limb(c, (i ? 1 : -1) * 4.2, ay, (i ? 1 : -1) * 5.2, ay + 6.5, 2.8, OLc); limb(c, (i ? 1 : -1) * 5.2, ay + 6.5, (i ? 1 : -1) * 5.4, ay + 12, 2.6, OLc) }
       else { limb(c, sx, ay, ex, ey, 2.9, OLc); limb(c, ex, ey, hx2, hy2, 2.6, OLc); if (p.gk) { c.fillStyle = kit.glove; c.beginPath(); c.arc(hx2, hy2, 2.9, 0, TAU); c.fill() } }
     }
     // kepala hitam + mata
     const hX = hx + lean * 8 + (line ? 0 : f * 1.2)
-    c.fillStyle = '#0b0d12'; c.beginPath(); c.arc(hX, hdY, 7.4, 0, TAU); c.fill()
-    c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.arc(hX - 2.2 * f, hdY - 2.6, 2.6, 0, TAU); c.fill()
+    const hg = c.createRadialGradient(hX - 2.6 * f, hdY - 3, 1, hX, hdY, 8); hg.addColorStop(0, '#454b5c'); hg.addColorStop(.55, '#12141b'); hg.addColorStop(1, '#05060a')
+    c.fillStyle = hg; c.beginPath(); c.arc(hX, hdY, 7.4, 0, TAU); c.fill()
+    c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.ellipse(hX - 2.4 * f, hdY - 3, 2.8, 1.8, -.5 * f, 0, TAU); c.fill()
     c.fillStyle = '#fff'
     if (line) { c.beginPath(); c.arc(hX - 2.7, hdY - .3, 1.5, 0, TAU); c.arc(hX + 2.7, hdY - .3, 1.5, 0, TAU); c.fill() }
     else { c.beginPath(); c.arc(hX + f * 3.4, hdY - .6, 1.6, 0, TAU); c.fill(); c.beginPath(); c.arc(hX + f * .6, hdY - .6, 1.3, 0, TAU); c.fill() }
@@ -424,7 +431,13 @@ window.FbArt = (() => {
   function playerShadow(c, p) {
     const air = clamp((p.act === 'dive' ? 20 : 0) / 60, 0, .5)
     const big = p.act === 'slide' || p.act === 'down' || p.act === 'dive'
-    ground(p.x + (big ? p.fc * 6 : 0), p.z, big ? 17 : 11, 5.2, .3 - air * .1, c)
+    const sx = p.x + (big ? p.fc * 6 : 0)
+    ground(sx, p.z, big ? 26 : 17, big ? 10 : 8, .1, c); ground(sx, p.z, big ? 20 : 13, big ? 7.5 : 6, .14, c)
+    ground(sx, p.z, big ? 17 : 11, 5.2, .3 - air * .1, c)
+  }
+  function marker(c, p, col, t) { // panah penanda melayang di atas pemain yang dikendalikan
+    const P = pj(p.x, 74 + Math.sin(t * 6) * 3, p.z); if (!P) return; const k = clamp(P[2], .8, 1.6)
+    c.save(); c.translate(P[0], P[1]); c.scale(k, k); c.beginPath(); c.moveTo(0, 8); c.lineTo(-8, -4); c.lineTo(8, -4); c.closePath(); c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.stroke(); c.fill(); c.restore()
   }
   function ring(c, p, col, t) { // lingkaran di tanah untuk pemain yang dikendalikan
     const r = F.REACH + Math.sin(t * 7) * 1.4, pts = Array.from({ length: 28 }, (_, i) => [p.x + Math.cos(i / 28 * TAU) * r, 0, p.z + Math.sin(i / 28 * TAU) * r * .92])
@@ -520,7 +533,7 @@ window.FbArt = (() => {
     for (const p of g.P) playerShadow(c, p)
     const b = g.ball
     const bh = clamp(b.y / 200, 0, 1)
-    ground(b.x, b.z, 8 * (1 - bh * .4), 4.2 * (1 - bh * .4), .4 - bh * .15, c)
+    ground(b.x, b.z, 12 * (1 - bh * .3), 6 * (1 - bh * .3), .12, c); ground(b.x, b.z, 8 * (1 - bh * .4), 4.2 * (1 - bh * .4), .4 - bh * .15, c)
     // jejak bola cepat
     if (b.sp > 560) { trail.push([b.x, b.y, b.z]); if (trail.length > 8) trail.shift() } else if (trail.length) trail.shift()
     trail.forEach(([x, y, z], i) => { const P = pj(x, y, z); if (!P) return; c.globalAlpha = (i / trail.length) * .28; c.fillStyle = '#fff'; c.beginPath(); c.arc(P[0], P[1], 8 * P[2] * (.45 + i / trail.length * .5), 0, TAU); c.fill() }); c.globalAlpha = 1
@@ -532,9 +545,9 @@ window.FbArt = (() => {
     prims.sort((a, d) => d.d - a.d)
     if (!intro && !o.demo) for (const t2 of [0, 1]) if (g.human[t2] && g.act[t2] && g.phase !== 'goal') ring(c, g.act[t2], g.teams[t2].c1, t)
     for (const q of prims) q.f(c)
+    if (!intro && !o.demo) for (const t2 of [0, 1]) if (g.human[t2] && g.act[t2] && g.phase !== 'goal') marker(c, g.act[t2], g.teams[t2].c1, t)
     goalFront(c, -1, g, t); goalFront(c, 1, g, t)
-    stand(c, NEARS, crowd.near, g.excite, t)
-    boardsX(c, -PZW - 46, -PX - 120, PX + 120, 26, false, 300)
+    if (E.ez > -700) { stand(c, NEARS, crowd.near, g.excite, t); boardsX(c, -PZW - 46, -PX - 120, PX + 120, 26, false, 300) }
     o.fx && o.fx.draw(c, (x, y, z) => { const P = pj(x, 560 - y, z); return P ? [P[0], P[1], P[2]] : [-999, -999, 0] })
     if (intro) {
       for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; badge(c, s * 142, 96, 0, g.teams[i], t, i) }
@@ -675,5 +688,5 @@ window.FbArt = (() => {
     if (s.phase === 'result' && s.text) { const gol = s.shot.res === 'goal'; banner(c, s.text.toUpperCase(), '', gol ? '#ffe27a' : '#fff', s.pt / 1.4, 215, gol ? 150 : 100) }
     if (s.phase === 'over') banner(c, s.teams[s.winner].name.toUpperCase() + ' MENANG', s.goals[0] + ' - ' + s.goals[1], s.teams[s.winner].c1, Math.min(1, s.pt), 215, 90)
   }
-  return { init(th, teams) { theme = THEMES[th] ? th : 'siang'; makeCrowd(teams); buildBoards(); trail = []; cam.init = false; lastDraw = performance.now() }, setScale() {}, rebuild() { buildBoards() }, match, pen, banner, ptext, THEMES, get tick() { return tick } }
+  return { init(th, teams) { theme = THEMES[th] ? th : 'siang'; makeCrowd(teams); buildBoards(); trail = []; cam.init = false; lastDraw = performance.now() }, setScale() {}, punch(v) { cam.pn = Math.max(cam.pn, v) }, rebuild() { buildBoards() }, match, pen, banner, ptext, THEMES, get tick() { return tick } }
 })()

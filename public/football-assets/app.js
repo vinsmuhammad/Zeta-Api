@@ -137,7 +137,7 @@
     for (const b of $('teams').children) b.classList.toggle('on', +b.dataset.i === set.team)
     for (const b of $('lvl').children) b.classList.toggle('on', b.dataset.v === set.level)
     for (const b of $('dur').children) b.classList.toggle('on', +b.dataset.v === set.dur)
-    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, tanpa bola = tekel). OPER: ketuk = oper otomatis, tahan = atur kecepatan oper (bar biru, penuh = bola lambung). SERANG (tekel), GANTI (pindah pemain), LARI (tahan). Ada offside, tembok tendangan bebas, dan menekel dari belakang = pelanggaran.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras, tanpa bola = tekel), <b>G</b> oper (tahan = atur kecepatan), <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>Shift</b> lari. <b>P</b> jeda.'
+    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, hanya menendang). OPER: ketuk = oper otomatis, tahan = atur kecepatan oper (bar biru, penuh = bola lambung). SERANG (tekel), GANTI (pindah pemain), LARI (tahan). Ada offside, tembok tendangan bebas, dan menekel dari belakang = pelanggaran.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras), <b>G</b> oper (tahan = atur kecepatan), <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>Shift</b> lari. <b>P</b> jeda.'
     syncMute()
   }
   $('teams').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.team = +b.dataset.i; save(); paintMenu(); SFX.click() } }
@@ -211,7 +211,7 @@
   function evMatch(n, d) {
     const g = S.g || demo; if (!g || g !== S.g) return
     switch (n) {
-      case 'kick': FX.z = d.z; SFX.kick(Math.min(1, d.ch)); FX.kick(d.x, dnY(d.y), d.p.fc, Math.min(1, d.ch)); if (d.ch > .85) FX.shake(3, .1); break
+      case 'kick': FX.z = d.z; SFX.kick(Math.min(1, d.ch)); FX.kick(d.x, dnY(d.y), d.p.fc, Math.min(1, d.ch)); if (d.ch > .85) { FX.shake(3, .1); ART.punch(1) } break
       case 'swing': if (d.ch > .5) SFX.swing(); break
       case 'touch': SFX.touch(d.v); FX.z = d.z; if (d.v > 350) FX.hit(d.x, dnY(d.y), .3); break
       case 'head': SFX.head(d.v); FX.z = d.z; FX.hit(d.x, dnY(d.y), .4); break
@@ -229,7 +229,7 @@
       case 'whistle': SFX.whistle(d.kind); break
       case 'half': toast('Babak pertama selesai'); break
       case 'goal': {
-        const t = g.teams[d.team]; SFX.goal(); SFX.net(g.ball.sp); FX.confetti([t.c1, t.c2 === '#f2f2f5' ? '#fff' : t.c2, '#ffe27a', '#fff'], 70); FX.shake(8, .4); FX.flash(.35)
+        const t = g.teams[d.team]; SFX.goal(); SFX.net(g.ball.sp); FX.confetti([t.c1, t.c2 === '#f2f2f5' ? '#fff' : t.c2, '#ffe27a', '#fff'], 70); FX.shake(8, .4); FX.flash(.35); ART.punch(1.8)
         const el = $('s' + d.team); el.textContent = g.score[d.team]; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); break
       }
       case 'end': { const [a, b] = d.score; if (a === b) SFX.draw(); break }
