@@ -655,6 +655,12 @@ window.FbArt = (() => {
     if (b.sp > 560) { trail.push([b.x, b.y, b.z]); if (trail.length > 8) trail.shift() } else if (trail.length) trail.shift()
     trail.forEach(([x, y, z], i) => { const P = pj(x, y, z); if (!P) return; c.globalAlpha = (i / trail.length) * .28; c.fillStyle = '#fff'; c.beginPath(); c.arc(P[0], P[1], 8 * P[2] * (.45 + i / trail.length * .5), 0, TAU); c.fill() }); c.globalAlpha = 1
     if (!intro && !o.demo) drawArrows(c, g, t)
+    // OFFSIDE: garis offside melintang lapangan + lingkaran merah di pemain yang offside (seperti tayangan Piala Dunia)
+    if (!intro && g.phase === 'set' && g.sp && g.sp.offs && g.pt < 3.4) {
+      const fo = g.sp.offs, al = clamp(Math.min(1, g.pt / .25) * (g.pt > 2.8 ? (3.4 - g.pt) / .6 : 1), 0, 1), lx = fo.x
+      fillPoly(c, [[lx - 3, .6, -PZW], [lx + 3, .6, -PZW], [lx + 3, .6, PZW], [lx - 3, .6, PZW]], 'rgba(255,70,70,' + (.55 * al).toFixed(2) + ')', null, 0)
+      if (fo.p) fillPoly(c, Array.from({ length: 28 }, (_, i) => [fo.p.x + Math.cos(i / 28 * TAU) * 26, .8, fo.p.z + Math.sin(i / 28 * TAU) * 26]), 'rgba(255,70,70,' + (.14 * al).toFixed(2) + ')', 'rgba(255,90,90,' + (.95 * al).toFixed(2) + ')', 2.4)
+    }
     // pemain (urut kedalaman)
     const prims = []
     for (const p of g.P) { const P = pj(p.x, 0, p.z); if (P) prims.push({ d: P[3], f: (c2) => drawStick(c2, p, g, { team: g.teams[p.team] }) }) }
