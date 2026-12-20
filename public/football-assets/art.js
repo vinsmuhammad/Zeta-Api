@@ -213,7 +213,7 @@ window.FbArt = (() => {
   const ENDR = { N: 6, TY: 34, TD: 36, sc: 1.3, p: (u, y, d) => [PX + 150 + d, y, lerp(-PZW - 160, PZW + 160, u)] }
   const sstep = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u) }
   const rectPts = (x0, z0, x1, z1, y = 0) => [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]
-  const FRONT = { eye: 800, back: 520, tz: 30, f: 900 }
+  const FRONT = { eye: 600, back: 350, tz: 30, f: 900 }
 
   // pose kamera permainan dari titik fokus (cx, cz) dan zoom
   function gamePose(cx, cz, zoom) {
@@ -233,7 +233,7 @@ window.FbArt = (() => {
     if (g.phase === 'goal') zoom = .84
     else if (g.phase === 'end' || g.phase === 'half') zoom = 1.1
     else if (g.phase === 'set') zoom = .96
-    const tx = clamp(fx, -PX + 340, PX - 340), tz = clamp(fz, -PZW + 60, PZW - 60)
+    const tx = clamp(fx, -PX + 300, PX - 300), tz = clamp(fz, -PZW + 140, PZW - 140)
     if (!cam.init) { cam.cx = tx; cam.cz = tz; cam.zoom = zoom; cam.init = true }
     cam.pn *= Math.exp(-dt * 5)
     const a = 1 - Math.exp(-dt * (g.phase === 'goal' ? 2.2 : 4.4))
@@ -473,14 +473,20 @@ window.FbArt = (() => {
     ground(sx, p.z, big ? 26 : 17, big ? 10 : 8, .1, c); ground(sx, p.z, big ? 20 : 13, big ? 7.5 : 6, .14, c)
     ground(sx, p.z, big ? 17 : 11, 5.2, .3 - air * .1, c)
   }
-  function marker(c, p, col, t) { // panah penanda melayang di atas pemain yang dikendalikan
-    const P = pj(p.x, 74 + Math.sin(t * 6) * 3, p.z); if (!P) return; const k = clamp(P[2], .8, 1.6)
-    c.save(); c.translate(P[0], P[1]); c.scale(k, k); c.beginPath(); c.moveTo(0, 8); c.lineTo(-8, -4); c.lineTo(8, -4); c.closePath(); c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.stroke(); c.fill(); c.restore()
-  }
-  function ring(c, p, col, t) { // lingkaran di tanah untuk pemain yang dikendalikan
-    const r = F.REACH + Math.sin(t * 7) * 1.4, pts = Array.from({ length: 28 }, (_, i) => [p.x + Math.cos(i / 28 * TAU) * r, 0, p.z + Math.sin(i / 28 * TAU) * r * .92])
+  // lingkaran tipis di tanah di bawah pemain yang dikendalikan, dengan panah kecil di tepinya yang menunjuk arah (gaya Stickman Soccer).
+  // aim: { dx, dz, u, on, k } = arah tembak / oper dari F.arrows; tanpa aim panah mengikuti arah lari.
+  function ring(c, p, col, t, aim) {
+    const r = 21 + Math.sin(t * 6) * .5
+    const pts = Array.from({ length: 34 }, (_, i) => [p.x + Math.cos(i / 34 * TAU) * r, .6, p.z + Math.sin(i / 34 * TAU) * r])
     const S = screenPoly(pts); if (S.length < 3) return
-    c.save(); c.beginPath(); S.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath(); c.lineWidth = 2.6 * S[0][2]; c.strokeStyle = '#fff'; c.globalAlpha = .9; c.stroke(); c.lineWidth = 1.2 * S[0][2]; c.strokeStyle = col; c.stroke(); c.restore()
+    const k = S[0][2]
+    c.save(); c.beginPath(); S.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath()
+    c.fillStyle = 'rgba(255,255,255,.09)'; c.fill(); c.lineWidth = Math.max(1.3, 1.9 * k); c.strokeStyle = 'rgba(255,255,255,.92)'; c.stroke(); c.restore()
+    let dx = aim ? aim.dx : p.dx, dz = aim ? aim.dz : p.dz; const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n
+    const u = aim && aim.on ? clamp(aim.u, 0, 1) : 0, pxv = -dz, pzv = dx
+    const fc = !aim ? '#ffffff' : aim.k === 'pass' ? (aim.lob ? '#f472b6' : '#38bdf8') : u > .85 ? '#f04747' : u > .55 ? '#f0b232' : '#ffffff'
+    const tip = r + 12 + u * 14, base = r - 2, hw = 7 + u * 2.5
+    fillPoly(c, [[p.x + dx * tip, .8, p.z + dz * tip], [p.x + dx * base + pxv * hw, .8, p.z + dz * base + pzv * hw], [p.x + dx * (base + 3.5) , .8, p.z + dz * (base + 3.5)], [p.x + dx * base - pxv * hw, .8, p.z + dz * base - pzv * hw]], fc, 'rgba(8,16,10,.6)', Math.max(1, 1.4 * k))
   }
   function badge(c, x, y, z, team, t, i) { // bendera/lambang melayang di atas barisan pemain (sinematik pembuka)
     const P = pj(x, y + Math.sin(t * 2 + i) * 4, z), G = pj(x, 0, z); if (!P || !G) return
@@ -548,34 +554,15 @@ window.FbArt = (() => {
     }
     const b = g.ball, bx = mx(clamp(b.x, -PX, PX)), bz = mz(clamp(b.z, -PZW, PZW))
     c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.6; c.beginPath(); c.arc(bx, bz, 3.4, 0, TAU); c.fill(); c.stroke()
-    c.font = font(10, "'UI', Poppins"); c.fillStyle = '#e8eefb'; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillText(g.teams[0].code, ix + 2, y + h + 0.5 - 1); c.textAlign = 'right'; c.fillText(g.teams[1].code, ix + iw - 2, y + h + 0.5 - 1)
+    c.font = font(10, "'UI', Poppins"); c.fillStyle = '#e8eefb'; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillText(g.teams[g.side ? 1 : 0].code, ix + 2, y + h + 0.5 - 1); c.textAlign = 'right'; c.fillText(g.teams[g.side ? 0 : 1].code, ix + iw - 2, y + h + 0.5 - 1)
     c.restore()
   }
 
   let lastDraw = 0
-  // panah di lantai lapangan: menunjukkan ke mana bola akan / sedang melesat
-  function arrow3(c, x, z, dx, dz, len, col, alpha, w) {
-    const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n
-    const px = -dz, pz = dx, hl = Math.min(len * .5, w * 4.4), sl = Math.max(0, len - hl), y = .8
-    const A = (u, v) => [x + dx * u + px * v, y, z + dz * u + pz * v]
-    c.save(); c.globalAlpha = alpha
-    fillPoly(c, [A(14, -w / 2), A(sl, -w / 2), A(sl, -w * 1.7), A(len, 0), A(sl, w * 1.7), A(sl, w / 2), A(14, w / 2)], col, '#0d0f14', 2)
-    c.restore()
-  }
+  // cincin tipis di rekan sasaran operan (panah arah sendiri ada di lingkaran pemain)
   function drawArrows(c, g, t) {
-    const list = F.arrows(g); if (!list.length) return
-    const pulse = .78 + .22 * Math.sin(t * 9)
-    for (const a of list) {
-      if (a.k === 'ball') { // bola sedang melesat: panah kuning-oranye, makin merah makin kencang
-        const col = a.u > .7 ? '#ff5a3c' : '#ffc233'
-        arrow3(c, a.x, a.z, a.dx, a.dz, a.len, col, .9 * pulse, 10 + 5 * a.u)
-      } else if (a.k === 'shoot') { // arah tembakan: samar saat memegang bola, tegas saat mengisi tenaga
-        const col = a.u > .85 ? '#f04747' : a.u > .55 ? '#f0b232' : '#ffffff'
-        arrow3(c, a.x, a.z, a.dx, a.dz, a.len, col, a.on ? .92 : .4, a.on ? 11 : 8)
-      } else if (a.k === 'pass') { // arah operan: biru, cincin di rekan sasaran
-        arrow3(c, a.x, a.z, a.dx, a.dz, a.len, a.lob ? '#f472b6' : '#38bdf8', .92, 11)
-        if (a.tx !== undefined) fillPoly(c, Array.from({ length: 18 }, (_, i) => [a.tx + Math.cos(i / 18 * TAU) * 26, .8, a.tz + Math.sin(i / 18 * TAU) * 15]), null, a.lob ? '#f472b6' : '#38bdf8', 3)
-      }
+    for (const a of F.arrows(g)) {
+      if (a.k === 'pass' && a.tx !== undefined) fillPoly(c, Array.from({ length: 22 }, (_, i) => [a.tx + Math.cos(i / 22 * TAU) * 24, .8, a.tz + Math.sin(i / 22 * TAU) * 24]), 'rgba(255,255,255,.08)', a.lob ? '#f472b6' : '#38bdf8', 2.2)
     }
   }
   function match(c, g, o = {}) {
@@ -607,9 +594,8 @@ window.FbArt = (() => {
     cornerFlags(prims, T)
     const bp = pj(b.x, b.y, b.z); if (bp) prims.push({ d: bp[3] - 2, f: (c2) => ball3(c2, b.x, b.y, b.z, 8, b.roll * (Math.cos(b.rd) >= 0 ? 1 : -1)) })
     prims.sort((a, d) => d.d - a.d)
-    if (!intro && !o.demo) for (const t2 of [0, 1]) if (g.human[t2] && g.act[t2] && g.phase !== 'goal') ring(c, g.act[t2], g.teams[t2].c1, t)
+    if (!intro && !o.demo) { const AR = F.arrows(g); for (const t2 of [0, 1]) if (g.human[t2] && g.act[t2] && g.phase !== 'goal') ring(c, g.act[t2], g.teams[t2].c1, t, AR.find((q) => q.team === t2 && q.k !== 'ball')) }
     for (const q of prims) q.f(c)
-    if (!intro && !o.demo) for (const t2 of [0, 1]) if (g.human[t2] && g.act[t2] && g.phase !== 'goal') marker(c, g.act[t2], g.teams[t2].c1, t)
     goalFront(c, -1, g, t); goalFront(c, 1, g, t)
     if (E.ez > -700) { stand(c, NEARS, crowd.near, g.excite, t); boardsX(c, -PZW - 46, -PX - 120, PX + 120, 26, false, 300) }
     o.fx && o.fx.draw(c, (x, y, z) => { const P = pj(x, 560 - y, z); return P ? [P[0], P[1], P[2]] : [-999, -999, 0] })
@@ -641,7 +627,7 @@ window.FbArt = (() => {
       if (g.phase === 'ready') { const u = g.pt / 1.15; if (u > .35) pill(c, 'KICK OFF', W / 2, 112, 20, clamp((u - .35) * 4, 0, 1)) }
       if (g.phase === 'goal') goalBanner(c, g, o)
       if (g.cardFx) { const f = g.cardFx, P = pj(f.x, 96 + Math.min(f.t, .4) * 30, f.z); if (P) { const k = clamp(P[2], .9, 1.6), a = clamp(2.4 - f.t, 0, 1); c.save(); c.globalAlpha = a; c.translate(P[0], P[1]); c.rotate(-.12); c.fillStyle = f.card === 2 ? '#e5303a' : '#ffd23f'; c.strokeStyle = '#fff'; c.lineWidth = 2; rr(c, -9 * k, -13 * k, 18 * k, 26 * k, 3 * k); c.fill(); c.stroke(); c.restore() } }
-      else if (g.phase === 'half') banner(c, 'BABAK PERTAMA SELESAI', g.score[0] + ' - ' + g.score[1], '#fff', g.pt / 2.4, 250, 64)
+      else if (g.phase === 'half') banner(c, 'BABAK PERTAMA SELESAI', g.score[0] + ' - ' + g.score[1] + ' · TIM BERTUKAR SISI', '#fff', g.pt / 2.4, 250, 64)
       else if (g.phase === 'end' && (g.forfeit === 0 || g.forfeit === 1)) banner(c, g.teams[g.forfeit].name.toUpperCase() + ' KALAH', 'Tersisa 6 pemain · ' + g.score[0] + ' - ' + g.score[1], '#fff', Math.min(1, g.pt / 1), 250, 58)
       else if (g.phase === 'end') banner(c, 'PELUIT PANJANG', g.score[0] + ' - ' + g.score[1], '#fff', Math.min(1, g.pt / 1), 250, 84)
     }

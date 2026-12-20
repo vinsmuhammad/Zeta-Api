@@ -230,6 +230,7 @@
       case 'sendoff': { const tm = g.teams[d.team]; if (d.left >= 7) toast(tm.code + ' tersisa ' + d.left + ' pemain' + (d.left === 7 ? ' · satu kartu merah lagi = KALAH' : ''), 2600); break }
       case 'forfeit': { toast(g.teams[d.team].name + ' tersisa 6 pemain · DINYATAKAN KALAH', 3200); for (const i of [0, 1]) $('s' + i).textContent = d.score[i]; break }
       case 'half': toast('Babak pertama selesai'); break
+      case 'swap': toast('Babak kedua · tim bertukar sisi lapangan', 2600); break
       case 'goal': {
         const t = g.teams[d.team]; SFX.goal(); SFX.net(g.ball.sp); FX.confetti([t.c1, t.c2 === '#f2f2f5' ? '#fff' : t.c2, '#ffe27a', '#fff'], 70); FX.shake(8, .4); FX.flash(.35); ART.punch(1.8)
         const el = $('s' + d.team); el.textContent = g.score[d.team]; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); break
