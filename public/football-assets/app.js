@@ -5,11 +5,9 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), W = 1280, H = 640
   const stage = $('stage'), box = $('box'), cv = $('cv'), ctx = cv.getContext('2d'), pad = $('pad')
   const LEVELS = ['mudah', 'sedang', 'susah'], LNAME = { mudah: 'Mudah', sedang: 'Sedang', susah: 'Susah' }
-  let set = { team: 0, level: 'sedang', dur: 120, form: '4-3-3', tac: 'seimbang', cam: null }
+  let set = { team: 0, level: 'sedang', dur: 120 }
   const DURS = [60, 120, 180, 300, 600]
-  const TACN = { seimbang: 'Seimbang', menyerang: 'Menyerang', bertahan: 'Bertahan', balik: 'Serang balik', tekan: 'Tekan tinggi' }
   try { Object.assign(set, JSON.parse(localStorage.getItem('fb-set') || '{}')) } catch {}
-  set.cam = Object.assign(ART.camDefaults(), set.cam && typeof set.cam === 'object' ? set.cam : {}); ART.setCam(set.cam)
   set.dur = DURS.reduce((a, b) => (Math.abs(b - set.dur) < Math.abs(a - set.dur) ? b : a), DURS[1]) // nilai lama (60/90/150) dipetakan ke yang terdekat
   // ----- cegah zoom: ketuk dua kali, cubit, dan gestur zoom Safari -----
   {
@@ -30,7 +28,6 @@
   let touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window
   const ico = (b) => `<svg class="gi-svg" viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`
   const IC = { pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M8 5.5v13l10.5-6.5z"/>', fs: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', up: '<path d="M6 14l6-6 6 6"/>', kick: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8.5l3.2 2.3-1.2 3.7h-4l-1.2-3.7z"/>',
-    cam: '<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3V18H4z"/><circle cx="12" cy="13" r="3.2"/>',
     cup: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1.5A3 3 0 0 0 8 10.5M16 6h3v1.5a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7M10 17h4"/>' }
 
   // ================= layout: SELALU landscape (HP berdiri otomatis diputar lewat CSS) =================
@@ -62,23 +59,10 @@
     let m = KEYS[code]; if (!m) { if (code === 'Space' || code === 'KeyZ') m = [0, 'k']; else if (code === 'KeyX') m = [0, 'p']; else return null }
     return S.two ? m : [0, m[1]] // 1 pemain: kedua set tombol milik pemain 1
   }
-  const tacTeam = (p) => (S.two ? p : S.g && !S.g.human[0] && S.g.human[1] ? 1 : 0)
-  const paintAuto = () => {
-    for (const b of pad.querySelectorAll('.pt')) {
-      if (b.classList.contains('pk')) { if (S.g && S.g.tac) b.textContent = (TACN[S.g.tac[tacTeam(+b.dataset.p)]] || 'TAKTIK').toUpperCase(); continue }
-      const on = !S.g || S.g.autoSw[+b.dataset.p] !== false; b.classList.toggle('on2', on); b.textContent = on ? 'AUTO' : 'MANUAL'
-    }
-  }
-  const cycleTac = (p) => {
-    if (!S.g || S.mode !== 'match') return
-    const t = tacTeam(p), ks = F.TAC_KEYS, nx = ks[(ks.indexOf(S.g.tac[t]) + 1) % ks.length]
-    F.setTactic(S.g, t, nx); paintAuto(); toast((S.two ? 'P' + (t + 1) + ' · ' : '') + 'Taktik: ' + TACN[nx], 1600)
-  }
+  const paintAuto = () => { for (const b of pad.querySelectorAll('.pt')) { const on = !S.g || S.g.autoSw[+b.dataset.p] !== false; b.classList.toggle('on2', on); b.textContent = on ? 'AUTO' : 'MANUAL' } }
   const toggleAuto = (p) => { if (!S.g || S.mode !== 'match') return; const i = S.two ? p : 0; S.g.autoSw[i] = !(S.g.autoSw[i] !== false); paintAuto(); toast((S.two ? 'P' + (i + 1) + ': ' : '') + (S.g.autoSw[i] ? 'Ganti pemain otomatis AKTIF' : 'Ganti pemain MANUAL'), 1400) }
   addEventListener('keydown', (e) => {
-    if (S.run && !S.paused && S.mode === 'match' && !e.repeat && (e.code === 'KeyR' || e.code === 'KeyN')) { e.preventDefault(); cycleTac(e.code === 'KeyN' ? 1 : 0); return }
     if (S.run && !S.paused && S.mode === 'match' && !e.repeat && (e.code === 'KeyT' || e.code === 'KeyM')) { e.preventDefault(); toggleAuto(e.code === 'KeyM' ? 1 : 0); return }
-    if (S.run && !S.paused && S.mode === 'match' && !e.repeat && e.code === 'KeyV') { e.preventDefault(); camMode(set.cam.mode === 'belakang' ? 'atas' : 'belakang'); return }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (S.run) setPause(!S.paused); return }
     if (S.g && S.g.phase === 'intro' && ['Space', 'Enter'].includes(e.code)) { e.preventDefault(); F.skip(S.g); return }
     if (!S.run || S.paused) return
@@ -93,7 +77,7 @@
   // tombol sentuh: LARI (tahan), OPER, SERANG (tekel), TEMBAK (tahan = lebih keras)
   for (const b of pad.querySelectorAll('.pb')) {
     const p = +b.dataset.p, a = b.dataset.a
-    if (b.classList.contains('pt')) { b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.contains('pk') ? cycleTac(p) : toggleAuto(p) }); b.addEventListener('contextmenu', (e) => e.preventDefault()); continue }
+    if (b.classList.contains('pt')) { b.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleAuto(p) }); b.addEventListener('contextmenu', (e) => e.preventDefault()); continue }
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch {} b.classList.add('on'); ctl[p][a] = 1; if (a === 'k' && S.pen) keeperDive(p, 'k') })
     const up = () => { b.classList.remove('on'); ctl[p][a] = 0 }
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up)
@@ -153,38 +137,13 @@
     for (const b of $('teams').children) b.classList.toggle('on', +b.dataset.i === set.team)
     for (const b of $('lvl').children) b.classList.toggle('on', b.dataset.v === set.level)
     for (const b of $('dur').children) b.classList.toggle('on', +b.dataset.v === set.dur)
-    for (const b of $('form').children) b.classList.toggle('on', b.dataset.v === set.form)
-    for (const b of $('tac').children) b.classList.toggle('on', b.dataset.v === set.tac)
-    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, hanya menendang). OPER: ketuk = oper otomatis, tahan = atur kecepatan oper (bar biru, penuh = bola lambung). Panah di lantai hanya muncul saat kamu menahan TEMBAK / OPER (arah bola mengikuti joystik). Kamera ada di belakang kepala pemain (joystik atas = maju); tombol kamera di kiri atas mengatur mode &amp; offset. Saat bola keluar / pelanggaran, semua pemain berbaris dulu baru bisa dioper. Saat lemparan, sepak pojok, tendangan gawang/bebas, penalti, atau kiper memegang bola: gerakkan joystik untuk memilih rekan / arah tembak lalu tekan OPER atau TEMBAK. SERANG (tekel), GANTI (pindah pemain), LARI (tahan). Ada offside, tembok tendangan bebas, dan menekel dari belakang = pelanggaran.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras), <b>G</b> oper (tahan = atur kecepatan), panah di lantai hanya muncul saat menahan tembak / oper; <b>V</b> ganti kamera (belakang kepala / atas); saat restart (setelah semua pemain berbaris) / kiper pegang bola arahkan dengan <b>WASD</b> lalu <b>G</b> / <b>F</b>, <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>R</b> ganti taktik, <b>Shift</b> lari. <b>P</b> jeda.'
+    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, hanya menendang). OPER: ketuk = oper otomatis, tahan = atur kecepatan oper (bar biru, penuh = bola lambung). SERANG (tekel), GANTI (pindah pemain), LARI (tahan). Ada offside, tembok tendangan bebas, dan menekel dari belakang = pelanggaran.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras), <b>G</b> oper (tahan = atur kecepatan), <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>Shift</b> lari. <b>P</b> jeda.'
     syncMute()
   }
   $('teams').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.team = +b.dataset.i; save(); paintMenu(); SFX.click() } }
   $('lvl').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.level = b.dataset.v; save(); paintMenu(); SFX.click() } }
-  $('form').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.form = b.dataset.v; save(); paintMenu(); SFX.click() } }
-  $('tac').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.tac = b.dataset.v; save(); paintMenu(); SFX.click() } }
   $('dur').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.dur = +b.dataset.v; save(); paintMenu(); SFX.click() } }
   $('menu').querySelector('.modes').onclick = (e) => { const b = e.target.closest('.mode'); if (b) { SFX.click(); newMode(b.dataset.mode) } }
-
-  // ================= kamera: mode + offset =================
-  const CAMS = [['back', 'Jarak belakang', 60, 400, 5], ['height', 'Tinggi kamera', 40, 320, 5], ['side', 'Geser samping', -160, 160, 5], ['fov', 'Zoom', 500, 1200, 20], ['follow', 'Ikut berputar', 0, 100, 5]]
-  const camPanel = $('campanel')
-  camPanel.querySelector('.cs').innerHTML = CAMS.map(([k, n, lo, hi, st]) => `<label>${n}<output id="cv-${k}"></output><input type="range" id="cr-${k}" min="${lo}" max="${hi}" step="${st}"></label>`).join('')
-  const camVal = (k) => (k === 'follow' ? Math.round(set.cam.follow * 100) : Math.round(set.cam[k]))
-  function paintCam() {
-    for (const b of $('cammode').children) b.classList.toggle('on', b.dataset.v === set.cam.mode)
-    for (const [k] of CAMS) { $('cr-' + k).value = camVal(k); $('cv-' + k).textContent = camVal(k) + (k === 'follow' ? '%' : '') }
-    camPanel.classList.toggle('flat', set.cam.mode === 'atas')
-  }
-  function camApply() { ART.setCam(set.cam); paintCam(); save() }
-  function camMode(m) { set.cam.mode = m; camApply(); toast(m === 'belakang' ? 'Kamera: belakang kepala' : 'Kamera: dari atas', 1300) }
-  for (const [k] of CAMS) $('cr-' + k).addEventListener('input', (e) => { set.cam[k] = k === 'follow' ? +e.target.value / 100 : +e.target.value; camApply() })
-  $('cammode').onclick = (e) => { const b = e.target.closest('button'); if (b) { SFX.click(); camMode(b.dataset.v) } }
-  $('camreset').onclick = () => { SFX.click(); const m = set.cam.mode; set.cam = Object.assign(ART.camDefaults(), { mode: m }); camApply() }
-  $('bcam').innerHTML = ico(IC.cam)
-  const camShow = (v) => { camPanel.classList.toggle('hide', !v); $('bcam').classList.toggle('on', v); if (v) paintCam() }
-  $('bcam').onclick = () => { SFX.click(); camShow(camPanel.classList.contains('hide')) }
-  $('camx').onclick = () => { SFX.click(); camShow(false) }
-  paintCam()
 
   // ================= alur permainan =================
   const THEMES = ['siang', 'senja', 'malam'], pickT = () => THEMES[(Math.random() * 3) | 0]
@@ -220,19 +179,19 @@
   }
   function startMatch(c, secs) {
     FX.clear(); FX.world = true; ART.init(c.theme, c.teams); hudNames(c)
-    const g = F.create({ teams: c.teams, human: c.human, level: c.level, secs: secs || set.dur, theme: c.theme, forms: [0, 1].map((t) => (c.human[t] ? set.form : undefined)), tacs: [0, 1].map((t) => (c.human[t] ? set.tac : undefined)), on: evMatch }); g.two = c.mode === 'two'
+    const g = F.create({ teams: c.teams, human: c.human, level: c.level, secs: secs || set.dur, theme: c.theme, on: evMatch }); g.two = c.mode === 'two'
     S = { mode: 'match', g, pen: null, run: true, paused: false, two: c.mode === 'two', done: false, ui: '' }
-    $('marks').classList.add('hide'); pad.classList.toggle('two', S.two); $('who1').classList.toggle('hide', !S.two); camShow(false); $('bcam').classList.toggle('hide', S.two); syncUI(); SFX.crowd(.25)
+    $('marks').classList.add('hide'); pad.classList.toggle('two', S.two); $('who1').classList.toggle('hide', !S.two); syncUI(); SFX.crowd(.25)
   }
   function startPen(c, tie) {
     FX.clear(); FX.world = false; ART.init(c.theme, c.teams); hudNames(c)
     const s = F.createPen({ teams: c.teams, human: c.human, level: c.level, on: evPen })
     S = { mode: 'pen', g: null, pen: s, run: true, paused: false, two: c.mode === 'two', done: false, tie, wh: false, seen: '' }
-    camShow(false); $('bcam').classList.add('hide'); $('hud').classList.remove('hide'); $('marks').classList.remove('hide'); $('who0').classList.add('hide'); $('who1').classList.add('hide'); $('clk').textContent = 'PEN'; padShow(); pad.classList.toggle('two', S.two); SFX.crowd(.3)
+    $('hud').classList.remove('hide'); $('marks').classList.remove('hide'); $('who0').classList.add('hide'); $('who1').classList.add('hide'); $('clk').textContent = 'PEN'; padShow(); pad.classList.toggle('two', S.two); SFX.crowd(.3)
   }
   function toMenu() {
     S = { mode: null, g: null, pen: null, run: false, paused: false, two: false }
-    clr(); $('skip').classList.add('hide'); camShow(false)
+    clr(); $('skip').classList.add('hide')
     $('hud').classList.add('hide'); $('pad').classList.add('hide'); $('intro').classList.add('hide'); $('res').classList.add('hide'); $('pause').classList.add('hide'); $('menu').classList.remove('hide')
     SFX.crowd(0); FX.clear(); newDemo(); paintMenu()
   }
@@ -367,8 +326,7 @@
     if (S.run && S.mode === 'match') {
       const g = S.g
       if (!S.paused) {
-        const yaw = S.two ? null : ART.chaseYaw(); ART.camInput(...vec(ctl[0]))
-        for (let t = 0; t < 2; t++) if (g.human[t]) { const c = ctl[S.two ? t : 0], q = g.ctrl[t]; let [mx, mz] = vec(c); if (yaw !== null) { const sx = mx, sy = mz; mx = sy * Math.cos(yaw) + sx * Math.sin(yaw); mz = sy * Math.sin(yaw) - sx * Math.cos(yaw) } /* kamera belakang kepala: stik relatif ke arah kamera (atas = maju) */ q.mx = mx; q.mz = mz; q.sprint = !!c.s; q.shoot = !!c.k; q.pass = !!c.p; q.attack = !!c.a; q.swap = !!c.w }
+        for (let t = 0; t < 2; t++) if (g.human[t]) { const c = ctl[S.two ? t : 0], q = g.ctrl[t], [mx, mz] = vec(c); q.mx = mx; q.mz = mz; q.sprint = !!c.s; q.shoot = !!c.k; q.pass = !!c.p; q.attack = !!c.a; q.swap = !!c.w }
         F.update(g, dt); FX.update(dt); syncUI()
         for (const bp of pad.querySelectorAll('.bp')) { const t = S.two ? +bp.dataset.p : 0, a = g.human[t] ? g.act[t] : null; bp.style.setProperty('--pw', a ? Math.min(1, a.pchg / F.PCH).toFixed(3) : 0) }
         for (const p of g.P) if (p.act === 'run' && Math.hypot(p.vx, p.vz) > 150 && Math.random() < dt * 7) FX.dust(p.x - p.fc * 6, 1, .6, p.z)
@@ -382,7 +340,7 @@
       if (!S.paused) {
         const sh = F.shooter(s)
         if (s.phase === 'aim' && s.human[sh]) {
-          const c = ctl[S.two ? sh : 0]; const [vx, vy] = vec(c); s.aim.x = clamp(s.aim.x + vx * 560 * dt, F.GX0 - 60, F.GX1 + 60); s.aim.y = clamp(s.aim.y - vy * 440 * dt, F.GBAR - 50, F.GGND)
+          const c = ctl[S.two ? sh : 0]; const [vx, vy] = vec(c); s.aim.x = clamp(s.aim.x + vx * 380 * dt, F.GX0 - 60, F.GX1 + 60); s.aim.y = clamp(s.aim.y - vy * 320 * dt, F.GBAR - 50, F.GGND)
           s.hold = !!c.k; if (S.wh && !c.k) { F.penShoot(s, s.aim.x, s.aim.y, Math.max(.3, s.pow), true); s.hold = false } S.wh = !!c.k
         } else S.wh = false
         F.penUpdate(s, dt); FX.update(dt); marksDom()
