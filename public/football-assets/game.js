@@ -571,7 +571,9 @@
     A.q = aimTarget(g, p, t, st, A.q, o)
     A.canShoot = canShoot; A.gx = gx
     if (canShoot) A.tz = st ? clamp(st[1] * 1.6, -1, 1) * (GW - 22) : sp.defTz
-    A.mode = canShoot && (sp.pen || !c.pass) ? 'shoot' : 'pass'
+    // tendangan bebas dekat gawang (bukan penalti): stik ke arah gawang = bidik tembakan; stik ke arah lain (> 60° dari gawang) atau tahan OPER = panah pindah ke rekan terdekat di arah itu
+    const gdx = gx - sp.x, gdz = -sp.z, away = !!(canShoot && !sp.pen && st && A.q && (st[0] * gdx + st[1] * gdz) / ((hyp(st[0], st[1]) || 1) * (hyp(gdx, gdz) || 1)) < .5)
+    A.mode = canShoot && (sp.pen || !(c.pass || away)) ? 'shoot' : 'pass'
     const tx = A.mode === 'shoot' ? gx : A.q ? A.q.x : sp.x + att(t) * 100, tz = A.mode === 'shoot' ? A.tz : A.q ? A.q.z : sp.z
     faceTo(p, tx, tz, dt)
   }
@@ -603,7 +605,7 @@
       g.recv = q ? { p: q, t: g.t } : null; if (q && g.human[team] && !q.gk) g.act[team] = q
     } else if (sp.kind === 'free') {
       const gx = -ownX(team), dg = hyp(gx - sp.x, sp.z)
-      const wantPass = !!(A && !sp.pen && dg < 540 && c.pass && !far && A.q)
+      const wantPass = !!(A && !sp.pen && dg < 540 && A.mode === 'pass' && A.q) // panah sedang diarahkan ke rekan: OPER = umpan pendek, TEMBAK = umpan jauh
       if (sp.pen || (dg < 540 && !wantPass)) {
         const acc = g.human[team] ? 1 : g.lv.acc, tz = A && A.tz !== undefined ? A.tz : (Math.random() < .5 ? -1 : 1) * rnd(25, GW - 28) + rnd(-1, 1) * (1 - acc) * 80
         const o = lobShot(p, b, gx, tz, clamp(dg / (sp.pen ? 600 : 520), .36, .95))
@@ -1111,7 +1113,7 @@
     if (g.phase === 'ready' && human && g.owner === p && p.kt < 0 && c.pass && !c.wp) { const mv = Math.abs(c.mx) + Math.abs(c.mz) > .2; kickoffPass(g, p, mv ? c.mx : 0, mv ? c.mz : 0) }
     if (live && g.phase !== 'ready') {
       const taker = g.phase === 'set' && g.sp && g.sp.taker === p
-      const frozen = human && !taker && ((g.phase === 'play' && g.owner && g.owner.gk && g.owner.team === p.team) || (g.phase === 'set' && g.sp && g.sp.team === p.team))
+      const frozen = human && !taker && ((g.phase === 'play' && g.owner && g.owner.gk && g.owner.team === p.team) || (g.phase === 'set' && g.sp && (g.sp.team === p.team || g.sp.kind === 'free')))
       if (frozen) { ix = iz = 0; p.chg = 0; p.pchg = 0 }
       else if (human && !taker) {
         ix = c.mx; iz = c.mz; spr = c.sprint
