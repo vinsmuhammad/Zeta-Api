@@ -39,6 +39,18 @@ button, .ov, .ov * { touch-action: manipulation }
 #tl { left: calc(8 * var(--u)) } #tr { right: calc(8 * var(--u)) }
 .ib { display: inline-grid; place-items: center; width: calc(34 * var(--u)); height: calc(34 * var(--u)); padding: 0; background: rgba(20, 20, 22, .9); border: 1px solid var(--line); border-radius: calc(9 * var(--u)); color: var(--text); cursor: pointer }
 .ib:hover { border-color: #6b6c72 } .ib .gi { width: calc(18 * var(--u)); height: calc(18 * var(--u)) }
+#bcam.on { border-color: #f2f2f5; background: rgba(60, 62, 70, .95) }
+#campanel { position: absolute; left: calc(8 * var(--u)); top: calc(46 * var(--u)); width: calc(150 * var(--u)); padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u)); background: rgba(16, 16, 18, .9); border: 1px solid var(--line); border-radius: calc(10 * var(--u)); pointer-events: auto; z-index: 5; touch-action: none; backdrop-filter: blur(4px); box-sizing: border-box }
+#campanel .ch { display: flex; align-items: center; justify-content: space-between; font-size: calc(11 * var(--u)); margin-bottom: calc(4 * var(--u)) }
+#campanel .ib.sm { width: calc(20 * var(--u)); height: calc(20 * var(--u)); font-size: calc(14 * var(--u)); line-height: 1; border-radius: calc(7 * var(--u)) }
+.cseg { display: grid; grid-template-columns: 1fr 1fr; gap: calc(3 * var(--u)); margin-bottom: calc(2 * var(--u)) }
+.cseg button, .cres { padding: calc(4 * var(--u)) calc(2 * var(--u)); background: var(--panel2); color: var(--mute); border: 1px solid var(--line); border-radius: calc(7 * var(--u)); font-weight: 600; font-size: calc(9 * var(--u)); cursor: pointer; white-space: nowrap }
+.cseg button.on { background: #f2f2f5; color: #101012; border-color: #f2f2f5 }
+.cs label { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: calc(9 * var(--u)); color: #c9cad0; margin-top: calc(3 * var(--u)); line-height: 1.2 }
+.cs output { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums }
+.cs input[type=range] { grid-column: 1 / -1; width: 100%; box-sizing: border-box; height: calc(13 * var(--u)); margin: 0; accent-color: #f2f2f5; touch-action: none }
+#campanel.flat .cs label { opacity: .35 }
+.cres { width: 100%; margin-top: calc(6 * var(--u)) }
 #toast { position: absolute; left: 50%; bottom: calc(92 * var(--u)); translate: -50% 0; padding: calc(6 * var(--u)) calc(14 * var(--u)); background: rgba(20, 20, 22, .92); border: 1px solid var(--line); border-radius: 99px; font-weight: 600 }
 
 /* ===== kontrol sentuh ===== */
@@ -55,8 +67,7 @@ button, .ov, .ov * { touch-action: manipulation }
 .bp.on { background: conic-gradient(rgba(90, 200, 255, .75) calc(var(--pw, 0) * 360deg), rgba(255, 255, 255, .3) 0) }
 .bk[data-p="0"] { right: calc(22 * var(--u)); bottom: calc(18 * var(--u)) } .bp[data-p="0"] { right: calc(116 * var(--u)); bottom: calc(22 * var(--u)) } .bs[data-p="0"] { right: calc(66 * var(--u)); bottom: calc(112 * var(--u)) }
 .bs[data-p="0"] { right: calc(36 * var(--u)); bottom: calc(112 * var(--u)) }
-.ba { background: conic-gradient(rgba(255, 150, 70, .85) calc(var(--pw, 0) * 360deg), rgba(255, 120, 90, .22) 0); border-color: rgba(255, 150, 120, .8) } .ba.on { background: conic-gradient(rgba(255, 150, 70, .85) calc(var(--pw, 0) * 360deg), rgba(255, 120, 90, .5) 0) }
-.bk { background: conic-gradient(rgba(240, 178, 50, .85) calc(var(--pw, 0) * 360deg), rgba(255, 255, 255, .11) 0) } .bk.on { background: conic-gradient(rgba(240, 178, 50, .85) calc(var(--pw, 0) * 360deg), rgba(255, 255, 255, .3) 0) }
+.ba { background: rgba(255, 120, 90, .22); border-color: rgba(255, 150, 120, .8) } .ba.on { background: rgba(255, 120, 90, .5) }
 .bw { background: rgba(90, 170, 255, .22); border-color: rgba(130, 190, 255, .85) } .bw.on { background: rgba(90, 170, 255, .5) }
 .ba[data-p="0"] { right: calc(108 * var(--u)); bottom: calc(98 * var(--u)) } .bw[data-p="0"] { right: calc(180 * var(--u)); bottom: calc(70 * var(--u)) }
 .pt { width: calc(62 * var(--u)); height: calc(26 * var(--u)); border-radius: 99px; font-size: calc(10 * var(--u)); background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .6) }
@@ -129,3 +140,11 @@ button, .ov, .ov * { touch-action: manipulation }
 @media (prefers-reduced-motion: reduce) { #sb b.pop { animation: none } }
 
 #tac button, #form button { padding-left: 4px; padding-right: 4px; font-size: 11.5px }
+
+/* ===== replay (gol & pelanggaran) ===== */
+#rskips { position: absolute; inset: 0; pointer-events: none; z-index: 5 }
+.rsk { position: absolute; bottom: calc(18 * var(--u)); right: calc(14 * var(--u)); pointer-events: auto; padding: calc(9 * var(--u)) calc(20 * var(--u)); border-radius: 99px; background: rgba(20, 20, 22, .82); border: 1px solid rgba(255, 255, 255, .45); color: #fff; font-weight: 600; font-size: calc(13 * var(--u)); cursor: pointer; touch-action: manipulation }
+#rskips.two #rskip0 { right: auto; left: calc(14 * var(--u)) }
+#rskips:not(.two) #rskip1 { display: none }
+.rsk.done { background: rgba(35, 165, 90, .88); border-color: #36e06a; cursor: default }
+.rp #who0, .rp #who1, .rp #toast { display: none !important }
