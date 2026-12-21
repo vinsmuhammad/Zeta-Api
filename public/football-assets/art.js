@@ -410,13 +410,35 @@ window.FbArt = (() => {
     if (p.gk) return { pat: 'solid', a: K.gk[0], b: K.gk[1], short: '#14161c', sock: K.gk[0], band: K.gk[1], trim: K.gk[1], glove: '#c6f432' }
     return K
   }
-  // anggota badan meruncing (lebar w0 di titik a, w1 di titik b) dengan garis tepi
-  function lmb(c, a, b, w0, w1, col, thin) {
+  // Gaya stickman 3D: semua bagian = kapsul / bola dengan bayangan halus (tanpa garis tepi tebal), jadi mulus & terlihat bervolume
+  function capPath(c, A, B, r0, r1) {
+    const dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy) || 1e-3
+    if (d <= Math.abs(r0 - r1) + .4) { const big = r0 >= r1 ? A : B; c.beginPath(); c.arc(big[0], big[1], Math.max(r0, r1), 0, TAU); return }
+    const phi = Math.atan2(dy, dx), k = Math.acos((r0 - r1) / d)
+    c.beginPath(); c.moveTo(A[0] + Math.cos(phi + k) * r0, A[1] + Math.sin(phi + k) * r0)
+    c.lineTo(B[0] + Math.cos(phi + k) * r1, B[1] + Math.sin(phi + k) * r1)
+    c.arc(B[0], B[1], r1, phi + k, phi - k, true)
+    c.lineTo(A[0] + Math.cos(phi - k) * r0, A[1] + Math.sin(phi - k) * r0)
+    c.arc(A[0], A[1], r0, phi - k, phi + k, true); c.closePath()
+  }
+  // kapsul meruncing dari titik 3D a ke b; pat(Q, c) menggambar motif di dalamnya (Q(u,v): u melintang 0..1, v sepanjang 0..1)
+  function cap(c, a, b, w0, w1, col, pat) {
     const A = pj(a[0], a[1], a[2]), B = pj(b[0], b[1], b[2]); if (!A || !B) return
-    const r0 = w0 * .5 * A[2], r1 = w1 * .5 * B[2], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L
-    const shape = () => { c.beginPath(); c.moveTo(A[0] + nx * r0, A[1] + ny * r0); c.lineTo(B[0] + nx * r1, B[1] + ny * r1); c.lineTo(B[0] - nx * r1, B[1] - ny * r1); c.lineTo(A[0] - nx * r0, A[1] - ny * r0); c.closePath(); c.moveTo(A[0] + r0, A[1]); c.arc(A[0], A[1], r0, 0, TAU); c.moveTo(B[0] + r1, B[1]); c.arc(B[0], B[1], r1, 0, TAU) }
-    if (!thin) { c.fillStyle = OL; c.strokeStyle = OL; c.lineWidth = 1.5 * (A[2] + B[2]) / 2 * 1.5; c.lineJoin = 'round'; shape(); c.fill(); c.stroke() }
-    c.fillStyle = col; shape(); c.fill()
+    const r0 = w0 * .5 * A[2], r1 = w1 * .5 * B[2], dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy) || 1e-3
+    let nx = -dy / d, ny = dx / d; if (nx + ny > 0) { nx = -nx; ny = -ny } // sisi terang = kiri-atas
+    capPath(c, A, B, r0, r1); c.fillStyle = col; c.fill()
+    if (pat) { c.save(); capPath(c, A, B, r0, r1); c.clip(); const ux = dx / d, uy = dy / d; pat((u, v) => { const rr = lerp(r0, r1, v) * 1.04, t = (u - .5) * 2; return [A[0] + dx * v + nx * -t * rr, A[1] + dy * v + ny * -t * rr] }, c); c.restore() }
+    const m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], rm = (r0 + r1) / 2
+    const gr = c.createLinearGradient(m[0] + nx * rm, m[1] + ny * rm, m[0] - nx * rm, m[1] - ny * rm)
+    gr.addColorStop(0, 'rgba(255,255,255,.36)'); gr.addColorStop(.32, 'rgba(255,255,255,.09)'); gr.addColorStop(.58, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(6,10,28,.5)')
+    capPath(c, A, B, r0, r1); c.fillStyle = gr; c.fill()
+    return { A, B, r0, r1 }
+  }
+  function sphere(c, P, R, col) { // bola berkilap: sorot cahaya kiri-atas, bayangan kanan-bawah
+    c.fillStyle = col; c.beginPath(); c.arc(P[0], P[1], R, 0, TAU); c.fill()
+    const g2 = c.createRadialGradient(P[0] - R * .38, P[1] - R * .42, R * .06, P[0], P[1], R)
+    g2.addColorStop(0, 'rgba(255,255,255,.62)'); g2.addColorStop(.3, 'rgba(255,255,255,.14)'); g2.addColorStop(.62, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(6,10,28,.55)')
+    c.fillStyle = g2; c.beginPath(); c.arc(P[0], P[1], R, 0, TAU); c.fill()
   }
   function drawStick(c, p, g, o) {
     const P0 = pj(p.x, 0, p.z); if (!P0) return
@@ -448,13 +470,12 @@ window.FbArt = (() => {
     }
     const hipY = 17 + bob, shY = hipY + 14.5, hdY = shY + 9.5, hipZ = lean * 5, shZ = hipZ + lean * 9
     const parts = [], add = (a, b2, f) => parts.push({ d: depth((a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2, (a[2] + b2[2]) / 2), f })
-    const K = kitOf(p, o.team), sd = seedOf(p), skin = SKIN2[sd % SKIN2.length], hairC = HAIRC[(sd * 3 + 1) % HAIRC.length], hairSt = p.ref ? 0 : (sd * 5 + 2) % 5
-    const shortC = K.short, sockC = K.sock, bootC = p.ref ? '#0b0d12' : (sd % 3 === 0 ? '#e9ecf2' : '#0b0d12')
+    const K = kitOf(p, o.team), glove = p.gk ? K.glove : '#f4f5f7', bootC = '#10131a'
     const toCx = C.px - p.x, toCz = C.pz - p.z, tcl = Math.hypot(toCx, toCz) || 1
     const fs0 = clamp(Fx * C.rx + Fz * C.rz, -1, 1)
     const fd = clamp((Fx * toCx + Fz * toCz) / tcl, -1, 1) // >0: menghadap kamera · <0: membelakangi kamera
     const mid3 = (a, b2, u) => [lerp(a[0], b2[0], u), lerp(a[1], b2[1], u), lerp(a[2], b2[2], u)]
-    // ---- kaki ----
+    // ---- kaki: paha (warna celana) + betis (warna kaos kaki, ada lis) + sepatu ----
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1; let a, kb, spread = line ? 2.1 : 2.7
       if (line) { a = 0; kb = 0 }
@@ -478,63 +499,44 @@ window.FbArt = (() => {
       const hipP = W3(side * spread, hipY, hipZ)
       const kneeP = W3(side * spread, hipY - Math.cos(a) * 9, hipZ + Math.sin(a) * 9)
       const kz = hipZ + Math.sin(a) * 9 + Math.sin(a - kb) * 9.4, ky = hipY - Math.cos(a) * 9 - Math.cos(a - kb) * 9.4
-      const ankP = W3(side * spread, Math.max(1.4, ky), kz), toeP = W3(side * spread, Math.max(1.1, ky - .4), kz + 5.2)
+      const ankP = W3(side * spread, Math.max(1.4, ky), kz), toeP = W3(side * spread, Math.max(1.1, ky - .4), kz + 5.4)
       add(hipP, ankP, () => {
-        const mid = mid3(hipP, kneeP, .64)
-        lmb(c, mid, kneeP, 4.1, 3.7, skin)                                   // paha bawah (kulit)
-        lmb(c, hipP, mid, 5.9, 5.3, shortC)                                  // celana pendek
-        lmb(c, kneeP, ankP, 3.9, 3.2, sockC)                                 // kaos kaki
-        if (K.band) lmb(c, mid3(kneeP, ankP, .16), mid3(kneeP, ankP, .34), 4.0, 3.9, K.band, true)
-        lmb(c, ankP, toeP, 4.0, 3.5, bootC)                                  // sepatu
-        const tp = pj(toeP[0], toeP[1], toeP[2]); if (tp && !p.ref && !p.gk) { c.fillStyle = K.a; c.beginPath(); c.arc(tp[0] - 1.1 * tp[2], tp[1] - .5 * tp[2], .9 * tp[2], 0, TAU); c.fill() }
+        cap(c, kneeP, ankP, 4.1, 3.3, K.sock)                                            // betis = kaos kaki
+        if (K.band) cap(c, mid3(kneeP, ankP, .1), mid3(kneeP, ankP, .3), 4.2, 4.0, K.band)
+        cap(c, hipP, kneeP, 5.6, 4.7, K.short)                                           // paha = celana
+        cap(c, ankP, toeP, 4.0, 3.5, bootC)                                              // sepatu
       })
     }
-    // ---- badan: kaos bermotif (tiap tim punya seragam sendiri), nomor di punggung, lambang di dada ----
-    const sL = W3(-5.7, shY - .6, shZ), sR = W3(5.7, shY - .6, shZ), hL = W3(-4.5, hipY + 3.2, hipZ), hR = W3(4.5, hipY + 3.2, hipZ), nk = W3(0, shY + 2.6, shZ + .4)
-    const hipC = W3(0, hipY, hipZ), shC = W3(0, shY, shZ)
+    // ---- badan: kapsul kaos bermotif (tiap tim beda), pinggul celana ----
+    const shC = W3(0, shY - .2, shZ), hipC = W3(0, hipY + 2.4, hipZ)
+    const pelL = W3(-2.9, hipY + 1.6, hipZ), pelR = W3(2.9, hipY + 1.6, hipZ)
     add(hipC, shC, () => {
-      const S1 = pj(sL[0], sL[1], sL[2]), S2 = pj(sR[0], sR[1], sR[2]), H1 = pj(hL[0], hL[1], hL[2]), H2 = pj(hR[0], hR[1], hR[2]), N = pj(nk[0], nk[1], nk[2])
-      if (!S1 || !S2 || !H1 || !H2) return
-      const Q = (u, v) => [lerp(lerp(S1[0], S2[0], u), lerp(H1[0], H2[0], u), v), lerp(lerp(S1[1], S2[1], u), lerp(H1[1], H2[1], u), v)]
-      const kk = (S1[2] + H1[2]) / 2
-      if (N) { c.fillStyle = skin; c.strokeStyle = OL; c.lineWidth = 1.2 * kk; c.beginPath(); c.arc(N[0], N[1], 2.2 * N[2], 0, TAU); c.fill(); c.stroke() }
-      const poly = (pts, fill) => { c.beginPath(); pts.forEach((q, j) => (j ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath(); c.fillStyle = fill; c.fill() }
-      const torso = () => { c.beginPath(); [Q(0, 0), Q(1, 0), Q(1, 1), Q(0, 1)].forEach((q, j) => (j ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath() }
-      c.lineJoin = 'round'; c.strokeStyle = OL; c.lineWidth = 2.6 * kk; torso(); c.stroke()
-      torso(); c.fillStyle = K.a; c.fill()
-      c.save(); torso(); c.clip()
+      cap(c, pelL, pelR, 7.4, 7.4, K.short)                                              // pinggul
       const n = K.n || 5
-      if (K.pat === 'vstripe') for (let j = 0; j < n; j += 2) poly([Q(j / n, 0), Q((j + 1) / n, 0), Q((j + 1) / n, 1), Q(j / n, 1)], K.b)
-      else if (K.pat === 'hoop') for (let j = 1; j < n; j += 2) poly([Q(0, j / n), Q(1, j / n), Q(1, (j + 1) / n), Q(0, (j + 1) / n)], K.b)
-      else if (K.pat === 'tiger') for (let j = -2; j < n + 1; j++) { const u = j / n * 1.1; poly([Q(u, 0), Q(u + .09, 0), Q(u + .09 - .55, 1), Q(u - .55 + .0, 1)], K.b) }
-      else if (K.pat === 'sash') poly([Q(-.1, -.05), Q(.38, -.05), Q(1.1, 1.05), Q(.62, 1.05)], K.b)
-      else if (K.pat === 'chevron') { for (const o2 of [.12, .5]) poly([Q(0, o2), Q(.5, o2 + .32), Q(1, o2), Q(1, o2 + .16), Q(.5, o2 + .48), Q(0, o2 + .16)], K.b) }
-      else if (K.pat === 'half') poly([Q(.5, -.05), Q(1.05, -.05), Q(1.05, 1.05), Q(.5, 1.05)], K.b)
-      else if (K.pat === 'ref') poly([Q(0, .72), Q(1, .72), Q(1, 1), Q(0, 1)], K.b)
-      c.fillStyle = 'rgba(255,255,255,.14)'; poly([Q(0, 0), Q(.34, 0), Q(.22, 1), Q(0, 1)], 'rgba(255,255,255,.14)') // sorot cahaya kiri
-      poly([Q(.72, 0), Q(1, 0), Q(1, 1), Q(.8, 1)], 'rgba(8,10,24,.2)')                                            // bayangan kanan
-      if (K.pat !== 'ref') poly([Q(0, .86), Q(1, .86), Q(1, 1), Q(0, 1)], 'rgba(8,10,24,.16)')
-      c.restore()
-      c.strokeStyle = 'rgba(8,10,24,.55)'; c.lineWidth = 1.1 * kk; torso(); c.stroke()
-      if (N) { c.strokeStyle = K.trim; c.lineWidth = 1.9 * kk; c.beginPath(); c.arc(N[0], N[1] + .6 * kk, 2.9 * N[2], .1 * Math.PI, .9 * Math.PI); c.stroke() } // kerah
-      // pinggang celana
-      poly([Q(.02, .93), Q(.98, .93), [H2[0] + 1.2 * kk, H2[1] + 3.6 * kk], [H1[0] - 1.2 * kk, H1[1] + 3.6 * kk]], shortC)
-      if (fd < -.12 && !p.ref) { // punggung: nomor
-        const q = Q(.5, .4); c.save(); c.font = font(9.6 * kk); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
-        c.strokeStyle = 'rgba(8,10,24,.85)'; c.lineWidth = 2.4 * kk; c.strokeText(String(p.num || 1), q[0], q[1]); c.fillStyle = p.gk ? K.trim : '#fff'; c.fillText(String(p.num || 1), q[0], q[1]); c.restore()
-      } else if (fd > .25 && !p.ref) { // dada: lambang tim
-        const q = Q(.76, .2); c.fillStyle = K.b === K.a ? K.trim : K.b; c.strokeStyle = OL; c.lineWidth = 1 * kk; c.beginPath(); c.arc(q[0], q[1], 1.7 * kk, 0, TAU); c.fill(); c.stroke()
-      } else if (fd > .25 && p.ref) { const q = Q(.26, .26); c.fillStyle = '#ffe14a'; c.fillRect(q[0] - 1.3 * kk, q[1] - 1.8 * kk, 2.6 * kk, 3.6 * kk) } // kantong kartu
+      cap(c, shC, hipC, 10.6, 8.6, K.a, (Q, c2) => {
+        const poly = (pts, fill) => { c2.beginPath(); pts.forEach((q, j) => (j ? c2.lineTo(q[0], q[1]) : c2.moveTo(q[0], q[1]))); c2.closePath(); c2.fillStyle = fill; c2.fill() }
+        const L = (u0, v0, u1, v1, u2, v2, u3, v3) => poly([Q(u0, v0), Q(u1, v1), Q(u2, v2), Q(u3, v3)], K.b)
+        if (K.pat === 'vstripe') for (let j = 0; j < n; j += 2) L(j / n, -.1, (j + 1) / n, -.1, (j + 1) / n, 1.1, j / n, 1.1)
+        else if (K.pat === 'hoop') for (let j = 1; j < n; j += 2) L(-.1, j / n, 1.1, j / n, 1.1, (j + 1) / n, -.1, (j + 1) / n)
+        else if (K.pat === 'tiger') for (let j = -2; j < n + 1; j++) { const u = j / n * 1.1; L(u, 0, u + .1, 0, u + .1 - .6, 1, u - .6, 1) }
+        else if (K.pat === 'sash') L(-.2, -.1, .42, -.1, 1.2, 1.1, .58, 1.1)
+        else if (K.pat === 'chevron') for (const o2 of [.1, .5]) poly([Q(-.1, o2), Q(.5, o2 + .3), Q(1.1, o2), Q(1.1, o2 + .17), Q(.5, o2 + .47), Q(-.1, o2 + .17)], K.b)
+        else if (K.pat === 'half') L(.5, -.1, 1.1, -.1, 1.1, 1.1, .5, 1.1)
+        else if (K.pat === 'ref') L(-.1, .7, 1.1, .7, 1.1, 1.1, -.1, 1.1)
+        if (fd < -.12 && !p.ref && !p.gk) { const q = Q(.5, .42); c2.font = font(Math.max(6, Math.hypot(Q(1, .4)[0] - Q(0, .4)[0], Q(1, .4)[1] - Q(0, .4)[1]) * .6)); c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillStyle = 'rgba(255,255,255,.92)'; c2.fillText(String(p.num || 1), q[0], q[1]) }
+      })
+      // kerah halus
+      const Sn = pj(shC[0], shC[1] + 3.6, shC[2]); if (Sn && K.trim) { c.strokeStyle = K.trim; c.globalAlpha = .75; c.lineWidth = 1.6 * Sn[2]; c.lineCap = 'round'; c.beginPath(); c.arc(Sn[0], Sn[1] + .4 * Sn[2], 3.2 * Sn[2], .15 * Math.PI, .85 * Math.PI); c.stroke(); c.globalAlpha = 1 }
     })
-    // ---- lengan: lengan baju pendek (warna kaos), lengan bawah kulit, sarung tangan kiper ----
+    // ---- lengan: kapsul warna kaos, tangan = bola putih (sarung tangan lime untuk kiper) ----
     for (let i = 0; i < 2; i++) {
-      const side = i ? 1 : -1, shP = W3(side * 5.4, shY - 1.2, shZ)
+      const side = i ? 1 : -1, shP = W3(side * 5.2, shY - 1.2, shZ)
       let eL, hL
       const fwd = (ang, len) => [side * 1.4, shY - 1.2 - Math.cos(ang) * len, shZ + Math.sin(ang) * len]
       if (line) { eL = [side * 6.2, shY - 7.7, shZ]; hL = [side * 6.4, shY - 13.2, shZ] }
-      else if (armsUp) { const ang = 2.7 + Math.sin(tick * 10 + i) * .2 * (p.cel > 0 ? 1 : 0); eL = [side * (5.4 + Math.sin(ang) * 6.6), shY - 1.2 - Math.cos(ang) * 6.6, shZ]; hL = [side * (5.4 + Math.sin(ang) * 12.5), shY - 1.2 - Math.cos(ang) * 12.5, shZ] }
+      else if (armsUp) { const ang = 2.7 + Math.sin(tick * 10 + i) * .2 * (p.cel > 0 ? 1 : 0); eL = [side * (5.2 + Math.sin(ang) * 6.6), shY - 1.2 - Math.cos(ang) * 6.6, shZ]; hL = [side * (5.2 + Math.sin(ang) * 12.5), shY - 1.2 - Math.cos(ang) * 12.5, shZ] }
       else if (hold) { const ang = .95 + i * .1; eL = fwd(ang, 6.6); hL = fwd(ang * .9, 12.5) }
-      else if (ready) { const ang = .95 + Math.sin(tick * 3 + i) * .08; eL = [side * (5.4 + Math.sin(ang) * 6.6), shY - 1.2 - Math.cos(ang) * 6.6, shZ + 1]; hL = [side * (5.4 + Math.sin(ang) * 12.5), shY - 1.2 - Math.cos(ang) * 12.5, shZ + 2.5] }
+      else if (ready) { const ang = .95 + Math.sin(tick * 3 + i) * .08; eL = [side * (5.2 + Math.sin(ang) * 6.6), shY - 1.2 - Math.cos(ang) * 6.6, shZ + 1]; hL = [side * (5.2 + Math.sin(ang) * 12.5), shY - 1.2 - Math.cos(ang) * 12.5, shZ + 2.5] }
       else {
         let ang
         if (p.kt >= 0 && i === 1) ang = .9
@@ -546,48 +548,23 @@ window.FbArt = (() => {
       }
       const eP = W3(eL[0], eL[1], eL[2]), hP = W3(hL[0], hL[1], hL[2])
       add(shP, hP, () => {
-        const sl = mid3(shP, eP, .62)
-        lmb(c, sl, eP, 3.0, 2.8, skin); lmb(c, eP, hP, 2.8, 2.5, skin)       // lengan kulit
-        lmb(c, shP, sl, 4.6, 4.2, K.a)                                       // lengan baju
-        if (K.pat === 'hoop' || K.pat === 'vstripe') lmb(c, mid3(shP, sl, .78), sl, 4.3, 4.2, K.b, true)
-        else lmb(c, mid3(shP, sl, .8), sl, 4.3, 4.2, K.trim, true)           // lis ujung lengan
-        const q = pj(hP[0], hP[1], hP[2]); if (q) { c.fillStyle = p.gk ? K.glove : skin; c.strokeStyle = OL; c.lineWidth = 1.1 * q[2]; c.beginPath(); c.arc(q[0], q[1], (p.gk ? 3.3 : 2.1) * q[2], 0, TAU); c.fill(); c.stroke() }
+        cap(c, shP, eP, 3.7, 3.2, K.a); cap(c, eP, hP, 3.2, 2.7, K.a)
+        const q = pj(hP[0], hP[1], hP[2]); if (q) sphere(c, q, (p.gk ? 3.5 : 2.5) * q[2], glove)
       })
     }
-    // ---- kepala: kulit, rambut bergaya-gaya, wajah (mata & telinga muncul sesuai arah hadap) ----
+    // ---- kepala: bola berkilap warna tim; mata hanya tampak saat wajah menghadap kamera ----
     const hc = W3(0, hdY, shZ + lean * 3 + 1.2)
     parts.push({ d: depth(hc[0], hc[1], hc[2]) - 3, f: () => {
       const H = pj(hc[0], hc[1], hc[2]); if (!H) return
-      const R = 7.3 * H[2], HB = pj(hc[0] - Fx * 6, hc[1], hc[2] - Fz * 6)
-      const fr = clamp(fd, 0, 1), bk = clamp(-fd, 0, 1)
-      c.lineJoin = 'round'
-      c.fillStyle = skin; c.beginPath(); c.arc(H[0], H[1], R, 0, TAU); c.fill()
-      // rambut = lingkaran yang digeser ke atas / belakang kepala, dipotong bentuk kepala
-      if (hairSt !== 4) {
-        c.save(); c.beginPath(); c.arc(H[0], H[1], R, 0, TAU); c.clip()
-        const bx = HB ? (HB[0] - H[0]) * .55 * (1 - fr) * (1 - bk) : 0, by = HB ? (HB[1] - H[1]) * .55 * (1 - fr) * (1 - bk) : 0
-        const up = -R * ((hairSt === 1 ? .35 : .45) + .72 * fr), rad = R * (1 + .05 * bk + (hairSt === 2 ? .12 : 0))
-        c.fillStyle = hairC; c.beginPath(); c.arc(H[0] + bx, H[1] + by + up, rad, 0, TAU); c.fill()
-        if (hairSt === 3) { c.fillStyle = K.a; c.fillRect(H[0] - R, H[1] - R * .62, R * 2, R * .22) } // ikat kepala warna tim
-        c.restore()
-      }
-      const g2 = c.createRadialGradient(H[0] - R * .35, H[1] - R * .4, R * .1, H[0], H[1], R)
-      g2.addColorStop(0, 'rgba(255,255,255,.26)'); g2.addColorStop(.5, 'rgba(255,255,255,0)'); g2.addColorStop(1, 'rgba(10,12,30,.3)')
-      c.fillStyle = g2; c.beginPath(); c.arc(H[0], H[1], R, 0, TAU); c.fill()
-      c.strokeStyle = OL; c.lineWidth = Math.max(1, R * .17); c.beginPath(); c.arc(H[0], H[1], R, 0, TAU); c.stroke()
-      // telinga & mata: titik 3D di permukaan kepala, tampil hanya bila lebih dekat ke kamera daripada pusat kepala
-      for (const sx of [-1, 1]) {
-        const e = W3(sx * 7.3, hdY - .3, shZ + lean * 3 + 1.2 - .4), E = pj(e[0], e[1], e[2]); if (!E || E[3] > H[3] - .8) continue
-        c.fillStyle = skin; c.strokeStyle = OL; c.lineWidth = Math.max(.8, R * .13); c.beginPath(); c.arc(E[0], E[1], 1.7 * E[2], 0, TAU); c.fill(); c.stroke()
-      }
+      const R = 7.4 * H[2]
+      sphere(c, H, R, p.ref ? '#d4f03c' : p.gk ? K.a : K.a === '#facc15' || K.a === '#f59e0b' ? K.a : K.a)
       for (const sx of [-2.8, 2.8]) {
         const e = W3(sx, hdY + .5, shZ + lean * 3 + 1.2 + 6.3), E = pj(e[0], e[1], e[2]); if (!E) continue
         if (E[3] > H[3] - 1.4) continue
         const fa = clamp((H[3] - E[3] - 1.4) / 3.2, .3, 1)
-        c.globalAlpha = fa; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(E[0], E[1], 1.75 * E[2], 1.95 * E[2], 0, 0, TAU); c.fill()
-        c.fillStyle = '#10131a'; c.beginPath(); c.arc(E[0] + fs0 * .5 * E[2], E[1] + .15 * E[2], 1.0 * E[2], 0, TAU); c.fill(); c.globalAlpha = 1
+        c.globalAlpha = fa; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(E[0], E[1], 1.8 * E[2], 2.0 * E[2], 0, 0, TAU); c.fill()
+        c.fillStyle = '#10131a'; c.beginPath(); c.arc(E[0] + fs0 * .5 * E[2], E[1] + .15 * E[2], 1.05 * E[2], 0, TAU); c.fill(); c.globalAlpha = 1
       }
-      if (fr > .35) { c.strokeStyle = 'rgba(40,16,10,.7)'; c.lineWidth = Math.max(.8, R * .09); c.globalAlpha = clamp((fr - .35) * 2, 0, 1); c.beginPath(); c.arc(H[0] + fs0 * R * .25, H[1] + R * .5, R * .26, .2 * Math.PI, .8 * Math.PI); c.stroke(); c.globalAlpha = 1 }
       if (p.act === 'down') { c.strokeStyle = '#ffe27a'; c.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const a = tick * 6 + i * 2.1; c.beginPath(); c.arc(H[0] + Math.cos(a) * 9 * H[2], H[1] - 9 * H[2] + Math.sin(a) * 2.5 * H[2], 1.5 * H[2], 0, TAU); c.stroke() } }
     } })
     // bola yang sedang dekat pemain ini disisipkan di antara bagian tubuh (di antara kaki / depan badan), supaya tidak tampak tembus
