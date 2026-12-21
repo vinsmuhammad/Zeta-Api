@@ -468,7 +468,7 @@ window.FbArt = (() => {
       if (tilt) { const h = ox * ux + oz * uz, nh = h * cT + oy * sT, ny = oy * cT - h * sT; ox += (nh - h) * ux; oz += (nh - h) * uz; oy = ny }
       return [p.x + ox, Math.max(.7, oy + lift), p.z + oz]
     }
-    const hipY = 17 + bob, shY = hipY + 14.5, hdY = shY + 9.5, hipZ = lean * 5, shZ = hipZ + lean * 9
+    const hipY = 17 + bob, shY = hipY + 14.5, hdY = shY + 9.2, hipZ = lean * 5, shZ = hipZ + lean * 9
     const parts = [], add = (a, b2, f) => parts.push({ d: depth((a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2, (a[2] + b2[2]) / 2), f })
     const K = kitOf(p, o.team), glove = p.gk ? K.glove : '#f4f5f7', bootC = '#10131a'
     const toCx = C.px - p.x, toCz = C.pz - p.z, tcl = Math.hypot(toCx, toCz) || 1
@@ -501,19 +501,20 @@ window.FbArt = (() => {
       const kz = hipZ + Math.sin(a) * 9 + Math.sin(a - kb) * 9.4, ky = hipY - Math.cos(a) * 9 - Math.cos(a - kb) * 9.4
       const ankP = W3(side * spread, Math.max(1.4, ky), kz), toeP = W3(side * spread, Math.max(1.1, ky - .4), kz + 5.4)
       add(hipP, ankP, () => {
-        cap(c, kneeP, ankP, 4.1, 3.3, K.sock)                                            // betis = kaos kaki
-        if (K.band) cap(c, mid3(kneeP, ankP, .1), mid3(kneeP, ankP, .3), 4.2, 4.0, K.band)
-        cap(c, hipP, kneeP, 5.6, 4.7, K.short)                                           // paha = celana
-        cap(c, ankP, toeP, 4.0, 3.5, bootC)                                              // sepatu
+        cap(c, hipP, kneeP, 2.9, 2.6, '#0c0e13'); cap(c, kneeP, ankP, 2.7, 2.4, '#0c0e13')   // kaki stickman hitam tipis
+        cap(c, mid3(kneeP, ankP, .42), ankP, 3.5, 3.0, K.sock)                                   // kaos kaki berwarna
+        if (K.band) cap(c, mid3(kneeP, ankP, .4), mid3(kneeP, ankP, .55), 3.7, 3.6, K.band)
+        cap(c, hipP, mid3(hipP, kneeP, .62), 5.4, 4.8, K.short)                                  // celana pendek kecil
+        cap(c, ankP, toeP, 3.6, 3.2, '#eceff5')                                              // sepatu putih kecil
       })
     }
     // ---- badan: kapsul kaos bermotif (tiap tim beda), pinggul celana ----
     const shC = W3(0, shY - .2, shZ), hipC = W3(0, hipY + 2.4, hipZ)
     const pelL = W3(-2.9, hipY + 1.6, hipZ), pelR = W3(2.9, hipY + 1.6, hipZ)
     add(hipC, shC, () => {
-      cap(c, pelL, pelR, 7.4, 7.4, K.short)                                              // pinggul
+      cap(c, pelL, pelR, 6.4, 6.4, K.short)                                              // pinggul
       const n = K.n || 5
-      cap(c, shC, hipC, 10.6, 8.6, K.a, (Q, c2) => {
+      cap(c, shC, hipC, 8.6, 7.2, K.a, (Q, c2) => {
         const poly = (pts, fill) => { c2.beginPath(); pts.forEach((q, j) => (j ? c2.lineTo(q[0], q[1]) : c2.moveTo(q[0], q[1]))); c2.closePath(); c2.fillStyle = fill; c2.fill() }
         const L = (u0, v0, u1, v1, u2, v2, u3, v3) => poly([Q(u0, v0), Q(u1, v1), Q(u2, v2), Q(u3, v3)], K.b)
         if (K.pat === 'vstripe') for (let j = 0; j < n; j += 2) L(j / n, -.1, (j + 1) / n, -.1, (j + 1) / n, 1.1, j / n, 1.1)
@@ -548,24 +549,27 @@ window.FbArt = (() => {
       }
       const eP = W3(eL[0], eL[1], eL[2]), hP = W3(hL[0], hL[1], hL[2])
       add(shP, hP, () => {
-        cap(c, shP, eP, 3.7, 3.2, K.a); cap(c, eP, hP, 3.2, 2.7, K.a)
-        const q = pj(hP[0], hP[1], hP[2]); if (q) sphere(c, q, (p.gk ? 3.5 : 2.5) * q[2], glove)
+        cap(c, shP, eP, 2.5, 2.3, '#0c0e13'); cap(c, eP, hP, 2.3, 2.1, '#0c0e13')           // lengan stickman hitam tipis
+        cap(c, shP, mid3(shP, eP, .42), 3.7, 3.3, K.a)                                         // lengan baju pendek
+        const q = pj(hP[0], hP[1], hP[2]); if (q) sphere(c, q, (p.gk ? 3.4 : 2.1) * q[2], p.gk ? glove : '#0c0e13')
       })
     }
-    // ---- kepala: bola berkilap warna tim; mata hanya tampak saat wajah menghadap kamera ----
+    // ---- kepala: bola hitam besar berkilap; mata putih besar bernyawa muncul saat wajah menghadap kamera ----
     const hc = W3(0, hdY, shZ + lean * 3 + 1.2)
     parts.push({ d: depth(hc[0], hc[1], hc[2]) - 3, f: () => {
       const H = pj(hc[0], hc[1], hc[2]); if (!H) return
-      const R = 7.4 * H[2]
-      sphere(c, H, R, p.ref ? '#d4f03c' : p.gk ? K.a : K.a === '#facc15' || K.a === '#f59e0b' ? K.a : K.a)
-      for (const sx of [-2.8, 2.8]) {
-        const e = W3(sx, hdY + .5, shZ + lean * 3 + 1.2 + 6.3), E = pj(e[0], e[1], e[2]); if (!E) continue
-        if (E[3] > H[3] - 1.4) continue
-        const fa = clamp((H[3] - E[3] - 1.4) / 3.2, .3, 1)
-        c.globalAlpha = fa; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(E[0], E[1], 1.8 * E[2], 2.0 * E[2], 0, 0, TAU); c.fill()
-        c.fillStyle = '#10131a'; c.beginPath(); c.arc(E[0] + fs0 * .5 * E[2], E[1] + .15 * E[2], 1.05 * E[2], 0, TAU); c.fill(); c.globalAlpha = 1
+      const R = 9.4 * H[2]
+      sphere(c, H, R, '#0b0d12')
+      c.fillStyle = 'rgba(255,255,255,.13)'; c.beginPath(); c.ellipse(H[0] - R * .34, H[1] - R * .46, R * .34, R * .19, -.55, 0, TAU); c.fill() // kilau
+      for (const sx of [-3.7, 3.7]) {
+        const e = W3(sx, hdY + .9, shZ + lean * 3 + 1.2 + 8.3), E = pj(e[0], e[1], e[2]); if (!E) continue
+        if (E[3] > H[3] - 1.2) continue
+        const fa = clamp((H[3] - E[3] - 1.2) / 3.6, .25, 1), k = E[2]
+        c.globalAlpha = fa; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(E[0], E[1], 3.1 * k, 3.7 * k, 0, 0, TAU); c.fill()
+        c.fillStyle = '#0b0d12'; c.beginPath(); c.arc(E[0] + fs0 * 1.0 * k, E[1] + .5 * k, 1.75 * k, 0, TAU); c.fill()
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(E[0] + fs0 * 1.0 * k - .6 * k, E[1] - .1 * k, .55 * k, 0, TAU); c.fill(); c.globalAlpha = 1
       }
-      if (p.act === 'down') { c.strokeStyle = '#ffe27a'; c.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const a = tick * 6 + i * 2.1; c.beginPath(); c.arc(H[0] + Math.cos(a) * 9 * H[2], H[1] - 9 * H[2] + Math.sin(a) * 2.5 * H[2], 1.5 * H[2], 0, TAU); c.stroke() } }
+      if (p.act === 'down') { c.strokeStyle = '#ffe27a'; c.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const a = tick * 6 + i * 2.1; c.beginPath(); c.arc(H[0] + Math.cos(a) * 11 * H[2], H[1] - 12 * H[2] + Math.sin(a) * 2.5 * H[2], 1.5 * H[2], 0, TAU); c.stroke() } }
     } })
     // bola yang sedang dekat pemain ini disisipkan di antara bagian tubuh (di antara kaki / depan badan), supaya tidak tampak tembus
     if (o.ball) parts.push({ d: depth(o.ball.x, o.ball.y, o.ball.z) - 1.5, f: () => ball3(c, o.ball.x, o.ball.y, o.ball.z, 8, o.ang) })
