@@ -1250,7 +1250,7 @@
     if (o) {
       // dribel: bola mengikuti kaki
       if (o.gk) { b.x += (o.x + o.dx * 10 - b.x) * Math.min(1, 20 * dt); b.z += (o.z + o.dz * 10 - b.z) * Math.min(1, 20 * dt); b.y = 26; b.vx = b.vz = 0; b.sp = 0; return }
-      const sp = hyp(o.vx, o.vz), k = 13 + Math.min(11, sp * .045) + (o.kt >= 0 ? 6 : 0)
+      const sp = hyp(o.vx, o.vz), k = 15 + Math.min(11, sp * .045) + (o.kt >= 0 ? 6 : 0)
       const wob = Math.sin(o.ph * 1.4) * Math.min(5, sp * .03)
       const tx = o.x + o.dx * (k + wob), tz = o.z + o.dz * (k + wob), e = Math.min(1, 24 * dt)
       b.x += (tx - b.x) * e; b.z += (tz - b.z) * e; b.vx = o.vx; b.vz = o.vz; b.vy = 0; b.y = BR + Math.max(0, Math.sin(o.ph * 1.4 + 1.2)) * Math.min(5, sp * .03)
