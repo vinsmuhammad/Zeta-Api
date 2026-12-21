@@ -72,7 +72,8 @@
       kind: 'match', teams: o.teams, human: o.human || [false, false], lv: LV[o.level] || LV.sedang, T: o.secs || 90, on: o.on || (() => {}), t: 0, acc: 0, ts: 1,
       phase: o.intro === false ? 'ready' : 'intro', pt: 0, clock: 0, half: 0, score: [0, 0], scorers: [[], []], last: null, lastTeam: 0, owner: null, recv: null, sp: null,
       ball: { x: 0, y: BR, z: 0, vx: 0, vy: 0, vz: 0, roll: 0, rd: 0, sp: 0 }, P: [], field: [[], []], gk: [], act: [null, null], chaser: [null, null],
-      ctrl: [ctl(), ctl()], autoSw: [true, true], offQ: [], cards: [[0, 0], [0, 0]], cardFx: null, rolesT: 0, switchT: 0, tkT: 0, excite: 0, sfxCd: {}, first: o.first === 1 ? 1 : 0, ev: [], rip: [0, 0], lastScorer: 0, stallT: 0, side: 0
+      ctrl: [ctl(), ctl()], autoSw: [true, true], offQ: [], cards: [[0, 0], [0, 0]], cardFx: null, rolesT: 0, switchT: 0, tkT: 0, excite: 0, sfxCd: {}, first: o.first === 1 ? 1 : 0, ev: [], rip: [0, 0], lastScorer: 0, stallT: 0, side: 0,
+      ref: mkRef(), rpOn: !!o.replay, rec: [], recA: 0, rq: null, rp: null, gone: []
     }
     for (let t = 0; t < 2; t++) {
       const f = Array.from({ length: NF }, (_, k) => mkPlayer(t, k, false, form[t])), k = mkPlayer(t, GKK, true)
@@ -106,20 +107,164 @@
       }
       const sts = f.filter((q) => q.role === 'ST')
       if (kick && sts[0]) {
-        sts[0].x = -s * 24; sts[0].z = 0
-        // dua rekan berdiri di kiri-kanan pengambil kickoff, tepat di depan sasaran operan (seperti 4-3-3 sungguhan: sayap mengapit striker)
-        const ps = f.filter((q) => q !== sts[0] && q.ln !== 'D').sort((a, b) => b.home.u - a.home.u).slice(0, 2)
-        const z1 = Math.sign(ps[0] ? ps[0].home.v : -1) || -1
-        ps.forEach((q, i) => { q.x = -s * 10; q.z = (i ? -z1 : z1) * 150 })
-        g.ko.partners = ps; g.ko.taker = sts[0]
+        // kickoff sungguhan (seperti foto referensi): bola diam di titik tengah, pengambil & satu rekan berdiri berdampingan tepat di sisi bola
+        // (di separuh lapangan sendiri), satu rekan lagi sedikit di belakang; pemain lain tetap di posisi formasi di separuh lapangan sendiri
+        const tk = sts[0]
+        tk.x = -s * 11; tk.z = -7
+        const ps = f.filter((q) => q !== tk && q.ln !== 'D').sort((a, b) => b.home.u - a.home.u).slice(0, 2)
+        if (ps[0]) { ps[0].x = -s * 10; ps[0].z = 21 }
+        if (ps[1]) { ps[1].x = -s * 78; ps[1].z = -92 }
+        g.ko.partners = ps; g.ko.taker = tk
       }
       k.x = ownX(t) + s * 38; k.z = 0
       for (const p of g.P) if (p.team === t) { p.vx = p.vz = 0; p.act = 'run'; p.t = 0; p.kt = -1; p.kick = null; p.chg = 0; p.cd = 0; p.noPick = 0; p.cel = 0; p.dive = null; p.dx = s; p.dz = 0; p.fc = s; p.ai.t = 0; p.spr = false }
       g.act[t] = f.find((q) => q.role === 'ST') || f[f.length - 1]; g.chaser[t] = g.act[t]
     }
     g.owner = g.field[team].find((q) => q.role === 'ST') || g.field[team][g.field[team].length - 1]
-    g.ball.x = g.owner.x + att(team) * 13
+    g.ball.x = 0; g.ball.z = 0
+    kickoffRef(g)
     if (!quiet) emit(g, 'ready', { team })
+  }
+
+  // ======================================================= WASIT =======================================================
+  // wasit hanya hiasan (tidak ikut bermain, tidak masuk g.P): berdiri di dekat lingkaran tengah saat kickoff, lalu mengikuti bola di sisi lapangan
+  const mkRef = () => ({ ref: true, team: -1, k: 0, gk: false, role: 'REF', num: 0, x: 40, z: -(CIRC + 50), vx: 0, vz: 0, dx: 0, dz: 1, fc: 1, st: 1, act: 'run', t: 0, ph: 0, kt: -1, kick: null, cel: 0, chg: 0, pchg: 0, dive: null })
+  function kickoffRef(g) { const r = g.ref; if (!r) return; r.x = 40; r.z = -(CIRC + 50); r.vx = r.vz = 0; r.dx = 0; r.dz = 1; r.fc = 1 }
+  function updRef(g, dt) {
+    const r = g.ref; if (!r) return
+    const b = g.ball; let tx, tz
+    if (g.phase === 'ready' || g.phase === 'intro' || g.phase === 'half' || g.phase === 'end') { tx = 40; tz = -(CIRC + 50) }
+    else if (g.phase === 'set' && g.sp) {
+      const sp = g.sp, n = hyp(sp.x, sp.z) || 1
+      tx = sp.x - (sp.x / n) * 95; tz = sp.z - (sp.z / n) * 95 + (sp.z >= 0 ? -30 : 30)
+    } else { tx = b.x * .88; tz = b.z >= 0 ? b.z - 175 : b.z + 175 }
+    tx = clamp(tx, -PX + 90, PX - 90); tz = clamp(tz, -PZ + 60, PZ - 60)
+    const dx = tx - r.x, dz = tz - r.z, d = hyp(dx, dz), sp = Math.min(165, d * 2.4), k = Math.min(1, 6 * dt)
+    r.vx += ((d > 4 ? dx / d : 0) * sp - r.vx) * k; r.vz += ((d > 4 ? dz / d : 0) * sp - r.vz) * k
+    r.x += r.vx * dt; r.z += r.vz * dt; r.ph += hyp(r.vx, r.vz) * dt * .085
+    const lx = b.x - r.x, lz = b.z - r.z, ln = hyp(lx, lz) || 1, k2 = Math.min(1, 5 * dt)
+    r.dx += (lx / ln - r.dx) * k2; r.dz += (lz / ln - r.dz) * k2; const nn = hyp(r.dx, r.dz) || 1; r.dx /= nn; r.dz /= nn
+    if (Math.abs(lx) > 14) r.fc = Math.sign(lx)
+  }
+
+  // ======================================================= REPLAY (seperti FIFA) =======================================================
+  // Mesin merekam keadaan tiap 1/30 detik. Setiap GOL dan setiap PELANGGARAN (selain offside) permainan berhenti dan diputar ulang:
+  // potongan 1 = kamera siaran mengikuti bola, potongan 2 = gerak lambat dari sudut lain. Setiap pemain manusia bisa menekan LEWATI;
+  // replay berhenti lebih awal hanya bila semua pemain manusia sudah memilih lewati (lawan komputer otomatis setuju).
+  const REC_DT = 1 / 30, REC_KEEP = 12
+  function snapP(p, id) {
+    const k = p.kick
+    return { id, team: p.team, k: p.k, gk: !!p.gk, ref: !!p.ref, role: p.role, num: p.num, x: p.x, z: p.z, vx: p.vx, vz: p.vz, dx: p.dx, dz: p.dz, fc: p.fc, act: p.act, t: p.t, ph: p.ph, kt: p.kt, kk: k ? k.kind : null, kdx: k && k.dx || 0, kdz: k && k.dz || 0, cel: p.cel, dd: p.dive ? p.dive.dir : 0, dh: p.dive && p.dive.h ? 1 : 0 }
+  }
+  function snap(g) {
+    const ps = [], b = g.ball
+    for (const p of g.P) ps.push(snapP(p, p.team * 100 + (p.gk ? 99 : p.k)))
+    for (const p of g.gone) if (g.t - p.goneT < 1.4) ps.push(snapP(p, p.team * 100 + p.k)) // pemain yang baru kena kartu merah tetap terlihat di rekaman
+    if (g.ref) ps.push(snapP(g.ref, 999))
+    return { t: g.t, ph: g.phase, ps, b: [b.x, b.y, b.z, b.roll, b.rd, b.sp], rip: [g.rip[0], g.rip[1]], ex: g.excite }
+  }
+  function record(g, dt) {
+    if (!g.rpOn || g.phase === 'intro' || g.phase === 'replay' || g.phase === 'end' || g.phase === 'half') return
+    g.recA += dt
+    if (g.recA < REC_DT) return
+    g.recA -= REC_DT; if (g.recA > REC_DT) g.recA = 0
+    g.rec.push(snap(g))
+    while (g.rec.length && g.t - g.rec[0].t > REC_KEEP) g.rec.shift()
+  }
+  // ambil potongan rekaman: dari 'pre' detik sebelum kejadian sampai 'post' detik sesudahnya; mulai dari awal fase permainan terakhir (tidak melewati restart)
+  function buildClip(g, tev, pre, post) {
+    const fr = g.rec; if (fr.length < 6) return null
+    let iEv = -1; for (let i = 0; i < fr.length; i++) if (fr[i].t < tev - 1e-6) iEv = i // bingkai terakhir SEBELUM kejadian
+    if (iEv < 0) return null
+    let i0 = iEv; while (i0 > 0 && fr[i0 - 1].ph === 'play' && fr[iEv].t - fr[i0 - 1].t <= pre) i0--
+    let i1 = iEv; while (i1 + 1 < fr.length && fr[i1 + 1].t <= tev + post) i1++
+    const out = fr.slice(i0, i1 + 1), evT = fr[iEv].t
+    if (out.length < 5) return null
+    return { fr: out, t0: out[0].t, D: out[out.length - 1].t - out[0].t, ev: evT - out[0].t }
+  }
+  function queueReplay(g, kind, info) {
+    if (!g.rpOn || g.rp) return
+    g.rq = Object.assign({ kind, t0: g.t }, info)
+  }
+  function startReplay(g) {
+    const q = g.rq; g.rq = null
+    if (!q || !g.rpOn || g.phase === 'end') return false
+    const goal = q.kind === 'goal'
+    const clip = buildClip(g, q.t0, goal ? 5.4 : 3.8, goal ? 1.5 : .62)
+    if (!clip) return false
+    const D = clip.D, tail = Math.min(D, goal ? 2.5 : 1.7)
+    const segs = [{ a: 0, b: D, sp: goal ? 1.1 : 1, cam: 'tv' }, { a: Math.max(0, D - tail), b: D, sp: .36, cam: goal ? 'goal' : 'foul' }]
+    // setelah peluit pelanggaran mesin langsung memindahkan bola & pemain ke posisi tendangan bebas (lompatan posisi).
+    // Supaya replay mulus: bingkai sesudah kejadian memakai posisi bingkai kejadian yang diperpanjang dengan kecepatannya, bola dikunci di tempat.
+    if (!goal) {
+      const evf = clip.fr.filter((f) => f.t - clip.t0 <= clip.ev + 1e-6).pop()
+      if (evf) {
+        const em = {}; for (const e of evf.ps) em[e.id] = e
+        for (const f of clip.fr) {
+          if (f.t - clip.t0 <= clip.ev + 1e-6) continue
+          const dt = f.t - evf.t, tau = (1 - Math.exp(-3 * dt)) / 3, dec = Math.exp(-3 * dt)
+          for (const a of f.ps) { const e = em[a.id]; if (!e) continue; a.x = e.x + e.vx * tau; a.z = e.z + e.vz * tau; a.vx = e.vx * dec; a.vz = e.vz * dec }
+          f.b = evf.b.slice(); f.b[5] = 0
+        }
+      }
+    }
+    g.rp = { kind: q.kind, info: q, fr: clip.fr, t0: clip.t0, D, ev: clip.ev, segs, si: 0, tp: 0, el: 0, sel: 0, i: 0, skip: [!g.human[0], !g.human[1]], ending: 0, prev: g.phase, px: {}, view: null }
+    g.phase = 'replay'; g.ts = 1; g.owner = null
+    for (const p of g.P) { p.chg = 0; p.pchg = 0 }
+    rpView(g.rp, g)
+    emit(g, 'replay', { kind: q.kind, info: q })
+    return true
+  }
+  // semua pemain manusia sudah memilih lewati? (komputer otomatis setuju)
+  const rpAllSkip = (R) => R.skip[0] && R.skip[1]
+  function replaySkip(g, team) {
+    const R = g.rp; if (!R || g.phase !== 'replay' || !g.human[team] || R.skip[team]) return false
+    R.skip[team] = true; emit(g, 'replay-skip', { team, all: rpAllSkip(R) })
+    if (rpAllSkip(R) && !R.ending) { R.ending = 1; R.endT = 0 }
+    return true
+  }
+  function endReplay(g) {
+    const R = g.rp; g.rp = null; g.rq = null
+    if (!R) return
+    g.recA = 0
+    if (R.kind === 'goal') { g.phase = 'goal'; g.pt = 3.2 } else { g.phase = R.prev === 'replay' ? 'set' : R.prev }
+    emit(g, 'replay-end', { kind: R.kind })
+  }
+  const lerpA = (a, b, u) => a + (b - a) * u
+  function rpView(R, g) {
+    const fr = R.fr, S = R.segs[R.si], tp = clamp(R.tp, 0, R.D)
+    if (R.i >= fr.length - 1 || fr[R.i].t - R.t0 > tp) R.i = 0
+    while (R.i < fr.length - 2 && fr[R.i + 1].t - R.t0 <= tp) R.i++
+    const A = fr[R.i], B = fr[Math.min(R.i + 1, fr.length - 1)], span = (B.t - A.t) || 1, u = clamp((R.t0 + tp - A.t) / span, 0, 1)
+    if (!B.m) { B.m = {}; for (const q of B.ps) B.m[q.id] = q }
+    const P = []; let ref = null
+    for (const a of A.ps) {
+      const b = B.m[a.id] || a
+      let o = R.px[a.id]; if (!o) o = R.px[a.id] = { team: a.team, k: a.k, gk: a.gk, ref: a.ref, role: a.role, num: a.num, kick: null, dive: null, chg: 0, pchg: 0, wasDown: false }
+      o.x = lerpA(a.x, b.x, u); o.z = lerpA(a.z, b.z, u); o.vx = lerpA(a.vx, b.vx, u); o.vz = lerpA(a.vz, b.vz, u)
+      o.dx = a.dx; o.dz = a.dz; o.fc = a.fc; o.act = a.act; o.cel = a.cel
+      o.t = a.act === b.act ? lerpA(a.t, b.t, u) : a.t; o.ph = lerpA(a.ph, b.ph, u)
+      o.kt = a.kt >= 0 && b.kt >= 0 ? lerpA(a.kt, b.kt, u) : a.kt
+      o.kick = a.kk ? { kind: a.kk, dx: a.kdx, dz: a.kdz } : null
+      o.dive = a.act === 'dive' ? { dir: a.dd, h: !!a.dh } : null
+      if (a.ref) ref = o; else P.push(o)
+    }
+    const bb = [0, 1, 2, 3, 4, 5].map((i) => lerpA(A.b[i], B.b[i], u))
+    R.view = { P, ref, ball: { x: bb[0], y: bb[1], z: bb[2], roll: bb[3], rd: bb[4], sp: bb[5], vx: 0, vz: 0, vy: 0 }, teams: g.teams, rip: [lerpA(A.rip[0], B.rip[0], u), lerpA(A.rip[1], B.rip[1], u)], excite: lerpA(A.ex, B.ex, u), t: R.t0 + tp, pt: 0, phase: 'replay', human: [false, false], act: [null, null], side: g.side, score: g.score, two: g.two, sp: null, off: null, offFx: null, cardFx: null, owner: null, goalBy: null, lastScorer: g.lastScorer }
+    R.seg = S; R.u = u
+  }
+  function replayStep(g, dt) {
+    const R = g.rp; if (!R) { g.phase = 'set'; return }
+    R.el += dt; R.sel += dt
+    const S = R.segs[R.si], HOLD = .4 // jeda singkat di awal tiap potongan (selama transisi)
+    if (R.sel > HOLD) R.tp += dt * S.sp
+    if (R.ending) { R.endT += dt; if (R.endT > .32) return endReplay(g) }
+    else if (R.tp >= S.b) {
+      if (R.si + 1 < R.segs.length) { R.si++; R.sel = 0; R.tp = R.segs[R.si].a }
+      else if (R.sel > (S.b - S.a) / S.sp + HOLD + .55) { R.ending = 1; R.endT = 0 }
+    }
+    rpView(R, g)
+    for (const c of g.ctrl) { c.ws = c.shoot; c.wp = c.pass; c.wa = c.attack; c.wsw = c.swap }
   }
   function setTactic(g, t, key) { if (TACS[key]) { g.tac[t] = key; emit(g, 'tactic', { t, key }) } }
   const clockText = (g) => { const s = Math.min(5400, Math.floor((g.clock / g.T) * 5400)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }
@@ -161,21 +306,22 @@
   }
   // operan pertama kickoff ke salah satu rekan yang berdiri di sisi pengambil (arah tombol memilih rekan)
   function kickoffPass(g, p, ax, az) {
-    const ps = ((g.ko && g.ko.partners) || []).filter((q) => q.act !== 'down')
+    const ps = ((g.ko && g.ko.partners) || []).filter((q) => q.act !== 'down'), b = g.ball
     let q = null
     if (hyp(ax, az) > .2) { let bs = -2; for (const c of ps) { const vx = c.x - p.x, vz = c.z - p.z, cs = (vx * ax + vz * az) / ((hyp(vx, vz) || 1) * hyp(ax, az)); if (cs > bs) { bs = cs; q = c } } }
-    else q = ps[Math.random() < .5 ? 0 : 1] || ps[0]
+    else q = ps[Math.random() < .78 ? 0 : 1] || ps[0] // AI: hampir selalu mengoper ke rekan di sebelahnya
     if (!q) q = g.field[p.team].find((c) => c !== p && c.act !== 'down')
     if (!q) return false
-    const d = hyp(q.x - p.x, q.z - p.z) || 1
-    return startKick(g, p, 'pass', { dx: q.x - p.x, dz: q.z - p.z, sp: passSpeed(d, clamp(d / 420, .3, 1)), vy: 0, target: q, ch: .4 })
+    const dx = q.x - b.x, dz = q.z - b.z, d = hyp(dx, dz) || 1
+    return startKick(g, p, 'pass', { dx, dz, sp: clamp(rollSpeed(d + 10), 90, 520), vy: 0, target: q, ch: .3 })
   }
   function strike(g, p) {
     const k = p.kick, b = g.ball
     p.kick.done = true
     const near = g.owner === p || (!g.owner && dist2(p, b) < 34 && b.y < 34)
     if (!near) return
-    if (g.phase === 'ready') { g.phase = 'play'; g.pt = 0; emit(g, 'whistle', { kind: 'start' }) } // operan pertama = peluit & jam mulai
+    const ko = g.phase === 'ready'
+    if (ko) { g.phase = 'play'; g.pt = 0; emit(g, 'whistle', { kind: 'start' }) } // operan pertama = peluit & jam mulai
     let dx = k.dx, dz = k.dz; const n = hyp(dx, dz) || 1; dx /= n; dz /= n
     let sp, vy = 0
     if (k.kind === 'shoot') {
@@ -189,7 +335,8 @@
       sp = k.sp; vy = k.vy
     }
     g.owner = null
-    b.x = p.x + dx * 12; b.z = p.z + dz * 12; b.y = Math.max(BR, b.y)
+    if (!ko) { b.x = p.x + dx * 12; b.z = p.z + dz * 12 } // kickoff: bola tetap di titik tengah
+    b.y = Math.max(BR, b.y)
     const inh = k.kind === 'pass' || k.kind === 'lob' || (g.human[p.team] && !p.gk) ? 0 : .2; b.lob = k.kind === 'lob'; b.vx = dx * sp + p.vx * inh; b.vz = dz * sp + p.vz * inh; b.vy = vy
     p.noPick = .28; g.last = p; g.lastTeam = p.team
     if ((k.kind === 'pass' || k.kind === 'lob') && !p.gk && g.phase === 'play') markOffside(g, p, k.target); else if (k.kind === 'shoot' && !p.gk && g.phase === 'play') markOffside(g, p, null); else if (p.gk) g.off = null
@@ -304,6 +451,7 @@
     const t = p.team, fx = clamp(q.x, -PX + 60, PX - 60), fz = clamp(q.z, -PZ + 40, PZ - 40)
     const pen = Math.abs(q.x - ownX(t)) < BOXX && Math.abs(q.z) < BOXZ && (q.x - ownX(t)) * att(t) > 0
     g.cardFx = card ? { x: p.x, z: p.z, card, t: 0 } : null
+    queueReplay(g, 'foul', { team: p.team, num: p.num, card, pen, vteam: q.team, vnum: q.num, min: minute(g) })
     emit(g, 'foul', { p, q, card, pen })
     if (card === 2) g.offQ.push(p)
     if (pen) setpiece(g, 'free', q.team, ownX(t) + att(t) * SPOT, 0, true)
@@ -312,6 +460,7 @@
   function sendOff(g, p) {
     const t = p.team, i = g.field[t].indexOf(p); if (i < 0 || g.phase === 'end') return
     g.field[t].splice(i, 1); const j = g.P.indexOf(p); if (j >= 0) g.P.splice(j, 1)
+    p.goneT = g.t; g.gone.push(p); if (g.gone.length > 6) g.gone.shift()
     if (g.owner === p) g.owner = null
     if (g.sp && g.sp.taker === p) g.sp.taker = g.field[t][0]
     if (g.act[t] === p) g.act[t] = g.field[t].find((q) => q.act !== 'down') || g.field[t][0]
@@ -1261,6 +1410,7 @@
   function step(g, dt) {
     SIDE = g.side
     const b = g.ball
+    if (g.phase === 'replay') return replayStep(g, dt)
     g.t += dt; g.pt += dt
     if (g.offFx) { g.offFx.t += dt; if (g.offFx.t > 3.4) g.offFx = null }
     for (let t = 0; t < 2; t++) g.rip[t] = Math.max(0, g.rip[t] - dt * 1.6)
@@ -1271,6 +1421,7 @@
     if (g.phase === 'ready') { const tk = g.owner; if (tk && g.pt >= 1.5 && tk.kt < 0 && !(g.human[tk.team] && g.act[tk.team] === tk)) kickoffPass(g, tk, 0, 0) }
     if (g.phase === 'goal') {
       g.ts = g.pt < .9 ? lerp(.34, 1, g.pt / .9) : 1
+      if (g.pt > 3.1 && g.rq && g.rq.kind === 'goal' && startReplay(g)) return
       if (g.pt > 3.1) { if (g.clock >= g.T) finish(g); else if (g.clock >= g.T / 2 && !g.half) halfTime(g); else kickoff(g, 1 - g.lastScorer) }
     } else g.ts = 1
     if (g.phase === 'half' && g.pt > 2.6) { g.half = 1; g.side = 1; SIDE = 1; emit(g, 'swap', {}); kickoff(g, 1 - g.first) }
@@ -1297,12 +1448,13 @@
     if (g.phase === 'play' || g.phase === 'set' || g.phase === 'ready') { g.rolesT -= dt; if (g.rolesT <= 0) { g.rolesT = .2; updRoles(g) } }
     // ----- pemain -----
     for (const p of g.P) updPlayer(g, p, dt)
+    updRef(g, dt)
     if (g.offQ.length) { for (const p of g.offQ) sendOff(g, p); g.offQ.length = 0 }
     if (g.cardFx) { g.cardFx.t += dt; if (g.cardFx.t > 2.4) g.cardFx = null }
     for (const p of g.gk) if (p.team >= 0) gkWatch(g, p)
     if (g.owner && g.owner.gk && g.owner.act !== 'hold' && g.owner.act !== 'down' && g.phase === 'play') { const k = g.owner; k.act = 'hold'; k.t = 0; k.ai.hold = .4 }
     // ----- bola -----
-    if (g.phase === 'ready' && g.owner) { const o = g.owner; b.x = o.x + o.dx * 13; b.z = o.z; b.y = BR; b.vx = b.vz = b.vy = 0 }
+    if (g.phase === 'ready') { b.x = 0; b.z = 0; b.y = BR; b.vx = b.vz = b.vy = 0 }
     else if (g.phase === 'set') { /* bola diam menunggu tendangan */ b.vx = b.vz = b.vy = 0 }
     else {
       ballStep(g, dt)
@@ -1326,6 +1478,8 @@
     for (const p of g.P) { if (g.owner === p && p.act === 'down') release(g, p.vx, p.vz, 0) }
     // tombol: simpan keadaan sebelumnya
     for (const c of g.ctrl) { c.ws = c.shoot; c.wp = c.pass; c.wa = c.attack; c.wsw = c.swap }
+    record(g, dt)
+    if (g.rq && g.rq.kind === 'foul') { if (g.t > g.rq.t0 + 1.5 || g.phase === 'end' || g.phase === 'goal' || g.phase === 'half') g.rq = null; else if (g.t >= g.rq.t0 + .62 && g.phase === 'set') startReplay(g) }
   }
   function goal(g, scorer) {
     g.score[scorer]++; g.phase = 'goal'; g.pt = 0; g.lastScorer = scorer; g.excite = 1; g.rip[g.ball.x > 0 ? 1 : 0] = 1
@@ -1333,6 +1487,7 @@
     g.scorers[scorer].push({ num: lastP ? lastP.num : 0, own: !lastP, min: minute(g) })
     g.owner = null; g.goalBy = lastP
     for (const p of g.P) { p.cel = p.team === scorer ? 3 : 0; p.chg = 0; p.kt = -1; p.kick = null; if (p.act === 'dive' || p.act === 'slide') p.act = 'run' }
+    queueReplay(g, 'goal', { team: scorer, num: lastP ? lastP.num : 0, own: !lastP, min: minute(g) })
     emit(g, 'goal', { team: scorer, by: lastP, own: !lastP, n: g.score[scorer] + g.score[1 - scorer] })
   }
   function halfTime(g) { g.phase = 'half'; g.pt = 0; g.owner = null; emit(g, 'whistle', { kind: 'half' }); emit(g, 'half', {}) }
@@ -1476,7 +1631,7 @@
     void gk
   }
 
-  const api = { FORMS, FORM_KEYS, TACS, TAC_KEYS, setTactic, REACH, PX, PZ, GW, GHT, GD, BR, BOXX, BOXZ, SIXX, SIXZ, SPOT, CIRC, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, PCH, TAPP, V0, create, update, arrows, minute, clockText, skip, createPen, penUpdate, penShoot, penDive, shooter, kickoff }
+  const api = { FORMS, FORM_KEYS, TACS, TAC_KEYS, setTactic, REACH, PX, PZ, GW, GHT, GD, BR, BOXX, BOXZ, SIXX, SIXZ, SPOT, CIRC, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, PCH, TAPP, V0, create, update, arrows, minute, clockText, skip, createPen, penUpdate, penShoot, penDive, shooter, kickoff, replaySkip }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else root.FBGame = api
 })(typeof window !== 'undefined' ? window : globalThis)

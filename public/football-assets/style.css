@@ -140,3 +140,11 @@ button, .ov, .ov * { touch-action: manipulation }
 @media (prefers-reduced-motion: reduce) { #sb b.pop { animation: none } }
 
 #tac button, #form button { padding-left: 4px; padding-right: 4px; font-size: 11.5px }
+
+/* ===== replay (gol & pelanggaran) ===== */
+#rskips { position: absolute; inset: 0; pointer-events: none; z-index: 5 }
+.rsk { position: absolute; bottom: calc(18 * var(--u)); right: calc(14 * var(--u)); pointer-events: auto; padding: calc(9 * var(--u)) calc(20 * var(--u)); border-radius: 99px; background: rgba(20, 20, 22, .82); border: 1px solid rgba(255, 255, 255, .45); color: #fff; font-weight: 600; font-size: calc(13 * var(--u)); cursor: pointer; touch-action: manipulation }
+#rskips.two #rskip0 { right: auto; left: calc(14 * var(--u)) }
+#rskips:not(.two) #rskip1 { display: none }
+.rsk.done { background: rgba(35, 165, 90, .88); border-color: #36e06a; cursor: default }
+.rp #who0, .rp #who1, .rp #toast { display: none !important }

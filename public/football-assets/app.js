@@ -9,7 +9,7 @@
   const DURS = [60, 120, 180, 300, 600]
   const TACN = { seimbang: 'Seimbang', menyerang: 'Menyerang', bertahan: 'Bertahan', balik: 'Serang balik', tekan: 'Tekan tinggi' }
   try { Object.assign(set, JSON.parse(localStorage.getItem('fb-set') || '{}')) } catch {}
-  set.cam = Object.assign(ART.camDefaults(), set.cam && typeof set.cam === 'object' ? set.cam : {}); ART.setCam(set.cam)
+  set.cam = Object.assign(ART.camDefaults(), set.cam && typeof set.cam === 'object' ? set.cam : {}); set.cam.mode = 'atas'; ART.setCam(set.cam) // kamera belakang kepala dihapus: selalu kamera atas
   set.dur = DURS.reduce((a, b) => (Math.abs(b - set.dur) < Math.abs(a - set.dur) ? b : a), DURS[1]) // nilai lama (60/90/150) dipetakan ke yang terdekat
   // ----- cegah zoom: ketuk dua kali, cubit, dan gestur zoom Safari -----
   {
@@ -78,9 +78,9 @@
   addEventListener('keydown', (e) => {
     if (S.run && !S.paused && S.mode === 'match' && !e.repeat && (e.code === 'KeyR' || e.code === 'KeyN')) { e.preventDefault(); cycleTac(e.code === 'KeyN' ? 1 : 0); return }
     if (S.run && !S.paused && S.mode === 'match' && !e.repeat && (e.code === 'KeyT' || e.code === 'KeyM')) { e.preventDefault(); toggleAuto(e.code === 'KeyM' ? 1 : 0); return }
-    if (S.run && !S.paused && S.mode === 'match' && !e.repeat && e.code === 'KeyV') { e.preventDefault(); camMode(set.cam.mode === 'belakang' ? 'atas' : 'belakang'); return }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (S.run) setPause(!S.paused); return }
     if (S.g && S.g.phase === 'intro' && ['Space', 'Enter'].includes(e.code)) { e.preventDefault(); F.skip(S.g); return }
+    if (S.run && !S.paused && S.mode === 'match' && S.g && S.g.phase === 'replay') { const m = keyOf(e.code); if (m && !e.repeat && (m[1] === 'k' || m[1] === 'p')) { e.preventDefault(); rSkip(m[0]) } return } // replay: tombol tembak / oper = lewati
     if (!S.run || S.paused) return
     const m = keyOf(e.code); if (!m) return
     e.preventDefault(); if (e.repeat) return
@@ -112,7 +112,7 @@
     d.addEventListener('pointermove', (e) => { if (id === e.pointerId) set2(e) })
     d.addEventListener('pointerup', off); d.addEventListener('pointercancel', off); d.addEventListener('lostpointercapture', off)
   }
-  const padShow = () => { pad.classList.toggle('pen', !!S && S.mode === 'pen'); paintAuto(); pad.classList.toggle('hide', !(touch && S.run && !(S.g && S.g.phase === 'intro'))) }
+  const padShow = () => { pad.classList.toggle('pen', !!S && S.mode === 'pen'); paintAuto(); pad.classList.toggle('hide', !(touch && S.run && !(S.g && (S.g.phase === 'intro' || S.g.phase === 'replay')))) }
   // vektor gerak (tombol arah + joystik); atas layar = sisi jauh lapangan (+z)
   const vec = (c) => { let x = c.r - c.l + c.ax, y = c.u - c.d + c.ay; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m } return [x, y] }
   // penalti: bidik / menyelam
@@ -130,6 +130,22 @@
     else if (down && s.human[1 - sh]) F.penDive(s, x, y)
   }
   $('skip').onclick = () => { if (S.g) F.skip(S.g) }
+  // ----- replay: tiap pemain manusia punya tombol LEWATI; replay berhenti lebih awal hanya bila semua pemain manusia sudah melewati (komputer otomatis setuju) -----
+  function rSkip(p) {
+    const g = S.g; if (!g || g.phase !== 'replay') return
+    const team = S.two ? p : g.human[0] ? 0 : 1
+    if (F.replaySkip(g, team)) { SFX.click(); paintRSkip(g, true) }
+  }
+  function paintRSkip(g, force) {
+    const R = g.rp; if (!R) return
+    const key = R.skip.join() + (S.two ? 'T' : 'S'); if (!force && S.rkey === key) return; S.rkey = key
+    for (const t of [0, 1]) {
+      const b = $('rskip' + t), team = S.two ? t : g.human[0] ? 0 : 1, done = R.skip[team]
+      b.classList.toggle('done', !!done); b.disabled = !!done
+      b.textContent = done ? (S.two && !(R.skip[0] && R.skip[1]) ? 'P' + (t + 1) + ' ✓ menunggu lawan' : 'Melanjutkan…') : S.two ? 'P' + (t + 1) + ' · Lewati ›' : 'Lewati replay ›'
+    }
+  }
+  $('rskip0').onclick = () => rSkip(0); $('rskip1').onclick = () => rSkip(1)
 
   // ================= HUD / menu =================
   const syncMute = () => { const h = window.GIcon.mute(SFX.muted); $('bmute').innerHTML = h; $('mmute').innerHTML = h }
@@ -155,7 +171,7 @@
     for (const b of $('dur').children) b.classList.toggle('on', +b.dataset.v === set.dur)
     for (const b of $('form').children) b.classList.toggle('on', b.dataset.v === set.form)
     for (const b of $('tac').children) b.classList.toggle('on', b.dataset.v === set.tac)
-    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, hanya menendang). OPER: ketuk = oper otomatis, tahan = atur kecepatan oper (bar biru, penuh = bola lambung). Panah di lantai hanya muncul saat kamu menahan TEMBAK / OPER (arah bola mengikuti joystik). Kamera ada di belakang kepala pemain (joystik atas = maju); tombol kamera di kiri atas mengatur mode &amp; offset. Saat bola keluar / pelanggaran, semua pemain berbaris dulu baru bisa dioper. Saat lemparan, sepak pojok, tendangan gawang/bebas, penalti, atau kiper memegang bola: gerakkan joystik untuk memilih rekan / arah tembak lalu tekan OPER atau TEMBAK. SERANG (tekel), GANTI (pindah pemain), LARI (tahan). Ada offside (garis kuning = garis offside, pemain yang menyentuh bola dari posisi offside = tendangan bebas untuk lawan), tembok tendangan bebas, dan menekel dari belakang = pelanggaran. Setelah bola keluar / offside / pelanggaran semua pemain menata formasi dan menatap pemegang bola.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras), <b>G</b> oper (tahan = atur kecepatan), panah di lantai hanya muncul saat menahan tembak / oper; <b>V</b> ganti kamera (belakang kepala / atas); saat restart (setelah semua pemain berbaris) / kiper pegang bola arahkan dengan <b>WASD</b> lalu <b>G</b> / <b>F</b>, <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>R</b> ganti taktik, <b>Shift</b> lari. <b>P</b> jeda.'
+    $('keys').innerHTML = touch ? 'Layar sentuh: joystik kiri untuk bergerak. TEMBAK (tahan = lebih keras, hanya menendang). OPER: ketuk = oper otomatis, tahan = atur kecepatan oper (bar biru, penuh = bola lambung). Panah di lantai hanya muncul saat kamu menahan TEMBAK / OPER (arah bola mengikuti joystik). Setiap gol dan pelanggaran (kecuali offside) diputar ulang seperti di FIFA: kamera siaran lalu gerak lambat dari sudut lain. Ketuk LEWATI untuk melewatinya (di mode 2 pemain, replay baru berhenti bila kedua pemain melewati). Saat bola keluar / pelanggaran, semua pemain berbaris dulu baru bisa dioper. Saat lemparan, sepak pojok, tendangan gawang/bebas, penalti, atau kiper memegang bola: gerakkan joystik untuk memilih rekan / arah tembak lalu tekan OPER atau TEMBAK. SERANG (tekel), GANTI (pindah pemain), LARI (tahan). Ada offside (garis kuning = garis offside, pemain yang menyentuh bola dari posisi offside = tendangan bebas untuk lawan), tembok tendangan bebas, dan menekel dari belakang = pelanggaran. Setelah bola keluar / offside / pelanggaran semua pemain menata formasi dan menatap pemegang bola.' : 'Keyboard: <b>WASD</b> / <b>panah</b> bergerak, <b>F</b> / <b>Spasi</b> tembak (tahan = keras), <b>G</b> oper (tahan = atur kecepatan), panah di lantai hanya muncul saat menahan tembak / oper; saat restart (setelah semua pemain berbaris) / kiper pegang bola arahkan dengan <b>WASD</b> lalu <b>G</b> / <b>F</b>, <b>E</b> serang (tekel), <b>Q</b> ganti pemain, <b>T</b> auto/manual, <b>R</b> ganti taktik, <b>Shift</b> lari. <b>P</b> jeda.'
     syncMute()
   }
   $('teams').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.team = +b.dataset.i; save(); paintMenu(); SFX.click() } }
@@ -176,7 +192,7 @@
     camPanel.classList.toggle('flat', set.cam.mode === 'atas')
   }
   function camApply() { ART.setCam(set.cam); paintCam(); save() }
-  function camMode(m) { set.cam.mode = m; camApply(); toast(m === 'belakang' ? 'Kamera: belakang kepala' : 'Kamera: dari atas', 1300) }
+  function camMode(m) { set.cam.mode = 'atas'; camApply() }
   for (const [k] of CAMS) $('cr-' + k).addEventListener('input', (e) => { set.cam[k] = k === 'follow' ? +e.target.value / 100 : +e.target.value; camApply() })
   $('cammode').onclick = (e) => { const b = e.target.closest('button'); if (b) { SFX.click(); camMode(b.dataset.v) } }
   $('camreset').onclick = () => { SFX.click(); const m = set.cam.mode; set.cam = Object.assign(ART.camDefaults(), { mode: m }); camApply() }
@@ -220,9 +236,9 @@
   }
   function startMatch(c, secs) {
     FX.clear(); FX.world = true; ART.init(c.theme, c.teams); hudNames(c)
-    const g = F.create({ teams: c.teams, human: c.human, level: c.level, secs: secs || set.dur, theme: c.theme, forms: [0, 1].map((t) => (c.human[t] ? set.form : undefined)), tacs: [0, 1].map((t) => (c.human[t] ? set.tac : undefined)), on: evMatch }); g.two = c.mode === 'two'
+    const g = F.create({ teams: c.teams, human: c.human, level: c.level, secs: secs || set.dur, theme: c.theme, forms: [0, 1].map((t) => (c.human[t] ? set.form : undefined)), tacs: [0, 1].map((t) => (c.human[t] ? set.tac : undefined)), replay: true, on: evMatch }); g.two = c.mode === 'two'
     S = { mode: 'match', g, pen: null, run: true, paused: false, two: c.mode === 'two', done: false, ui: '' }
-    $('marks').classList.add('hide'); pad.classList.toggle('two', S.two); $('who1').classList.toggle('hide', !S.two); camShow(false); $('bcam').classList.toggle('hide', S.two); syncUI(); SFX.crowd(.25)
+    $('marks').classList.add('hide'); pad.classList.toggle('two', S.two); $('who1').classList.toggle('hide', !S.two); camShow(false); $('bcam').classList.add('hide'); stage.classList.remove('rp'); $('rskips').classList.add('hide'); $('rskips').classList.toggle('two', S.two); syncUI(); SFX.crowd(.25)
   }
   function startPen(c, tie) {
     FX.clear(); FX.world = false; ART.init(c.theme, c.teams); hudNames(c)
@@ -232,7 +248,7 @@
   }
   function toMenu() {
     S = { mode: null, g: null, pen: null, run: false, paused: false, two: false }
-    clr(); $('skip').classList.add('hide'); camShow(false)
+    clr(); $('skip').classList.add('hide'); camShow(false); stage.classList.remove('rp'); $('rskips').classList.add('hide')
     $('hud').classList.add('hide'); $('pad').classList.add('hide'); $('intro').classList.add('hide'); $('res').classList.add('hide'); $('pause').classList.add('hide'); $('menu').classList.remove('hide')
     SFX.crowd(0); FX.clear(); newDemo(); paintMenu()
   }
@@ -268,6 +284,8 @@
       case 'out': SFX.whistle('start'); break
       case 'offside': SFX.whistle('start'); FX.dust(d.p.x, 3, 1, d.p.z); toast('OFFSIDE · ' + g.teams[d.p.team].code + ' #' + d.p.num + ' · tendangan bebas untuk ' + g.teams[1 - d.p.team].code, 2600); break
       case 'whistle': SFX.whistle(d.kind); break
+      case 'replay': SFX.swing(); break
+      case 'replay-end': SFX.swing(); break
       case 'sendoff': { const tm = g.teams[d.team]; if (d.left >= 7) toast(tm.code + ' tersisa ' + d.left + ' pemain' + (d.left === 7 ? ' · satu kartu merah lagi = KALAH' : ''), 2600); break }
       case 'forfeit': { toast(g.teams[d.team].name + ' tersisa 6 pemain · DINYATAKAN KALAH', 3200); for (const i of [0, 1]) $('s' + i).textContent = d.score[i]; break }
       case 'half': toast('Babak pertama selesai'); break
@@ -344,9 +362,11 @@
   // ================= HUD pertandingan =================
   function syncUI() {
     const g = S.g; if (!g) return
-    const intro = g.phase === 'intro', k = intro ? 'i' : 'g'
-    if (S.ui === k) return; S.ui = k
-    $('hud').classList.toggle('hide', intro); $('skip').classList.toggle('hide', !intro); padShow()
+    const intro = g.phase === 'intro', rp = g.phase === 'replay', k = intro ? 'i' : rp ? 'r' : 'g'
+    if (S.ui === k) { if (rp) paintRSkip(g); return }
+    S.ui = k
+    $('hud').classList.toggle('hide', intro); $('skip').classList.toggle('hide', !intro); stage.classList.toggle('rp', rp); $('rskips').classList.toggle('hide', !rp); padShow()
+    if (rp) { clr(); FX.clear(); camShow(false); S.rkey = ''; S.rsi = 0; paintRSkip(g, true) }
     if (intro) SFX.crowd(.5)
   }
   function hudMatch(g) {
@@ -371,7 +391,8 @@
         for (let t = 0; t < 2; t++) if (g.human[t]) { const c = ctl[S.two ? t : 0], q = g.ctrl[t]; let [mx, mz] = vec(c); if (yaw !== null) { const sx = mx, sy = mz; mx = sy * Math.cos(yaw) + sx * Math.sin(yaw); mz = sy * Math.sin(yaw) - sx * Math.cos(yaw) } /* kamera belakang kepala: stik relatif ke arah kamera (atas = maju) */ q.mx = mx; q.mz = mz; q.sprint = !!c.s; q.shoot = !!c.k; q.pass = !!c.p; q.attack = !!c.a; q.swap = !!c.w }
         F.update(g, dt); FX.update(dt); syncUI()
         for (const bp of pad.querySelectorAll('.bp')) { const t = S.two ? +bp.dataset.p : 0, a = g.human[t] ? g.act[t] : null; bp.style.setProperty('--pw', a ? Math.min(1, a.pchg / F.PCH).toFixed(3) : 0) }
-        for (const p of g.P) if (p.act === 'run' && Math.hypot(p.vx, p.vz) > 150 && Math.random() < dt * 7) FX.dust(p.x - p.fc * 6, 1, .6, p.z)
+        if (g.phase === 'replay' && g.rp && S.rsi !== g.rp.si) { S.rsi = g.rp.si; if (S.rsi > 0) SFX.swing() }
+        if (g.phase !== 'replay') for (const p of g.P) if (p.act === 'run' && Math.hypot(p.vx, p.vz) > 150 && Math.random() < dt * 7) FX.dust(p.x - p.fc * 6, 1, .6, p.z)
         SFX.crowd(clamp(.22 + g.excite * .78 + (Math.abs(g.ball.x) > 600 ? .1 : 0), 0, 1))
         hudT -= dt; if (hudT <= 0) { hudT = .1; hudMatch(g) }
         if (g.phase === 'end' && g.pt > 2.4 && !S.done) { S.done = true; matchEnded() }
