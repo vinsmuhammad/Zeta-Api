@@ -1,3 +1,16 @@
+PERBAIKAN KAMERA REPLAY (art.js, fungsi replayPose; cache ?v=18):
+- Kamera "gol" dulu berdiri di x=+-1300 = di dalam tribun belakang gawang, sehingga menembus tribun. Sekarang di belakang-samping gawang (x=+-1062, masih di dalam papan iklan), tinggi 108-150, jarak 260-330 dari tengah gawang.
+- Kamera TV dulu kadang sampai z=-975 (di luar tembok belakang tribun). Sekarang selalu di atas tribun samping (tinggi >= 255) dan z dibatasi -930..-819.
+- Kamera "pelanggaran" yang menabrak tembok pindah ke sisi seberang kejadian, lalu ditekuk halus (soft clamp) ke batas aman supaya gerakannya tidak patah.
+- Batas aman: papan iklan x=+-1090 / z=+-646, tribun mulai x=+-1150 / z=+-740 (tribun samping setinggi +-204).
+
+ROMBAK TOTAL PEMAIN (karakter 3D baru "Zeta Chibi") - hanya public/football.html (cache ?v=16) dan public/football-assets/art.js:
+- Rangka baru: pinggul -> torso (pinggul & dada berputar berlawanan saat lari, badan condong ke depan), bahu bulat, lengan 2 ruas, paha + betis, telapak kaki berguling tumit-ke-ujung. Tubuh bergoyang & naik-turun halus.
+- Torso & celana = mesh 3D (cincin elips) dengan cahaya per-petak, motif kaos melilit badan (strip, garis, harimau, selempang, chevron, dua warna), kerah, nomor punggung. Lengan baju berlis, celana menggembung, kaos kaki berlis, sepatu putih ber-sol dengan aksen warna tim.
+- Kepala bola hitam mengilap (sorot + pantulan biru tipis), mata besar yang melirik bola dan berkedip, kepala menoleh ke arah bola. Variasi: ikat kepala / jambul / polos. Kiper bersarung tangan lime.
+- Semua pose lama (lari, tendang, oper, tekel/sliding, jatuh, kiper menyelam, merayakan gol, lemparan) tetap dipakai dengan rangka baru. Adegan adu penalti juga memakai gaya yang sama.
+- Pemain jauh otomatis memakai petak lebih sedikit supaya ringan.
+
 Ekstrak di root proyek (folder berisi server.js) dan timpa semua file.
 File: public/football.html + public/football-assets/*
 Tidak ada perubahan di server.js / vercel.json / loader.js.
