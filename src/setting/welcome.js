@@ -56,13 +56,12 @@ boot('Desain Welcome / Bye', (S) => {
   async function draw() {
     if (busy) { again = true; return }
     busy = true
-    do {
+    try { do {
       again = false
       for (const id of designImages(design)) await getImg(id)
       const c = await renderDesign({ createCanvas: (w, h2) => Object.assign(document.createElement('canvas'), { width: w, height: h2 }), image: async (id) => imgs.get(id) || null }, design, { ...sample, avatar: null, groupPic: null, userFrame: await userFrame })
       ctx.clearRect(0, 0, W, H); ctx.drawImage(c, 0, 0)
-    } while (again)
-    busy = false
+    } while (again) } finally { busy = false }
     overlay()
   }
 
@@ -134,8 +133,10 @@ boot('Desain Welcome / Bye', (S) => {
     const p = toDesign(ev), hd = ev.target.dataset?.h
     const b = cur()
     const base = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, moved: false }
-    if (hd && b && !b.locked) {
+    const small = b && Math.min(b.w, b.h) * k() < 44
+    if (hd && b && !b.locked && !(hd !== 'rot' && small && hitBlock(b, p))) {
       try { ov.setPointerCapture(ev.pointerId) } catch {}
+      base.p = p
       if (hd === 'rot') drag = { ...base, m: 'rot', b }
       else {
         const [sx, sy] = hd.split(',').map(Number), a = b.rot * Math.PI / 180
@@ -145,7 +146,11 @@ boot('Desain Welcome / Bye', (S) => {
       }
       return
     }
-    const t = hit(p)
+    const top = hit(p)
+    // blok terpilih tetap bisa diseret walau tertimpa blok yang lebih besar; ketukan biasa memilih blok paling atas
+    const keep = b && hitBlock(b, p) && (!top || top.w * top.h >= b.w * b.h)
+    const t = keep ? b : top
+    if (keep) { base.p = p; base.tap = true }
     const changed = (t ? t.id : null) !== sel
     sel = t ? t.id : null
     if (t) { try { ov.setPointerCapture(ev.pointerId) } catch {}; drag = { ...base, m: 'move', b: t, ox: p.x - t.x, oy: p.y - t.y, peers: members(t).filter((x) => x !== t && !x.locked).map((x) => [x, x.x - t.x, x.y - t.y]) } }
@@ -181,7 +186,14 @@ boot('Desain Welcome / Bye', (S) => {
     }
     draw(); fillInspector()
   })
-  const end = (ev) => { if (drag && ev.pointerId === drag.id) { try { ov.releasePointerCapture(ev.pointerId) } catch {}; drag = null } }
+  const end = (ev) => {
+    if (!drag || ev.pointerId !== drag.id) return
+    try { ov.releasePointerCapture(ev.pointerId) } catch {}
+    // ketukan tanpa geser di atas pegangan / blok terpilih = pilih blok yang ada di titik itu
+    const t = ev.type === 'pointerup' && !drag.moved && (drag.m !== 'move' || drag.tap) ? hit(drag.p) : null
+    drag = null
+    if (t && t.id !== sel) { sel = t.id; inspector(); layers(); overlay() }
+  }
   ov.addEventListener('pointerup', end); ov.addEventListener('pointercancel', end)
   addEventListener('resize', overlay)
   addEventListener('keydown', (e) => {

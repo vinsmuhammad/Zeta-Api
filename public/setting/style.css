@@ -96,6 +96,8 @@ header.bar small { color: var(--mute) }
   .ed > .mid { order: -1; position: sticky; top: 52px; z-index: 4; background: var(--bg); padding-bottom: 6px }
   .ed > .mid .hint { display: none }
 }
+/* HP posisi miring / layar pendek: kanvas tidak menempel, supaya tombol di bawahnya tidak tertutup */
+@media (max-width: 1100px) and (max-height: 600px) { .ed > .mid { position: static } }
 @media (max-width: 860px) { .wrap { grid-template-columns: 1fr } .pv { position: static } }
 
 /* profil: baris pilihan bisa digeser (swipe / tombol panah) + kotak cari */
