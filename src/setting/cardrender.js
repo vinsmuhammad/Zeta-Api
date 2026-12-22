@@ -120,6 +120,8 @@ export function defaultDesign(kind = 'welcome', opts = {}) {
 }
 
 // validasi & rapikan desain (dipakai server saat simpan dan bot saat menerapkan). Tidak pernah melempar error.
+export const FRAME_SCALE = (2.56 * 112) / 212
+
 export function sanitizeDesign(d, kind = 'welcome') {
   d = d && typeof d === 'object' ? d : {}
   const bg0 = d.bg && typeof d.bg === 'object' ? d.bg : {}
@@ -146,6 +148,7 @@ export function sanitizeDesign(d, kind = 'welcome') {
     const nm = str(b.name, 24).replace(/[\u0000-\u001f]/g, '').trim()
     if (nm) o.name = nm
     if (b.locked) o.locked = true
+    if (typeof b.grp === 'string' && /^[a-z0-9_-]{1,16}$/i.test(b.grp)) o.grp = b.grp
     if (b.hidden) o.hidden = true
     if (typeof b.lockRatio === 'boolean') o.lockRatio = b.lockRatio
     if (type === 'rect') {
@@ -175,6 +178,7 @@ export function sanitizeDesign(d, kind = 'welcome') {
       shape: oneOf(b.shape, PHOTO_SHAPES, 'circle'), radius: num(b.radius, 40, 0, 1000),
       stroke: hex(b.stroke, '#d4d4d9'), strokeW: num(b.strokeW, 0, 0, 40), shadow: !!b.shadow
     })
+    if (type === 'avatar' && o.shape === 'circle' && b.userFrame) o.userFrame = true
     blocks.push(o)
   }
   return { v: 2, bg, blocks }
@@ -319,11 +323,14 @@ function drawText(ctx, b, data) {
  * env  : { createCanvas(w,h), image(id) -> Promise<img|null> }   (image = gambar upload desain)
  * data : { name, number, group, count, date, avatar: img|null, groupPic: img|null }
  */
-export async function renderDesign(env, design, data, { scale = 1 } = {}) {
+export async function renderDesign(env, design, data, { scale = 1, layers = null } = {}) {
   const { W, H } = LIMITS
-  const canvas = env.createCanvas(Math.round(W * scale), Math.round(H * scale))
-  const ctx = canvas.getContext('2d')
-  ctx.scale(scale, scale)
+  const fresh = () => {
+    const c = env.createCanvas(Math.round(W * scale), Math.round(H * scale)), x = c.getContext('2d')
+    x.scale(scale, scale)
+    return [c, x]
+  }
+  let [canvas, ctx] = fresh()
   const bg = design.bg
   if (bg.type === 'image' && bg.image) {
     ctx.fillStyle = bg.c1; ctx.fillRect(0, 0, W, H)
@@ -341,7 +348,14 @@ export async function renderDesign(env, design, data, { scale = 1 } = {}) {
     ctx.translate(b.x + b.w / 2, b.y + b.h / 2)
     ctx.rotate(b.rot * PI / 180)
     try { await drawBlock(ctx, b, env, data) } catch (e) { /* satu blok gagal tidak boleh menggagalkan kartu */ }
+    const framed = b.type === 'avatar' && b.shape === 'circle' && b.userFrame
+    const fw = b.w * FRAME_SCALE, fh = b.h * FRAME_SCALE
+    if (framed && !layers && data.userFrame) ctx.drawImage(data.userFrame, -fw / 2, -fh / 2, fw, fh)
     ctx.restore()
+    if (framed && layers) {
+      layers.push({ canvas, slot: { cx: (b.x + b.w / 2) * scale, cy: (b.y + b.h / 2) * scale, w: fw * scale, h: fh * scale, rot: b.rot, opacity: b.opacity } })
+      ;[canvas, ctx] = fresh()
+    }
   }
   return canvas
 }
@@ -522,9 +536,17 @@ export function drawProfile(ctx, o) {
   pwrap(ctx, bio || 'Belum ada bio.', 526, 3).forEach((line, i) => ptext(ctx, line, 74, 628 + i * 27, { size: 22, color: bio ? '#ffffff' : '#7b7c82', maxW: 526 }))
 
   const X = 660, PW = 568
-  panel(ctx, X, 272, PW, 112)
-  plabel(ctx, 'SALDO', X + 28, 308)
-  ptext(ctx, `Rp ${Number(user.saldo || 0).toLocaleString('id-ID')}`, X + 28, 360, { size: 40, font: F_TITLE, maxW: PW - 56, skew: -0.2 })
+  const MW = (PW - 12) / 2
+  const money = [['SALDO', `Rp ${Number(user.saldo || 0).toLocaleString('id-ID')}`], ['COIN', Number(user.koin || 0).toLocaleString('id-ID')]]
+  money.forEach(([k, v], i) => {
+    const x = X + i * (MW + 12)
+    panel(ctx, x, 272, MW, 112)
+    plabel(ctx, k, x + 24, 308)
+    let size = 40
+    ctx.font = `${size}px "${F_TITLE}", sans-serif`
+    while (size > 20 && ctx.measureText(v).width > MW - 52) ctx.font = `${--size}px "${F_TITLE}", sans-serif`
+    ptext(ctx, v, x + 24, 360, { size, font: F_TITLE, maxW: MW - 48, skew: -0.2 })
+  })
 
   const premium = user.premium && (!user.premiumUntil || user.premiumUntil > Date.now())
   const since = new Date(user.createdAt || Date.now()).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })

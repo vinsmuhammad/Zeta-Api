@@ -9,13 +9,16 @@ boot('Desain Welcome / Bye', (S) => {
   let design = sanitizeDesign(S.data?.design || template(), S.kind)
   let caption = S.data?.caption || ''
   let sel = null // id blok terpilih
+  const picked = new Set() // id layer yang dicentang
+  const members = (b) => (b?.grp ? design.blocks.filter((x) => x.grp === b.grp) : b ? [b] : [])
+  const userFrame = S.card?.frame ? loadImage(`/media/profile/frames/${encodeURIComponent(S.card.frame)}`) : Promise.resolve(null)
   const imgs = new Map() // id -> Image
   const sample = { name: 'Nama Member', number: '+62 812-3456-7890', group: S.group || 'Nama Grup', count: 128, date: new Date().toLocaleDateString('id-ID') }
   const undo = [], redo = []
   const snap = () => JSON.stringify(design)
   const pushSnap = (j) => { undo.push(j); if (undo.length > 60) undo.shift(); redo.length = 0 }
   const push = () => pushSnap(snap())
-  const restore = (j) => { design = JSON.parse(j); if (!design.blocks.some((b) => b.id === sel)) sel = null; all() }
+  const restore = (j) => { design = JSON.parse(j); picked.clear(); if (!design.blocks.some((b) => b.id === sel)) sel = null; all() }
   const uid = () => 'b' + Math.random().toString(36).slice(2, 8)
   const cur = () => design.blocks.find((b) => b.id === sel)
   const ratioLocked = (b) => b.lockRatio ?? (b.type === 'avatar' || b.type === 'group')
@@ -56,7 +59,7 @@ boot('Desain Welcome / Bye', (S) => {
     do {
       again = false
       for (const id of designImages(design)) await getImg(id)
-      const c = await renderDesign({ createCanvas: (w, h2) => Object.assign(document.createElement('canvas'), { width: w, height: h2 }), image: async (id) => imgs.get(id) || null }, design, { ...sample, avatar: null, groupPic: null })
+      const c = await renderDesign({ createCanvas: (w, h2) => Object.assign(document.createElement('canvas'), { width: w, height: h2 }), image: async (id) => imgs.get(id) || null }, design, { ...sample, avatar: null, groupPic: null, userFrame: await userFrame })
       ctx.clearRect(0, 0, W, H); ctx.drawImage(c, 0, 0)
     } while (again)
     busy = false
@@ -67,8 +70,15 @@ boot('Desain Welcome / Bye', (S) => {
   const k = () => cv.getBoundingClientRect().width / W
   function overlay() {
     ov.innerHTML = ''
-    const b = cur(); if (!b) return
     const s = k()
+    const b = cur()
+    for (const x of design.blocks) {
+      if (x.id === sel || !(picked.has(x.id) || (b?.grp && x.grp === b.grp))) continue
+      const o = h('<div class="selbox locked"></div>')
+      Object.assign(o.style, { left: x.x * s + 'px', top: x.y * s + 'px', width: x.w * s + 'px', height: x.h * s + 'px', transform: `rotate(${x.rot}deg)` })
+      ov.append(o)
+    }
+    if (!b) return
     const box = h(`<div class="selbox ${b.locked ? 'locked' : ''}"></div>`)
     Object.assign(box.style, { left: b.x * s + 'px', top: b.y * s + 'px', width: b.w * s + 'px', height: b.h * s + 'px', transform: `rotate(${b.rot}deg)` })
     ov.append(box)
@@ -138,7 +148,7 @@ boot('Desain Welcome / Bye', (S) => {
     const t = hit(p)
     const changed = (t ? t.id : null) !== sel
     sel = t ? t.id : null
-    if (t) { try { ov.setPointerCapture(ev.pointerId) } catch {}; drag = { ...base, m: 'move', b: t, ox: p.x - t.x, oy: p.y - t.y } }
+    if (t) { try { ov.setPointerCapture(ev.pointerId) } catch {}; drag = { ...base, m: 'move', b: t, ox: p.x - t.x, oy: p.y - t.y, peers: members(t).filter((x) => x !== t && !x.locked).map((x) => [x, x.x - t.x, x.y - t.y]) } }
     if (changed) { inspector(); layers() }
     overlay()
   })
@@ -155,6 +165,7 @@ boot('Desain Welcome / Bye', (S) => {
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2
       if (Math.abs(cx - W / 2) < 6) b.x = Math.round(W / 2 - b.w / 2)
       if (Math.abs(cy - H / 2) < 6) b.y = Math.round(H / 2 - b.h / 2)
+      for (const [x, dx, dy] of drag.peers) { x.x = b.x + dx; x.y = b.y + dy }
     } else if (drag.m === 'rot') {
       let d = Math.atan2(p.y - (b.y + b.h / 2), p.x - (b.x + b.w / 2)) * 180 / Math.PI + 90
       if (d > 180) d -= 360
@@ -177,10 +188,10 @@ boot('Desain Welcome / Bye', (S) => {
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); doUndo(); return }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); doRedo(); return }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && (picked.size || cur())) { e.preventDefault(); picked.size ? removePicked() : remove(); return }
     const b = cur(); if (!b) return
     const st = e.shiftKey ? 10 : 1
-    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove() }
-    else if (e.key.startsWith('Arrow')) { e.preventDefault(); if (b.locked) return; push(); if (e.key === 'ArrowLeft') b.x -= st; if (e.key === 'ArrowRight') b.x += st; if (e.key === 'ArrowUp') b.y -= st; if (e.key === 'ArrowDown') b.y += st; draw(); fillInspector() }
+    if (e.key.startsWith('Arrow')) { e.preventDefault(); if (b.locked) return; push(); for (const x of members(b)) { if (x.locked) continue; if (e.key === 'ArrowLeft') x.x -= st; if (e.key === 'ArrowRight') x.x += st; if (e.key === 'ArrowUp') x.y -= st; if (e.key === 'ArrowDown') x.y += st } draw(); fillInspector() }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); dup() }
   })
   const doUndo = () => { if (!undo.length) return; redo.push(snap()); restore(undo.pop()) }
@@ -195,8 +206,35 @@ boot('Desain Welcome / Bye', (S) => {
     design.blocks.push({ rot: 0, opacity: 1, id: uid(), ...b, x: b.x ?? Math.round(W / 2 - b.w / 2), y: b.y ?? Math.round(H / 2 - b.h / 2) })
     sel = design.blocks.at(-1).id; all()
   }
-  const remove = () => { const i = design.blocks.findIndex((b) => b.id === sel); if (i < 0) return; push(); design.blocks.splice(i, 1); sel = null; all() }
-  const dup = () => { const b = cur(); if (!b || !room()) return; push(); const c = { ...JSON.parse(JSON.stringify(b)), id: uid(), x: b.x + 20, y: b.y + 20, locked: false }; design.blocks.push(c); sel = c.id; all() }
+  const drop = (ids) => { if (!ids.size) return; push(); design.blocks = design.blocks.filter((b) => !ids.has(b.id)); if (ids.has(sel)) sel = null; picked.clear(); all() }
+  const remove = () => drop(new Set(members(cur()).map((b) => b.id)))
+  const removePicked = () => drop(new Set(picked))
+  const dup = () => {
+    const list = members(cur()); if (!list.length) return
+    if (design.blocks.length + list.length > LIMITS.maxBlocks) return toast(`Maksimal ${LIMITS.maxBlocks} blok`, true)
+    push()
+    const grp = list[0].grp ? uid() : undefined
+    let next = null
+    for (const b of list) {
+      const c = { ...JSON.parse(JSON.stringify(b)), id: uid(), x: b.x + 20, y: b.y + 20, locked: false }
+      if (grp) c.grp = grp
+      design.blocks.push(c); if (b.id === sel) next = c.id
+    }
+    sel = next; all()
+  }
+  function groupPicked() {
+    if (picked.size < 2) return toast('Centang minimal 2 layer dulu', true)
+    push(); const grp = uid()
+    for (const b of design.blocks) if (picked.has(b.id)) b.grp = grp
+    sel = [...picked][0]; picked.clear(); inspector(); layers(); overlay(); toast('Layer digabung jadi grup')
+  }
+  function ungroupPicked() {
+    const ids = new Set(design.blocks.filter((b) => (picked.size ? picked.has(b.id) : b.id === sel) && b.grp).map((b) => b.grp))
+    if (!ids.size) return toast('Pilih layer yang sudah digrup', true)
+    push()
+    for (const b of design.blocks) if (ids.has(b.grp)) delete b.grp
+    picked.clear(); layers(); overlay()
+  }
   const clampI = (i) => Math.max(0, Math.min(design.blocks.length - 1, i))
   const move = (d) => { const i = design.blocks.findIndex((b) => b.id === sel); if (i < 0) return; const j = d === 'top' ? design.blocks.length - 1 : d === 'bottom' ? 0 : clampI(i + d); push(); const [b] = design.blocks.splice(i, 1); design.blocks.splice(j, 0, b); all() }
   // jadikan sisi sama (1:1) dengan titik tengah tetap
@@ -232,7 +270,7 @@ boot('Desain Welcome / Bye', (S) => {
       <div class="row" style="margin-top:8px"><input type="color" id="c1" class="fix"><input type="color" id="c2" class="fix"><span class="hint" id="bgh"></span></div>
       <div id="bga"><label class="f">Arah gradasi: <span id="angv"></span>°</label><input type="range" id="ang" min="0" max="360"></div>
       <div id="bgi" class="hide"><button class="btn" style="width:100%;margin-top:8px" id="bgup">Pilih gambar latar…</button><label class="f">Gelapkan: <span id="dimv"></span>%</label><input type="range" id="dim" min="0" max="90"></div>
-      <h3>Layer (atas → bawah)</h3><div class="layers" id="ly"></div>
+      <h3>Layer (atas → bawah)</h3><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:6px"><button type="button" class="btn sm" id="pa">Pilih semua</button><button type="button" class="btn sm" id="pg">Grupkan</button><button type="button" class="btn sm" id="pu">Lepas grup</button><button type="button" class="btn sm danger" id="pd">Hapus</button></div><div class="layers" id="ly"></div>
       <h3>Contoh data preview</h3><label class="f">Nama</label><input type="text" id="sn"><label class="f">Nomor</label><input type="text" id="sp"><label class="f">Nama grup</label><input type="text" id="sg"><label class="f">Member ke</label><input type="number" id="sc" min="0">`
     L.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => ADD[b.dataset.a]())
     const bg = design.bg
@@ -252,6 +290,10 @@ boot('Desain Welcome / Bye', (S) => {
     $('#sn', L).value = sample.name; $('#sp', L).value = sample.number; $('#sg', L).value = sample.group; $('#sc', L).value = sample.count
     $('#sn', L).oninput = (e) => { sample.name = e.target.value; draw() }; $('#sp', L).oninput = (e) => { sample.number = e.target.value; draw() }
     $('#sg', L).oninput = (e) => { sample.group = e.target.value; draw() }; $('#sc', L).oninput = (e) => { sample.count = e.target.value; draw() }
+    $('#pa', L).onclick = () => { const full = picked.size === design.blocks.length; picked.clear(); if (!full) for (const b of design.blocks) picked.add(b.id); layers(); overlay() }
+    $('#pg', L).onclick = groupPicked
+    $('#pu', L).onclick = ungroupPicked
+    $('#pd', L).onclick = () => (picked.size ? removePicked() : toast('Centang layer yang mau dihapus', true))
     sync(); layers()
   }
   const TYPE_ICON = { text: 'T', rect: '▭', image: '🖼', avatar: '👤', group: '👥', icon: '★' }
@@ -259,11 +301,16 @@ boot('Desain Welcome / Bye', (S) => {
   function layers() {
     const ly = $('#ly', L); if (!ly) return
     ly.innerHTML = ''
+    const groups = [...new Set(design.blocks.map((b) => b.grp).filter(Boolean))]
+    $('#pd', L).textContent = picked.size ? `Hapus (${picked.size})` : 'Hapus'
     ;[...design.blocks].reverse().forEach((b) => {
-      const e = h(`<div class="layer ${b.id === sel ? 'sel' : ''} ${b.hidden ? 'off' : ''}"><b>${TYPE_ICON[b.type]}</b><span>${esc(labelOf(b))}</span>
+      const e = h(`<div class="layer ${b.id === sel ? 'sel' : ''} ${b.hidden ? 'off' : ''}"><input type="checkbox" style="flex:none;width:auto;margin:0" aria-label="Pilih layer" ${picked.has(b.id) ? 'checked' : ''}><b>${TYPE_ICON[b.type]}</b><span>${esc(labelOf(b))}</span>${b.grp ? `<small>G${groups.indexOf(b.grp) + 1}</small>` : ''}
         <button type="button" class="mini ${b.hidden ? 'on' : ''}" data-t="hidden" title="${b.hidden ? 'Tampilkan' : 'Sembunyikan'}">${b.hidden ? '🚫' : '👁'}</button>
         <button type="button" class="mini ${b.locked ? 'on' : ''}" data-t="locked" title="${b.locked ? 'Buka kunci' : 'Kunci (tidak bisa digeser di kanvas)'}">${b.locked ? '🔒' : '🔓'}</button></div>`)
       e.onclick = () => { sel = b.id; inspector(); layers(); overlay() }
+      const c = e.querySelector('input')
+      c.onclick = (ev) => ev.stopPropagation()
+      c.onchange = () => { for (const x of members(b)) c.checked ? picked.add(x.id) : picked.delete(x.id); c.blur(); layers(); overlay() }
       e.querySelectorAll('.mini').forEach((m) => m.onclick = (ev) => { ev.stopPropagation(); push(); const f = m.dataset.t; b[f] = !b[f]; if (!b[f]) delete b[f]; layers(); if (b.id === sel) { inspector(); overlay() } draw() })
       ly.append(e)
     })
@@ -312,6 +359,7 @@ boot('Desain Welcome / Bye', (S) => {
     if (T === 'image') html += `<button class="btn" style="width:100%;margin-bottom:6px" id="rep">Ganti gambar…</button>` + shapeSel([['rect', 'Kotak'], ...PHOTO_SHAPES.slice(0).filter(([v]) => v !== 'square')]) +
       `<label class="f">Isi</label><div class="seg" data-seg="fit">${[['cover', 'Penuhi'], ['contain', 'Muat']].map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div>${num('radius', 'Sudut tumpul', 0, 500)}<div class="row">${color('stroke', 'Garis tepi')}</div>${num('strokeW', 'Tebal garis', 0, 40, 0.5)}${chk('shadow', 'Bayangan')}`
     if (T === 'avatar' || T === 'group') html += `<p class="hint">${T === 'avatar' ? 'Diisi foto profil member yang masuk/keluar.' : 'Diisi foto grup.'}</p>` + shapeSel(PHOTO_SHAPES) + `${num('radius', 'Sudut tumpul', 0, 500)}<div class="row">${color('stroke', 'Bingkai')}</div>${num('strokeW', 'Tebal bingkai', 0, 40, 0.5)}${chk('shadow', 'Bayangan')}`
+    if (T === 'avatar' && b.shape === 'circle') html += `<button type="button" class="btn ${b.userFrame ? 'pri' : ''}" id="uf" aria-pressed="${!!b.userFrame}" style="width:100%;margin-top:8px">Izinkan bingkai foto user: ${b.userFrame ? 'ON' : 'OFF'}</button><p class="hint">Kalau ON dan member punya bingkai di profilnya, bingkai itu ikut tampil. Bingkai animasi dikirim sebagai GIF. Preview memakai contoh bingkai (diam).</p>`
     html += `<h3>Posisi & ukuran</h3><div class="row">${num('x', 'X', -2560, 3840, 0.5)}${num('y', 'Y', -1280, 1920, 0.5)}</div><div class="row">${num('w', 'Lebar', 1, 3000, 0.5)}${num('h', 'Tinggi', 1, 3000, 0.5)}</div>${chk('lockRatio', 'Kunci rasio lebar : tinggi')}${num('rot', 'Rotasi (°)', -360, 360, 0.5)}
       <label class="f">Transparansi: <span id="opv"></span>%</label><input type="range" data-k="opacity" min="0" max="1" step="0.01">${chk('locked', 'Kunci posisi (tidak bisa digeser di kanvas)')}${chk('hidden', 'Sembunyikan')}
       <h3>Susunan</h3><div class="row"><button class="btn sm" data-m="top">Paling depan</button><button class="btn sm" data-m="1">Naik</button><button class="btn sm" data-m="-1">Turun</button><button class="btn sm" data-m="bottom">Paling belakang</button></div>
@@ -337,6 +385,7 @@ boot('Desain Welcome / Bye', (S) => {
         else b[k2] = v
         if (k2 === 'opacity') $('#opv', R).textContent = Math.round(v * 100)
         if (k2 === 'shape' && ['corners', 'rect', 'poly'].some((x) => x === v || x === b.shape)) { inspector(); draw(); layers(); return }
+        if (k2 === 'shape' && T === 'avatar') { inspector(); draw(); return }
         if (k2 === 'locked') { inspector(); layers(); overlay(); draw(); return }
         if (k2 === 'hidden') layers()
         if (k2 === 'lockRatio' && v) { /* rasio diambil dari ukuran saat ini */ }
@@ -355,6 +404,7 @@ boot('Desain Welcome / Bye', (S) => {
       square(b); if (q !== 'equal') b.lockRatio = true
       inspector(); draw(); layers()
     })
+    $('#uf', R)?.addEventListener('click', () => { push(); b.userFrame = !b.userFrame; inspector(); draw() })
     $('#dup', R).onclick = dup; $('#del', R).onclick = remove
     $('#rep', R)?.addEventListener('click', async () => { const id = await upload(); if (id) { push(); b.src = id; draw() } })
     fillInspector()
