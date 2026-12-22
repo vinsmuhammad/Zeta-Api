@@ -3,6 +3,10 @@
     "sin1"
   ],
   "functions": {
+    "api/asset.js": {
+      "maxDuration": 30,
+      "includeFiles": "bot-assets/**"
+    },
     "api/*.js": {
       "maxDuration": 30
     }

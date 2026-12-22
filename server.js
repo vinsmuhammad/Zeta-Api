@@ -11,9 +11,9 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const PUB = path.join(ROOT, 'public')
 // hanya jenis file ini yang pernah dikirim ke browser (selain itu 404): tidak ada .map, .json, .env, dll
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf', '.png': 'image/png', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.webp': 'image/webp' }
-const API = { '/api/game': () => import('./api/game.js'), '/api/email': () => import('./api/email.js'), '/api/session': () => import('./api/session.js'), '/api/editor': () => import('./api/editor.js'), '/api/verify': () => import('./api/verify.js'), '/api/account': () => import('./api/account.js'), '/api/chess': () => import('./api/chess.js'), '/api/ulartangga': () => import('./api/ulartangga.js') }
+const API = { '/api/asset': () => import('./api/asset.js'), '/api/game': () => import('./api/game.js'), '/api/email': () => import('./api/email.js'), '/api/session': () => import('./api/session.js'), '/api/editor': () => import('./api/editor.js'), '/api/verify': () => import('./api/verify.js'), '/api/account': () => import('./api/account.js'), '/api/chess': () => import('./api/chess.js'), '/api/ulartangga': () => import('./api/ulartangga.js') }
 const HIDDEN = /^\/setting\/(common|cardrender)\.js$/ // sudah digabung ke bundel; salinan lama tidak boleh dilayani
-const MAX_BODY = { '/api/editor': 4.5 * 1048576, '/api/session': 4.5 * 1048576, '/api/email': 512 * 1024, '/api/verify': 64 * 1024, '/api/account': 256 * 1024, '/api/chess': 512 * 1024, '/api/ulartangga': 512 * 1024, '/api/game': 512 * 1024 }
+const MAX_BODY = { '/api/asset': 4096, '/api/editor': 4.5 * 1048576, '/api/session': 4.5 * 1048576, '/api/email': 512 * 1024, '/api/verify': 64 * 1024, '/api/account': 256 * 1024, '/api/chess': 512 * 1024, '/api/ulartangga': 512 * 1024, '/api/game': 512 * 1024 }
 
 auditConfig()
 
