@@ -33,6 +33,28 @@
     cam: '<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3V18H4z"/><circle cx="12" cy="13" r="3.2"/>',
     cup: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1.5A3 3 0 0 0 8 10.5M16 6h3v1.5a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7M10 17h4"/>' }
 
+  // ================= kualitas grafis: otomatis menurun bila HP tidak sanggup 60fps =================
+  // lv 0 = tinggi · 1 = sedang · 2 = rendah (resolusi kecil + 30fps + pemain/efek paling ringan). pref: 'auto' | 0 | 1 | 2 (disimpan di localStorage)
+  const Q = { lv: 0, pref: 'auto', slow: 0, ema: 16.7, skip: false, settle: 150 }
+  const QN = ['Tinggi', 'Sedang', 'Rendah']
+  try { const v = localStorage.getItem('fbq'); if (v === '0' || v === '1' || v === '2') Q.pref = +v; else if (v === 'auto') Q.pref = 'auto'; const a = localStorage.getItem('fbqa'); if (Q.pref === 'auto' && (a === '1' || a === '2')) Q.lv = +a } catch (e) { /* penyimpanan diblokir */ }
+  if (Q.pref === 'auto' && Q.lv === 0) { // tebakan awal dari spesifikasi perangkat
+    const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4
+    if (mem <= 2 || cores <= 4) Q.lv = 1
+  }
+  if (Q.pref !== 'auto') Q.lv = Q.pref
+  FX.setQuality && FX.setQuality(Q.lv)
+  function applyQ() { ART.setQuality(Q.lv); FX.setQuality && FX.setQuality(Q.lv); layout(); const b = $('pq'); if (b) b.textContent = 'Kualitas: ' + (Q.pref === 'auto' ? 'Otomatis (' + QN[Q.lv] + ')' : QN[Q.lv]) }
+  function setQPref(v) { Q.pref = v; Q.slow = 0; Q.ema = 16.7; Q.settle = 90; if (v !== 'auto') Q.lv = v; else Q.lv = 0; try { localStorage.setItem('fbq', String(v)); localStorage.removeItem('fbqa') } catch (e) { /* abaikan */ } applyQ() }
+  function watchPerf(rawMs) { // dipanggil tiap frame dengan jeda antar-frame asli
+    if (Q.pref !== 'auto' || document.hidden) return
+    if (Q.settle > 0) { Q.settle--; return }
+    if (rawMs > 250) return // tab baru dibuka kembali / layar terkunci: abaikan
+    Q.ema += (rawMs - Q.ema) * .08
+    const lim = Q.lv >= 1 ? 40 : 24 // lv0: di bawah ±42fps -> turun; lv1: di bawah ±25fps -> turun (lv2 sudah 30fps penuh)
+    if (Q.ema > lim && Q.lv < 2) { if (++Q.slow > 50) { Q.lv++; Q.slow = 0; Q.ema = 16.7; Q.settle = 120; try { localStorage.setItem('fbqa', String(Q.lv)) } catch (e) { /* abaikan */ } applyQ() } } else Q.slow = Math.max(0, Q.slow - 2)
+  }
+
   // ================= layout: SELALU landscape (HP berdiri otomatis diputar lewat CSS) =================
   const L = { left: 0, top: 0, bw: 1280, bh: 640, rot: false, iw: 1, k: 1 }
   function layout() {
@@ -42,7 +64,7 @@
     Object.assign(L, { left: (SW - bw) / 2, top: (SH - bh) / 2, bw, bh, rot, iw })
     box.style.left = L.left + 'px'; box.style.top = L.top + 'px'; box.style.width = bw + 'px'; box.style.height = bh + 'px'
     stage.style.setProperty('--u', clamp(Math.min(SW / 800, SH / 400), .6, 2.1) + 'px')
-    let dpr = Math.min(devicePixelRatio || 1, 2); if (bw * dpr > 1920) dpr = 1920 / bw
+    let dpr = Math.min(devicePixelRatio || 1, 2); const maxPx = Q.lv >= 2 ? 960 : Q.lv === 1 ? 1280 : 1920; if (bw * dpr > maxPx) dpr = maxPx / bw // makin rendah kualitas, makin kecil resolusi kanvas (hemat fill-rate GPU)
     L.k = bw * dpr / W; cv.width = Math.round(W * L.k); cv.height = Math.round(H * L.k); ART.setScale(L.k)
   }
   addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 120))
@@ -260,6 +282,7 @@
   $('bpause').onclick = () => { SFX.click(); setPause(!S.paused) }
   $('pres').onclick = () => { SFX.click(); setPause(false) }
   $('prst').onclick = () => { SFX.click(); setPause(false); $('pause').classList.add('hide'); cfg.mode === 'pen' ? startPen(cfg, false) : startMatch(cfg) }
+  $('pq').onclick = () => { SFX.click(); const order = ['auto', 0, 1, 2]; setQPref(order[(order.indexOf(Q.pref) + 1) % 4]) }
   $('pmenu').onclick = () => { SFX.back(); $('pause').classList.add('hide'); toMenu() }
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.run && !S.paused) setPause(true) })
 
@@ -382,7 +405,9 @@
   let last = performance.now(), hudT = 0
   function frame(now) {
     requestAnimationFrame(frame)
-    const dt = Math.min(.05, (now - last) / 1000); last = now
+    const raw = now - last; watchPerf(raw)
+    if (Q.lv >= 2) { Q.skip = !Q.skip; if (Q.skip) return } // kualitas rendah: gambar 30fps (frame selang-seling dilewati, waktu game tetap akurat)
+    const dt = Math.min(.05, raw / 1000); last = now
     ctx.setTransform(L.k, 0, 0, L.k, 0, 0)
     if (S.run && S.mode === 'match') {
       const g = S.g
@@ -415,7 +440,7 @@
       if (demo) { F.update(demo, dt); ART.match(ctx, demo, { demo: true }) }
     }
   }
-  layout(); paintMenu(); syncMute(); padShow()
+  applyQ(); paintMenu(); syncMute(); padShow()
   const boot = () => { ART.rebuild(); toMenu() }
   boot()
   ;(document.fonts?.load ? Promise.all([document.fonts.load('40px Anton'), document.fonts.load('13px UI')]) : Promise.resolve()).catch(() => {}).then(() => ART.rebuild())

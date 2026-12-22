@@ -1,3 +1,10 @@
+OPTIMASI UNTUK HP KENTANG (app.js, art.js, fx.js, football.html; cache ?v=19):
+- Biang lag: render pemain 3D baru (~85% waktu frame). Sekarang punya 3 tingkat detail (LOD) per pemain: dekat = penuh, sedang = torso 3 petak tanpa garis tepi + kapsul datar, jauh = kapsul/garis datar. Kepala hitam digambar sekali ke sprite lalu ditempel (tanpa gradien & clip per kepala), mata tanpa clip, radar mini memakai latar cache, pemain di luar layar tidak digambar, bayangan 1 lapis di kualitas sedang/rendah.
+- Operasi gambar per frame: ~4.500 (sebelum) -> ~2.700 (tinggi), ~1.200 (sedang), ~1.000 (rendah).
+- Kualitas OTOMATIS: HP spek rendah (RAM <=2GB / CPU <=4 core) mulai di "Sedang". Jika rata-rata frame lambat (<~42fps) otomatis turun satu tingkat; hasilnya diingat (localStorage 'fbqa'). Tinggi = resolusi kanvas s/d 1920px; Sedang = 1280px; Rendah = 960px + dirender 30fps (waktu game tetap akurat) + partikel dibatasi + tanpa vinyet.
+- Tombol "Kualitas: Otomatis / Tinggi / Sedang / Rendah" ada di menu Jeda (pilihan manual disimpan di localStorage 'fbq').
+- Uji (Chromium, CPU diperlambat 4x, tanpa GPU): fps dalam pertandingan 7 -> 30 (otomatis).
+
 PERBAIKAN KAMERA REPLAY (art.js, fungsi replayPose; cache ?v=18):
 - Kamera "gol" dulu berdiri di x=+-1300 = di dalam tribun belakang gawang, sehingga menembus tribun. Sekarang di belakang-samping gawang (x=+-1062, masih di dalam papan iklan), tinggi 108-150, jarak 260-330 dari tengah gawang.
 - Kamera TV dulu kadang sampai z=-975 (di luar tembok belakang tribun). Sekarang selalu di atas tribun samping (tinggi >= 255) dan z dibatasi -930..-819.

@@ -6,9 +6,11 @@ window.FbFx = (() => {
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
   const GY = 560
   let list = [], shake = 0, shakeT = 0, flash = 0
-  const add = (o) => { if (list.length < 420) { if (o.z === undefined) o.z = api.z; list.push(o) } }
+  let cap = 420
+  const add = (o) => { if (list.length < cap) { if (o.z === undefined) o.z = api.z; list.push(o) } }
   const api = {
     z: 0, cx: 640, world: false,
+    setQuality(q) { cap = q >= 2 ? 90 : q === 1 ? 200 : 420 },
     clear() { list = []; shake = 0; flash = 0 },
     get shakeAmt() { return shake },
     shake(a = 6, t = .25) { if (calm()) return; shake = Math.max(shake, a); shakeT = Math.max(shakeT, t) },
