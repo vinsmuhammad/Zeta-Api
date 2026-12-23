@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0b0b0c"><title>Football</title>
-<link rel="stylesheet" href="/game-theme.css?v=8"><link rel="stylesheet" href="/game-icons.css?v=8"><link rel="stylesheet" href="/football-assets/style.css?v=20">
+<link rel="stylesheet" href="/game-theme.css?v=8"><link rel="stylesheet" href="/game-icons.css?v=8"><link rel="stylesheet" href="/football-assets/style.css?v=21">
 <script src="/game-icons.js?v=8"></script><script src="/game-assets/loader.js?v=8"></script></head>
 <body>
 <div id="stage">
@@ -75,10 +75,20 @@
     <div class="vs"><div class="side"><i id="ib0"></i><b id="in0"></b><small id="ir0"></small></div><span>lawan</span><div class="side"><i id="ib1"></i><b id="in1"></b><small id="ir1"></small></div></div>
     <p id="ihint"></p><div class="row"><button id="igo" class="pri" type="button">Mulai</button><button id="iback" type="button">Kembali</button></div></div></div>
 
-  <div id="pause" class="ov hide"><div class="card2 small"><h2>Jeda</h2><p id="pwarn" class="pwarn"></p><div class="col"><button id="pres" class="pri" type="button">Lanjutkan</button><button id="pq" type="button">Kualitas: Otomatis</button><button id="psur" class="danger" type="button">Menyerah</button></div></div></div>
+  <div id="pause" class="ov hide"><div class="card2 small"><h2>Jeda</h2><p id="pwarn" class="pwarn"></p><div class="col"><button id="pres" class="pri" type="button">Lanjutkan</button><button id="pps" type="button">Ukuran tombol: Sedang</button><button id="pq" type="button">Kualitas: Otomatis</button><button id="psur" class="danger" type="button">Menyerah</button></div></div></div>
 
   <div id="res" class="ov hide"><canvas id="conf" aria-hidden="true"></canvas><div class="card2 result"><div id="trophy"></div><h2 id="rt"></h2><div class="score"><span id="rn0"></span><b id="rs"></b><span id="rn1"></span></div><p id="rsub"></p><div class="row"><button id="rnext" class="pri" type="button">Main lagi</button><button id="rmenu" type="button">Ganti tim</button></div></div></div>
 </div>
+<div id="watch"><div class="wbox">
+  <header><b>&#9917; Football</b><span id="wrole">Memuat…</span></header>
+  <div id="wscore" class="hide"><div class="wt"><i id="wc0"></i><b id="wn0"></b></div><div class="wsc"><b id="ws0">0</b><em>-</em><b id="ws1">0</b></div><div class="wt r"><b id="wn1"></b><i id="wc1"></i></div><span id="wclk"></span></div>
+  <p id="wowner"></p><p id="wmsg" aria-live="polite">Memuat ruang…</p>
+  <div class="wrow"><button id="wend" class="hide" type="button">Akhiri (dihitung kalah)</button></div>
+  <form id="wlogin" class="wcard hide"><b>Login (khusus pemilik ruang)</b><small>Tanpa login atau bukan pemilik ruang, kamu hanya bisa menonton.</small>
+    <input id="wemail" type="email" placeholder="Email akun" autocomplete="username"><input id="wpass" type="password" placeholder="Password" autocomplete="current-password"><input id="wcode" inputmode="numeric" placeholder="Kode 6 digit dari email" class="hide"><button class="pri">Masuk</button><small id="wlerr"></small></form>
+  <div class="wcard"><b>Penonton (<span id="wvc">0</span>)</b><small id="wv">Belum ada penonton</small></div>
+  <div class="wcard"><b>Chat</b><div id="wchat"></div></div>
+</div></div>
 <div id="rot" class="hide"><div class="ph"></div><b>Miringkan HP kamu</b><span>Putar ke mode landscape untuk bermain</span></div>
-<script src="/football-assets/game.js?v=15"></script><script src="/football-assets/sfx.js?v=15"></script><script src="/football-assets/fx.js?v=20"></script><script src="/football-assets/art.js?v=20"></script><script src="/football-assets/app.js?v=20"></script>
+<script src="/football-assets/game.js?v=15"></script><script src="/football-assets/sfx.js?v=15"></script><script src="/football-assets/fx.js?v=21"></script><script src="/football-assets/art.js?v=21"></script><script src="/football-assets/room.js?v=21"></script><script src="/football-assets/app.js?v=21"></script>
 </body></html>

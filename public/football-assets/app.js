@@ -64,13 +64,13 @@
     const bw = Math.min(SW, SH * 2), bh = bw / 2
     Object.assign(L, { left: (SW - bw) / 2, top: (SH - bh) / 2, bw, bh, rot, iw })
     box.style.left = L.left + 'px'; box.style.top = L.top + 'px'; box.style.width = bw + 'px'; box.style.height = bh + 'px'
-    stage.style.setProperty('--u', clamp(Math.min(SW / 800, SH / 400), .6, 2.1) + 'px')
+    const ub = clamp(Math.min(SW / 800, SH / 400), .6, 2.1) + 'px'; stage.style.setProperty('--u', ub); stage.style.setProperty('--ub', ub)
     let dpr = Math.min(devicePixelRatio || 1, 2); const maxPx = Q.lv >= 2 ? 960 : Q.lv === 1 ? 1280 : 1920; if (bw * dpr > maxPx) dpr = maxPx / bw // makin rendah kualitas, makin kecil resolusi kanvas (hemat fill-rate GPU)
     L.k = bw * dpr / W; cv.width = Math.round(W * L.k); cv.height = Math.round(H * L.k); ART.setScale(L.k)
   }
   const portrait = () => innerHeight > innerWidth
   function rotCheck() {
-    const need = started && portrait(); $('rot').classList.toggle('hide', !need)
+    const need = started && portrait() && FbRoom.role === 'play'; $('rot').classList.toggle('hide', !need)
     if (need && S.run && !S.paused) setPause(true)
   }
   addEventListener('resize', () => { layout(); rotCheck() }); addEventListener('orientationchange', () => setTimeout(() => { layout(); rotCheck() }, 150))
@@ -208,7 +208,11 @@
   $('form').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.form = b.dataset.v; save(); paintMenu(); SFX.click() } }
   $('tac').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.tac = b.dataset.v; save(); paintMenu(); SFX.click() } }
   $('dur').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.dur = +b.dataset.v; save(); paintMenu(); SFX.click() } }
-  $('mgo').onclick = () => { SFX.click(); newMode('quick'); $('igo').onclick() }
+  $('mgo').onclick = () => { if (FbRoom.role !== 'play') return; SFX.click(); set.level = FbRoom.level || set.level; newMode('quick'); $('igo').onclick() }
+  FbRoom.on('role', (r) => { if (r === 'play') { paintMenu(); rotCheck() } else $('rot').classList.add('hide') })
+  FbRoom.on('over', () => { if (S.run && !S.done && S.mode === 'match') { S.done = true; $('pause').classList.add('hide'); chatShow(false); const c = cfg, sc = S.g.score; showResult({ kind: 'lose', title: 'Pertandingan berakhir', n0: c.teams[0].name, n1: c.teams[1].name, score: sc[0] + ' – ' + sc[1], sub: (FbRoom.st && FbRoom.st.result && FbRoom.st.result.text) || 'Ruang ditutup server.', next: { label: '', go() {} } }) } })
+  const beat = () => { const g = S.g; if (S.run && S.mode === 'match' && g) FbRoom.sync({ s: g.score.slice(), c: Math.floor(g.clock / g.T * 5400), p: !!S.paused, t: set.team, o: TEAMS.indexOf(cfg.teams[1]) }) }
+  setInterval(beat, 6000)
   $('menu').querySelector('.modes').onclick = (e) => { const b = e.target.closest('.mode'); if (b) { SFX.click(); newMode(b.dataset.mode) } }
 
   // ================= kamera: mode + offset =================
@@ -269,6 +273,7 @@
     FX.clear(); FX.world = true; ART.init(c.theme, c.teams); hudNames(c)
     const g = F.create({ teams: c.teams, human: c.human, level: c.level, secs: secs || set.dur, theme: c.theme, forms: [0, 1].map((t) => (c.human[t] ? set.form : undefined)), tacs: [0, 1].map((t) => (c.human[t] ? set.tac : undefined)), replay: true, on: evMatch }); g.two = c.mode === 'two'
     S = { mode: 'match', g, pen: null, run: true, paused: false, two: c.mode === 'two', done: false, ui: '' }
+    FbRoom.started(); beat()
     $('marks').classList.add('hide'); pad.classList.toggle('two', S.two); $('who1').classList.toggle('hide', !S.two); camShow(false); $('bcam').classList.add('hide'); stage.classList.remove('rp'); $('rskips').classList.add('hide'); $('rskips').classList.toggle('two', S.two); syncUI(); SFX.crowd(.25)
   }
   function startPen(c, tie) {
@@ -286,11 +291,15 @@
   }
   function newDemo() { FX.world = true; ART.init('senja', [TEAMS[set.team], TEAMS[(set.team + 2) % 6]]); demo = F.create({ teams: [TEAMS[set.team], TEAMS[(set.team + 2) % 6]], human: [false, false], level: 'sedang', secs: 99999, intro: false, on: () => {} }) }
   function setPause(v) {
-    if (!S.run) return; S.paused = v; pausedAt = v ? Date.now() : 0; $('pwarn').textContent = ''; $('pause').classList.toggle('hide', !v); $('bpause').innerHTML = ico(v ? IC.play : IC.pause); if (v) SFX.crowd(0); else SFX.crowd(.25)
+    if (!S.run) return; S.paused = v; pausedAt = v ? Date.now() : 0; $('pwarn').textContent = ''; setTimeout(beat, 0); $('pause').classList.toggle('hide', !v); $('bpause').innerHTML = ico(v ? IC.play : IC.pause); if (v) SFX.crowd(0); else SFX.crowd(.25)
     clr()
   }
   $('bpause').onclick = () => { SFX.click(); setPause(!S.paused) }
   $('pres').onclick = () => { SFX.click(); setPause(false) }
+  const PS = [[.85, 'Kecil'], [1, 'Sedang'], [1.2, 'Besar'], [1.4, 'Sangat besar']]
+  const paintPS = () => { const k = PS.findIndex((v) => v[0] === set.ps); if (k < 0) set.ps = 1; const v = PS[PS.findIndex((v) => v[0] === set.ps)]; $('pad').style.setProperty('--ps', v[0]); $('pps').textContent = 'Ukuran tombol: ' + v[1] }
+  $('pps').onclick = () => { SFX.click(); const k = PS.findIndex((v) => v[0] === set.ps); set.ps = PS[(k + 1) % PS.length][0]; save(); paintPS() }
+  paintPS()
   $('pq').onclick = () => { SFX.click(); const order = ['auto', 0, 1, 2]; setQPref(order[(order.indexOf(Q.pref) + 1) % 4]) }
   $('psur').onclick = () => { SFX.back(); forfeit('menyerah') }
   // ===== jeda terlalu lama = kalah =====
@@ -308,21 +317,20 @@
     if (!S.run) return
     const c = cfg, g = S.g, sc = g ? g.score : [0, 0]
     $('pause').classList.add('hide'); pausedAt = 0; chatShow(false)
-    S.done = true
+    S.done = true; FbRoom.resign()
     showResult({ kind: 'lose', title: why === 'jeda' ? 'Kalah: jeda terlalu lama' : 'Kamu menyerah', n0: c.teams[0].name, n1: c.teams[1].name, score: sc[0] + ' – ' + sc[1], sub: c.teams[1].name + ' dinyatakan menang.', next: { label: 'Main lagi', go: () => { newMode(c.mode === 'tourn' ? 'tourn' : c.mode); $('igo').onclick() } } })
   }
   // ===== chat (pojok kanan tengah) =====
   const chatp = $('chatp'), chatlog = $('chatlog')
   const QUICK = ['Halo!', 'Good game', 'Ayo serang!', 'Mantap 👏', 'Sial 😅']
-  const BOT = ['Santai dulu, bro 😎', 'Gol itu punyaku!', 'Hehe, coba tahan ini', 'GG!', 'Wah, hampir saja', 'Jangan ngelag ya 😂']
   $('chatq').innerHTML = QUICK.map((t) => `<button type="button">${t}</button>`).join('')
   function chatAdd(who, t, cls) { const p = document.createElement('p'); if (cls) p.className = cls; if (who) { const b = document.createElement('b'); b.textContent = who + ': '; p.appendChild(b) } p.appendChild(document.createTextNode(t)); chatlog.appendChild(p); while (chatlog.children.length > 40) chatlog.firstChild.remove(); chatlog.scrollTop = 1e9 }
   function chatShow(v) { chatp.classList.toggle('hide', !v); $('chatb').classList.toggle('hide', v || !(S.run && !S.paused)); if (v) { $('chatdot').classList.add('hide'); if (S.run && !S.paused) setPause(true); $('pause').classList.add('hide'); pausedAt = 0 } }
-  function chatReset() { chatlog.textContent = ''; chatAdd('', 'Chat pertandingan. Lawan komputer kadang membalas.', 's'); chatShow(false) }
+  function chatReset() { chatShow(false) }
+  FbRoom.on('chat', (list) => { chatlog.textContent = ''; chatAdd('', 'Chat ruang. Penonton ikut membaca.', 's'); for (const c of list) chatAdd(c.n, c.t, c.n ? '' : 's'); if (chatp.classList.contains('hide') && list.length && list[list.length - 1].n && S.run) $('chatdot').classList.remove('hide') })
   function chatSend(t) {
     t = String(t || '').trim().slice(0, 120); if (!t) return
-    chatAdd('Kamu', t)
-    if (cfg && !cfg.human[1] && Math.random() < .7) setTimeout(() => { if (!S.run) return; chatAdd(cfg.teams[1].code, BOT[(Math.random() * BOT.length) | 0], 'o'); if (chatp.classList.contains('hide')) $('chatdot').classList.remove('hide') }, 1200 + Math.random() * 1500)
+    FbRoom.say(t)
   }
   $('chatb').onclick = () => { SFX.click(); chatShow(true) }
   $('chatx').onclick = () => { SFX.click(); chatShow(false); if (S.run && S.paused) setPause(false) }
@@ -393,6 +401,7 @@
     $('trophy').innerHTML = ico(IC.cup); $('trophy').style.setProperty('--tc', o.kind === 'win' ? '#ffd45e' : o.kind === 'draw' ? '#c6cedc' : '#6b6c72')
     $('rt').textContent = o.title; $('rn0').textContent = o.n0; $('rn1').textContent = o.n1; $('rs').textContent = o.score; $('rsub').textContent = o.sub || ''
     $('rnext').textContent = o.next.label; $('rnext').onclick = () => { SFX.click(); o.next.go() }; $('rmenu').onclick = () => { SFX.back(); toMenu() }
+    $('rnext').classList.add('hide'); $('rmenu').classList.add('hide'); $('rsub').textContent = ((o.sub || '') + ' Ruang selesai — buat ruang baru lewat bot (.football bot).').trim() // satu ruang = satu pertandingan
     $('res').classList.remove('hide'); o.kind === 'win' ? (SFX.win(), confetti()) : o.kind === 'lose' ? SFX.lose() : SFX.draw()
   }
   function confetti() {
@@ -402,6 +411,7 @@
   }
   const again = () => ({ label: 'Main lagi', go: () => setup(cfg) })
   function matchEnded() {
+    FbRoom.finish(S.g.score.slice())
     const g = S.g, [a, b] = g.score, c = cfg, n0 = c.teams[0].name, n1 = c.teams[1].name
     const ff = g.forfeit === 0 || g.forfeit === 1 ? c.teams[g.forfeit].name + ' tersisa 6 pemain karena kartu merah, dinyatakan kalah.' : ''
     if (c.mode === 'two') return showResult({ kind: 'win', title: a === b ? 'Seri' : (a > b ? 'Pemain 1' : 'Pemain 2') + ' menang!', n0, n1, score: a + ' – ' + b, sub: ff, next: again() })
