@@ -73,7 +73,8 @@ export const CARD_TEXT = {
 }
 export function defaultDesign(kind = 'welcome', opts = {}) {
   const k = kind === 'goodbye' ? 'goodbye' : 'welcome'
-  const C = { ...CARD_COLORS, ...(opts.colors && typeof opts.colors === 'object' ? opts.colors : {}) }
+  // warna kartu welcome/bye tetap; cardColors di setting.js hanya untuk kartu lain
+  const C = CARD_COLORS
   const T = { ...CARD_TEXT[k], ...(opts.text?.[k] && typeof opts.text[k] === 'object' ? opts.text[k] : {}) }
   const col = (n) => hex(C[n], CARD_COLORS[n])
   const z = (name, x, y, size, extra) => ({ type: 'rect', name, x, y, w: size, h: size, shape: 'poly', pts: Z_POINTS, ...extra })
@@ -87,8 +88,8 @@ export function defaultDesign(kind = 'welcome', opts = {}) {
     { type: 'rect', name: 'Cincin foto', x: 86, y: 130, w: 356, h: 356, shape: 'circle', fill: col('panel'), stroke: col('frame'), strokeW: 2, opacity: 0.85 },
     { type: 'avatar', name: 'Foto member', x: 104, y: 148, w: 320, h: 320, shape: 'circle', stroke: col('line'), strokeW: 5, shadow: true, lockRatio: true, userFrame: true },
     { type: 'group', name: 'Foto grup', x: 520, y: 428, w: 72, h: 72, shape: 'circle', stroke: col('frame'), strokeW: 2, lockRatio: true },
-    z('Logo Z', 1172, 56, 44, { fill: col('line') }),
-    text('Brand', 752, 62, 400, 24, 'ZETA API', { color: col('subtext'), spacing: 8, align: 'right' }),
+    z('Logo Z', 998, 56, 44, { fill: col('line') }),
+    text('Brand', 816, 62, 400, 24, 'ZETA API', { color: col('subtext'), spacing: 8, align: 'right' }),
     text('Judul', 516, 176, 700, T.title.length > 9 ? 76 : 100, T.title, { font: 'poppinsb', color: col('title'), spacing: 4 }),
     text('Nama member', 520, 314, 680, 44, '{name}', { color: col('subtext') }),
     line('Garis aksen', 520, 396, 70, 5),
