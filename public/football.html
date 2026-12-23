@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0b0b0c"><title>Football</title>
-<link rel="stylesheet" href="/game-theme.css?v=8"><link rel="stylesheet" href="/game-icons.css?v=8"><link rel="stylesheet" href="/football-assets/style.css?v=15">
+<link rel="stylesheet" href="/game-theme.css?v=8"><link rel="stylesheet" href="/game-icons.css?v=8"><link rel="stylesheet" href="/football-assets/style.css?v=20">
 <script src="/game-icons.js?v=8"></script><script src="/game-assets/loader.js?v=8"></script></head>
 <body>
 <div id="stage">
@@ -44,6 +44,9 @@
     <button class="pb bk" data-p="1" data-a="k" type="button">TEMBAK</button>
   </div>
 
+  <button id="chatb" class="ib hide" type="button" aria-label="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><i id="chatdot" class="hide"></i></button>
+  <div id="chatp" class="hide"><div class="ch"><b>Chat</b><button id="chatx" class="ib sm" type="button" aria-label="Tutup">&times;</button></div><div id="chatlog"></div><div id="chatq"></div><form id="chatf" autocomplete="off"><input id="chati" maxlength="120" placeholder="Tulis pesan…" enterkeyhint="send"><button type="submit">Kirim</button></form></div>
+
   <div id="menu" class="ov">
     <div class="card2 menu">
       <header><h1><i class="gi" data-gi="ball"></i>Football</h1><span class="sp"></span><button id="mmute" class="ib" type="button" aria-label="Suara"></button><button id="mfs" class="ib" type="button" aria-label="Layar penuh"></button></header>
@@ -56,7 +59,8 @@
           <button class="mode" data-mode="two" type="button"><b>2 Pemain</b><small>Berdua di satu layar</small></button>
         </div>
         <div class="opts">
-          <div class="opt"><label>Tim kamu</label><div id="teams" class="teams"></div></div>
+          <div class="opt"><label>Pilih tim kamu</label><div id="teams" class="teams"></div><p id="tname" class="tname"></p></div>
+          <button id="mgo" class="pri bigstart" type="button">Main</button>
           <div class="opt"><label>Level komputer</label><div class="seg" id="lvl"><button data-v="mudah" type="button">Mudah</button><button data-v="sedang" type="button">Sedang</button><button data-v="susah" type="button">Susah</button></div></div>
           <div class="opt"><label>Formasi</label><div class="seg" id="form"><button data-v="4-3-3" type="button">4-3-3</button><button data-v="4-4-2" type="button">4-4-2</button><button data-v="4-2-3-1" type="button">4-2-3-1</button><button data-v="3-5-2" type="button">3-5-2</button></div></div>
           <div class="opt"><label>Taktik</label><div class="seg" id="tac"><button data-v="seimbang" type="button">Seimbang</button><button data-v="menyerang" type="button">Menyerang</button><button data-v="bertahan" type="button">Bertahan</button><button data-v="balik" type="button">Serang balik</button><button data-v="tekan" type="button">Tekan tinggi</button></div></div>
@@ -71,9 +75,10 @@
     <div class="vs"><div class="side"><i id="ib0"></i><b id="in0"></b><small id="ir0"></small></div><span>lawan</span><div class="side"><i id="ib1"></i><b id="in1"></b><small id="ir1"></small></div></div>
     <p id="ihint"></p><div class="row"><button id="igo" class="pri" type="button">Mulai</button><button id="iback" type="button">Kembali</button></div></div></div>
 
-  <div id="pause" class="ov hide"><div class="card2 small"><h2>Jeda</h2><div class="col"><button id="pres" class="pri" type="button">Lanjutkan</button><button id="pq" type="button">Kualitas: Otomatis</button><button id="prst" type="button">Ulangi</button><button id="pmenu" type="button">Menu utama</button></div></div></div>
+  <div id="pause" class="ov hide"><div class="card2 small"><h2>Jeda</h2><p id="pwarn" class="pwarn"></p><div class="col"><button id="pres" class="pri" type="button">Lanjutkan</button><button id="pq" type="button">Kualitas: Otomatis</button><button id="psur" class="danger" type="button">Menyerah</button></div></div></div>
 
-  <div id="res" class="ov hide"><canvas id="conf" aria-hidden="true"></canvas><div class="card2 result"><div id="trophy"></div><h2 id="rt"></h2><div class="score"><span id="rn0"></span><b id="rs"></b><span id="rn1"></span></div><p id="rsub"></p><div class="row"><button id="rnext" class="pri" type="button">Main lagi</button><button id="rmenu" type="button">Menu</button></div></div></div>
+  <div id="res" class="ov hide"><canvas id="conf" aria-hidden="true"></canvas><div class="card2 result"><div id="trophy"></div><h2 id="rt"></h2><div class="score"><span id="rn0"></span><b id="rs"></b><span id="rn1"></span></div><p id="rsub"></p><div class="row"><button id="rnext" class="pri" type="button">Main lagi</button><button id="rmenu" type="button">Ganti tim</button></div></div></div>
 </div>
-<script src="/football-assets/game.js?v=15"></script><script src="/football-assets/sfx.js?v=15"></script><script src="/football-assets/fx.js?v=19"></script><script src="/football-assets/art.js?v=19"></script><script src="/football-assets/app.js?v=19"></script>
+<div id="rot" class="hide"><div class="ph"></div><b>Miringkan HP kamu</b><span>Putar ke mode landscape untuk bermain</span></div>
+<script src="/football-assets/game.js?v=15"></script><script src="/football-assets/sfx.js?v=15"></script><script src="/football-assets/fx.js?v=20"></script><script src="/football-assets/art.js?v=20"></script><script src="/football-assets/app.js?v=20"></script>
 </body></html>

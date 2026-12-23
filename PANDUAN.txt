@@ -1,0 +1,10 @@
+CARA PASANG (zip timpa Football)
+1. Ekstrak zip ini, lalu salin isinya ke folder project, timpa file yang sama:
+   - public/football.html
+   - public/football-assets/app.js
+   - public/football-assets/style.css
+   - CATATAN.txt
+2. Tidak ada file yang harus dihapus. Tidak ada file lama yang diganti namanya atau dipindah.
+3. Jangan sentuh file lain (art.js, fx.js, game.js, sfx.js, server.js, vercel.json, api/, setting/ dan lainnya tetap milikmu).
+4. Deploy ulang. Kalau browser masih memuat versi lama, tutup tab lalu buka lagi
+   (versi cache sudah dinaikkan: app.js, fx.js, art.js, style.css ke ?v=20).

@@ -1,3 +1,11 @@
+ALUR BARU FOOTBALL (tanpa menu)
+- Setelah "Mulai bermain": layar pilih tim -> tombol Main -> langsung bertanding (tanpa menu mode).
+- HP berdiri tidak lagi diputar otomatis; muncul layar "Miringkan HP kamu" sampai landscape (game otomatis dijeda).
+- Chat: tombol di pojok kanan tengah (membuka chat menjeda game). Lawan komputer kadang membalas.
+- Menu Jeda: Lanjutkan, Kualitas, Menyerah (dihitung kalah).
+- Jeda lebih dari 60 detik (termasuk saat HP tegak / tab ditinggal) otomatis kalah. Peringatan muncul 30 dtk terakhir. Batas: PAUSE_MAX di app.js.
+- Catatan: football masih berjalan di sisi klien (lawan komputer), belum online antar-pemain seperti catur/uno.
+
 OPTIMASI UNTUK HP KENTANG (app.js, art.js, fx.js, football.html; cache ?v=19):
 - Biang lag: render pemain 3D baru (~85% waktu frame). Sekarang punya 3 tingkat detail (LOD) per pemain: dekat = penuh, sedang = torso 3 petak tanpa garis tepi + kapsul datar, jauh = kapsul/garis datar. Kepala hitam digambar sekali ke sprite lalu ditempel (tanpa gradien & clip per kepala), mata tanpa clip, radar mini memakai latar cache, pemain di luar layar tidak digambar, bayangan 1 lapis di kualitas sedang/rendah.
 - Operasi gambar per frame: ~4.500 (sebelum) -> ~2.700 (tinggi), ~1.200 (sedang), ~1.000 (rendah).

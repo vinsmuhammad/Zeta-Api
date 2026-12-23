@@ -56,9 +56,10 @@
   }
 
   // ================= layout: SELALU landscape (HP berdiri otomatis diputar lewat CSS) =================
+  let started = false
   const L = { left: 0, top: 0, bw: 1280, bh: 640, rot: false, iw: 1, k: 1 }
   function layout() {
-    const iw = innerWidth, ih = innerHeight, rot = ih > iw, SW = rot ? ih : iw, SH = rot ? iw : ih
+    const iw = innerWidth, ih = innerHeight, rot = false, SW = iw, SH = ih
     stage.style.width = SW + 'px'; stage.style.height = SH + 'px'; stage.style.transform = rot ? `translate(${iw}px,0) rotate(90deg)` : 'none'
     const bw = Math.min(SW, SH * 2), bh = bw / 2
     Object.assign(L, { left: (SW - bw) / 2, top: (SH - bh) / 2, bw, bh, rot, iw })
@@ -67,7 +68,12 @@
     let dpr = Math.min(devicePixelRatio || 1, 2); const maxPx = Q.lv >= 2 ? 960 : Q.lv === 1 ? 1280 : 1920; if (bw * dpr > maxPx) dpr = maxPx / bw // makin rendah kualitas, makin kecil resolusi kanvas (hemat fill-rate GPU)
     L.k = bw * dpr / W; cv.width = Math.round(W * L.k); cv.height = Math.round(H * L.k); ART.setScale(L.k)
   }
-  addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 120))
+  const portrait = () => innerHeight > innerWidth
+  function rotCheck() {
+    const need = started && portrait(); $('rot').classList.toggle('hide', !need)
+    if (need && S.run && !S.paused) setPause(true)
+  }
+  addEventListener('resize', () => { layout(); rotCheck() }); addEventListener('orientationchange', () => setTimeout(() => { layout(); rotCheck() }, 150))
   const toLogical = (e) => { const sx = L.rot ? e.clientY : e.clientX, sy = L.rot ? L.iw - e.clientX : e.clientY; return [(sx - L.left) / L.bw * W, (sy - L.top) / L.bh * H] }
   const toStage = (e) => (L.rot ? [e.clientY, L.iw - e.clientX] : [e.clientX, e.clientY])
 
@@ -183,12 +189,13 @@
   const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement)
   for (const id of ['bfs', 'mfs']) { $(id).innerHTML = ico(IC.fs); if (!fsOK) $(id).classList.add('hide'); $(id).onclick = () => { fullscreen(!isFs()); SFX.click() } }
   $('bpause').innerHTML = ico(IC.pause)
-  addEventListener('game-start', () => { if (touch && fsOK && !isFs()) fullscreen(true) })
+  addEventListener('game-start', () => { started = true; if (touch && fsOK && !isFs()) fullscreen(true); rotCheck() })
 
   const TEAMS = F.TEAMS
   $('teams').innerHTML = TEAMS.map((t, i) => `<button type="button" data-i="${i}" style="--c:${t.c1}" aria-label="${t.name}" title="${t.name}"></button>`).join('')
   function paintMenu() {
     for (const b of $('teams').children) b.classList.toggle('on', +b.dataset.i === set.team)
+    $('tname').textContent = TEAMS[set.team].name
     for (const b of $('lvl').children) b.classList.toggle('on', b.dataset.v === set.level)
     for (const b of $('dur').children) b.classList.toggle('on', +b.dataset.v === set.dur)
     for (const b of $('form').children) b.classList.toggle('on', b.dataset.v === set.form)
@@ -201,6 +208,7 @@
   $('form').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.form = b.dataset.v; save(); paintMenu(); SFX.click() } }
   $('tac').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.tac = b.dataset.v; save(); paintMenu(); SFX.click() } }
   $('dur').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.dur = +b.dataset.v; save(); paintMenu(); SFX.click() } }
+  $('mgo').onclick = () => { SFX.click(); newMode('quick'); $('igo').onclick() }
   $('menu').querySelector('.modes').onclick = (e) => { const b = e.target.closest('.mode'); if (b) { SFX.click(); newMode(b.dataset.mode) } }
 
   // ================= kamera: mode + offset =================
@@ -257,12 +265,14 @@
     $('s0').textContent = $('s1').textContent = '0'; $('clk').textContent = '00:00'
   }
   function startMatch(c, secs) {
+    chatReset()
     FX.clear(); FX.world = true; ART.init(c.theme, c.teams); hudNames(c)
     const g = F.create({ teams: c.teams, human: c.human, level: c.level, secs: secs || set.dur, theme: c.theme, forms: [0, 1].map((t) => (c.human[t] ? set.form : undefined)), tacs: [0, 1].map((t) => (c.human[t] ? set.tac : undefined)), replay: true, on: evMatch }); g.two = c.mode === 'two'
     S = { mode: 'match', g, pen: null, run: true, paused: false, two: c.mode === 'two', done: false, ui: '' }
     $('marks').classList.add('hide'); pad.classList.toggle('two', S.two); $('who1').classList.toggle('hide', !S.two); camShow(false); $('bcam').classList.add('hide'); stage.classList.remove('rp'); $('rskips').classList.add('hide'); $('rskips').classList.toggle('two', S.two); syncUI(); SFX.crowd(.25)
   }
   function startPen(c, tie) {
+    chatReset()
     FX.clear(); FX.world = false; ART.init(c.theme, c.teams); hudNames(c)
     const s = F.createPen({ teams: c.teams, human: c.human, level: c.level, on: evPen })
     S = { mode: 'pen', g: null, pen: s, run: true, paused: false, two: c.mode === 'two', done: false, tie, wh: false, seen: '' }
@@ -276,15 +286,50 @@
   }
   function newDemo() { FX.world = true; ART.init('senja', [TEAMS[set.team], TEAMS[(set.team + 2) % 6]]); demo = F.create({ teams: [TEAMS[set.team], TEAMS[(set.team + 2) % 6]], human: [false, false], level: 'sedang', secs: 99999, intro: false, on: () => {} }) }
   function setPause(v) {
-    if (!S.run) return; S.paused = v; $('pause').classList.toggle('hide', !v); $('bpause').innerHTML = ico(v ? IC.play : IC.pause); if (v) SFX.crowd(0); else SFX.crowd(.25)
+    if (!S.run) return; S.paused = v; pausedAt = v ? Date.now() : 0; $('pwarn').textContent = ''; $('pause').classList.toggle('hide', !v); $('bpause').innerHTML = ico(v ? IC.play : IC.pause); if (v) SFX.crowd(0); else SFX.crowd(.25)
     clr()
   }
   $('bpause').onclick = () => { SFX.click(); setPause(!S.paused) }
   $('pres').onclick = () => { SFX.click(); setPause(false) }
-  $('prst').onclick = () => { SFX.click(); setPause(false); $('pause').classList.add('hide'); cfg.mode === 'pen' ? startPen(cfg, false) : startMatch(cfg) }
   $('pq').onclick = () => { SFX.click(); const order = ['auto', 0, 1, 2]; setQPref(order[(order.indexOf(Q.pref) + 1) % 4]) }
-  $('pmenu').onclick = () => { SFX.back(); $('pause').classList.add('hide'); toMenu() }
-  document.addEventListener('visibilitychange', () => { if (document.hidden && S.run && !S.paused) setPause(true) })
+  $('psur').onclick = () => { SFX.back(); forfeit('menyerah') }
+  // ===== jeda terlalu lama = kalah =====
+  const PAUSE_MAX = 60
+  let pausedAt = 0
+  function pauseWatch() {
+    $('chatb').classList.toggle('hide', !(S.run && S.mode === 'match' && !S.paused && !(S.g && S.g.phase === 'intro')) || !chatp.classList.contains('hide'))
+    if (!S.run || !S.paused || !pausedAt) return
+    const left = PAUSE_MAX - Math.floor((Date.now() - pausedAt) / 1000)
+    if (left <= 0) return forfeit('jeda')
+    $('pwarn').textContent = left <= 30 ? `Jeda terlalu lama: kalah otomatis dalam ${left} dtk` : ''
+  }
+  setInterval(pauseWatch, 500)
+  function forfeit(why) {
+    if (!S.run) return
+    const c = cfg, g = S.g, sc = g ? g.score : [0, 0]
+    $('pause').classList.add('hide'); pausedAt = 0; chatShow(false)
+    S.done = true
+    showResult({ kind: 'lose', title: why === 'jeda' ? 'Kalah: jeda terlalu lama' : 'Kamu menyerah', n0: c.teams[0].name, n1: c.teams[1].name, score: sc[0] + ' – ' + sc[1], sub: c.teams[1].name + ' dinyatakan menang.', next: { label: 'Main lagi', go: () => { newMode(c.mode === 'tourn' ? 'tourn' : c.mode); $('igo').onclick() } } })
+  }
+  // ===== chat (pojok kanan tengah) =====
+  const chatp = $('chatp'), chatlog = $('chatlog')
+  const QUICK = ['Halo!', 'Good game', 'Ayo serang!', 'Mantap 👏', 'Sial 😅']
+  const BOT = ['Santai dulu, bro 😎', 'Gol itu punyaku!', 'Hehe, coba tahan ini', 'GG!', 'Wah, hampir saja', 'Jangan ngelag ya 😂']
+  $('chatq').innerHTML = QUICK.map((t) => `<button type="button">${t}</button>`).join('')
+  function chatAdd(who, t, cls) { const p = document.createElement('p'); if (cls) p.className = cls; if (who) { const b = document.createElement('b'); b.textContent = who + ': '; p.appendChild(b) } p.appendChild(document.createTextNode(t)); chatlog.appendChild(p); while (chatlog.children.length > 40) chatlog.firstChild.remove(); chatlog.scrollTop = 1e9 }
+  function chatShow(v) { chatp.classList.toggle('hide', !v); $('chatb').classList.toggle('hide', v || !(S.run && !S.paused)); if (v) { $('chatdot').classList.add('hide'); if (S.run && !S.paused) setPause(true); $('pause').classList.add('hide'); pausedAt = 0 } }
+  function chatReset() { chatlog.textContent = ''; chatAdd('', 'Chat pertandingan. Lawan komputer kadang membalas.', 's'); chatShow(false) }
+  function chatSend(t) {
+    t = String(t || '').trim().slice(0, 120); if (!t) return
+    chatAdd('Kamu', t)
+    if (cfg && !cfg.human[1] && Math.random() < .7) setTimeout(() => { if (!S.run) return; chatAdd(cfg.teams[1].code, BOT[(Math.random() * BOT.length) | 0], 'o'); if (chatp.classList.contains('hide')) $('chatdot').classList.remove('hide') }, 1200 + Math.random() * 1500)
+  }
+  $('chatb').onclick = () => { SFX.click(); chatShow(true) }
+  $('chatx').onclick = () => { SFX.click(); chatShow(false); if (S.run && S.paused) setPause(false) }
+  $('chatq').onclick = (e) => { const b = e.target.closest('button'); if (b) { SFX.click(); chatSend(b.textContent) } }
+  $('chatf').onsubmit = (e) => { e.preventDefault(); chatSend($('chati').value); $('chati').value = '' }
+  $('chati').addEventListener('keydown', (e) => e.stopPropagation())
+  document.addEventListener('visibilitychange', () => { if (document.hidden && S.run && !S.paused) setPause(true); else pauseWatch() })
 
   // ================= kejadian pertandingan -> suara & efek =================
   const dnY = (y) => 560 - y // FX memakai y ke bawah dengan tanah di 560

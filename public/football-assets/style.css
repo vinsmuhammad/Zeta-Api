@@ -148,3 +148,32 @@ button, .ov, .ov * { touch-action: manipulation }
 #rskips:not(.two) #rskip1 { display: none }
 .rsk.done { background: rgba(35, 165, 90, .88); border-color: #36e06a; cursor: default }
 .rp #who0, .rp #who1, .rp #toast { display: none !important }
+
+/* ===== alur baru: tanpa menu, pilih tim, landscape wajib ===== */
+.menu { width: min(100%, calc(420 * var(--u))) }
+.menu .lead, .menu .modes, .menu .opt:not(:first-child), .menu .keys { display: none }
+.menu .cols { grid-template-columns: 1fr }
+.menu .teams { justify-content: center; gap: calc(10 * var(--u)) }
+.menu .teams button { width: calc(42 * var(--u)); height: calc(42 * var(--u)) }
+.menu .opt label { text-align: center }
+.tname { margin: calc(8 * var(--u)) 0 0; text-align: center; font-weight: 700; font-size: calc(15 * var(--u)) }
+.bigstart { width: 100%; padding: calc(12 * var(--u)); border-radius: calc(10 * var(--u)); font-weight: 700; font-size: calc(16 * var(--u)); cursor: pointer; background: var(--acc); color: #0b0b0c; border: 1px solid var(--acc) }
+.pwarn { margin: calc(-6 * var(--u)) 0 calc(10 * var(--u)); color: #f0b24a; font-size: calc(11 * var(--u)); min-height: 1.2em }
+.card2 .col button.danger { color: #ff6b6b; border-color: #5a2a2a }
+#rot { position: fixed; inset: 0; z-index: 2147482000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0b0b0c; color: #ececef; font-family: system-ui, sans-serif; text-align: center; padding: 24px }
+#rot.hide { display: none }
+#rot b { font-size: 22px } #rot span { color: #8d8e94; font-size: 14px }
+#rot .ph { width: 54px; height: 92px; border: 3px solid #f2f2f5; border-radius: 10px; animation: rotph 2.2s ease-in-out infinite }
+@keyframes rotph { 0%, 20% { transform: rotate(0) } 60%, 100% { transform: rotate(-90deg) } }
+#chatb { position: absolute; right: calc(10 * var(--u)); top: 50%; transform: translateY(-50%); z-index: 4; width: calc(40 * var(--u)); height: calc(40 * var(--u)); border-radius: 50%; background: rgba(20, 20, 22, .72); border: 1px solid var(--line); color: #fff; display: grid; place-items: center; padding: 0 }
+#chatb svg { width: 55%; height: 55%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round }
+#chatb.hide, #chatp.hide, #chatdot.hide { display: none }
+#chatdot { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #f04747 }
+#chatp { position: absolute; right: calc(10 * var(--u)); top: 50%; transform: translateY(-50%); z-index: 6; width: calc(230 * var(--u)); max-height: 80%; display: flex; flex-direction: column; gap: calc(6 * var(--u)); padding: calc(8 * var(--u)); background: rgba(20, 20, 22, .94); border: 1px solid var(--line); border-radius: calc(12 * var(--u)); box-sizing: border-box }
+#chatp .ch { display: flex; justify-content: space-between; align-items: center }
+#chatlog { flex: 1; min-height: calc(70 * var(--u)); max-height: calc(120 * var(--u)); overflow-y: auto; font-size: calc(11.5 * var(--u)); line-height: 1.4; display: flex; flex-direction: column; gap: 3px }
+#chatlog p { margin: 0; word-break: break-word } #chatlog p b { color: #9ab8ff } #chatlog p.o b { color: #ffb07a } #chatlog p.s { color: var(--mute) }
+#chatq { display: flex; flex-wrap: wrap; gap: 4px }
+#chatq button { padding: 3px 8px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); color: var(--text, #eee); font-size: calc(11 * var(--u)); cursor: pointer }
+#chatf { display: flex; gap: 4px } #chatf input { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; background: #0b0b0c; border: 1px solid var(--line); color: #fff; font-size: 16px }
+#chatf button { padding: 0 10px; border-radius: 8px; background: var(--acc); color: #0b0b0c; border: 0; font-weight: 700 }
