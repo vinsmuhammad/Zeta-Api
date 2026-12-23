@@ -1,10 +1,14 @@
-CARA PASANG (zip timpa Football)
-1. Ekstrak zip ini, lalu salin isinya ke folder project, timpa file yang sama:
-   - public/football.html
-   - public/football-assets/app.js
-   - public/football-assets/style.css
-   - CATATAN.txt
-2. Tidak ada file yang harus dihapus. Tidak ada file lama yang diganti namanya atau dipindah.
-3. Jangan sentuh file lain (art.js, fx.js, game.js, sfx.js, server.js, vercel.json, api/, setting/ dan lainnya tetap milikmu).
-4. Deploy ulang. Kalau browser masih memuat versi lama, tutup tab lalu buka lagi
-   (versi cache sudah dinaikkan: app.js, fx.js, art.js, style.css ke ?v=20).
+FOOTBALL BERBASIS RUANG (hanya pemilik yang main, lainnya menonton)
+
+API  (salin isi folder API/ ke project API, timpa yang sama):
+  lib/rooms.js                      (daftarkan game football)
+  lib/gameapi.js                    (aksi 'sync' + football hanya mode bot)
+  lib/games/football.js             (BARU)
+  public/football.html
+  public/football-assets/app.js
+  public/football-assets/room.js    (BARU)
+  public/football-assets/style.css
+BOT  (salin BOT/plugins/Game/football.js ke bot, timpa).
+
+Tidak ada file yang dihapus. Setelah deploy, minta ruang baru lewat bot:  .football bot sedang
+Link lama /football (tanpa kode ruang) tidak lagi bisa dimainkan; hanya menampilkan petunjuk.
