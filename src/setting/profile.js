@@ -54,7 +54,7 @@ boot('Pengaturan Profil', (S) => {
     gB.innerHTML = ''; gF.innerHTML = ''; gG.innerHTML = ''
     sB.classList.toggle('hide', (cat.banners || []).length <= 8); sF.classList.toggle('hide', (cat.frames || []).length <= 8); sG.classList.toggle('hide', (cat.badges || []).length <= 8)
     const none = (txt) => `<span>${txt}</span>`
-    let t = tile(none('Putih polos'), st.banner === '', true); t.onclick = () => { st.banner = ''; sync() }; gB.append(t)
+    let t = tile(none('Bawaan'), st.banner === '', true); t.onclick = () => { st.banner = ''; sync() }; gB.append(t)
     for (const it of (cat.banners || []).filter((x) => match('banners', x))) { t = tile(`<img src="${url('banners', it)}" alt="${esc(it.name)}" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(it.name)}'))">`, st.banner === it.id, true, it.animated); t.title = it.name; t.onclick = () => { st.banner = it.id; sync() }; gB.append(t) }
     t = tile(customURL ? `<img src="${customURL}">` : none('+ Upload banner'), st.banner === 'custom', true); t.onclick = async () => {
       if (customURL && st.banner !== 'custom') { st.banner = 'custom'; return sync() }
@@ -91,7 +91,7 @@ boot('Pengaturan Profil', (S) => {
     do {
       again = false
       const bIt = st.banner && st.banner !== 'custom' ? find('banners', st.banner) : null
-      const bannerSrc = st.banner === 'custom' ? customURL : bIt ? url('banners', bIt) : ''
+      const bannerSrc = st.banner === 'custom' ? customURL : bIt ? url('banners', bIt) : '/media/profile/banner-default.jpg'
       const fIt = st.frame ? find('frames', st.frame) : null
       const gIts = st.badges.map((id) => find('badges', id) || null)
       const [bannerImg, frame, ...badges] = await Promise.all([bannerSrc ? loadImage(bannerSrc) : null, fIt ? loadImage(url('frames', fIt)) : null, ...gIts.map((it) => (it ? loadImage(url('badges', it)) : null))])

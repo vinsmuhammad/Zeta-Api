@@ -1,6 +1,3 @@
-// cardrender.js — renderer kartu yang dipakai BERSAMA oleh website (canvas browser) dan bot (@napi-rs/canvas).
-// Hanya memakai API Canvas2D standar, jadi tampilan preview di web = hasil di WhatsApp.
-// File ini ada dua salinan identik: email-api/public/setting/cardrender.js dan Bot/lib/cardrender.js (ubah satu, salin ke yang lain).
 
 export const FONTS = [
   { id: 'archivo', label: 'Archivo Black', file: 'ArchivoBlack-Regular.ttf' },
@@ -18,6 +15,24 @@ export const LIMITS = { W: 1280, H: 640, maxBlocks: 60, maxImages: 6, maxImageBy
 export const PLACEHOLDERS = ['{name}', '{number}', '{group}', '{count}', '{date}']
 
 const PI = Math.PI
+
+// Logo Z dari gambar menu (koordinat 0..1)
+export const Z_POINTS = [[0, 0.139], [0.139, 0], [1, 0], [1, 0.202], [0.342, 0.801], [1, 0.801], [1, 0.861], [0.861, 1], [0, 1], [0, 0.801], [0.658, 0.202], [0, 0.202]]
+export function zMark(ctx, x, y, size, { fill = '#ffffff', stroke = '', alpha = 1 } = {}) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.beginPath()
+  Z_POINTS.forEach(([px, py], i) => (i ? ctx.lineTo(x + px * size, y + py * size) : ctx.moveTo(x + px * size, y + py * size)))
+  ctx.closePath()
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke() } else { ctx.fillStyle = fill; ctx.fill() }
+  ctx.restore()
+}
+export function zBackground(ctx, W, H) {
+  const g = ctx.createLinearGradient(0, 0, W, 0)
+  g.addColorStop(0, '#0a0b0d'); g.addColorStop(1, '#1f2024')
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
+  const size = H * 0.95
+  zMark(ctx, W - size * 0.95, H * 0.04, size, { stroke: '#d4d4d9', alpha: 0.12 })
+  zMark(ctx, W - size * 1.12, -H * 0.08, size * 1.18, { stroke: '#d4d4d9', alpha: 0.06 })
+}
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n))
 const rgba = (h, a) => { const n = parseInt(String(h).slice(1), 16) || 0; return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})` }
 const num = (v, d, a, b) => { v = Number(v); return Number.isFinite(v) ? clamp(v, a, b) : d }
@@ -25,11 +40,8 @@ const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.to
 const str = (v, max, d = '') => (typeof v === 'string' ? [...v].slice(0, max).join('') : d)
 const oneOf = (v, list, d) => (list.includes(v) ? v : d)
 
-// font kartu tidak punya emoji / huruf non-latin → dibuang supaya tidak jadi kotak. Huruf "unik" dinormalkan dulu
 export const cleanText = (t) => String(t ?? '').normalize('NFKC').replace(/[^ -ɏ‐-‧\s]/g, '').replace(/\s+/g, ' ').trim()
 
-// ---------------------------------------------------------------- bentuk
-// Bentuk balok. Titik-titik bentuk jadi dinormalkan 0..1 terhadap kotak blok, jadi ikut berubah saat diubah ukurannya.
 export const SHAPE_LIST = [
   ['rect', 'Kotak'], ['rounded', 'Tumpul'], ['circle', 'Bulat'], ['triangle', 'Segitiga'], ['rtriangle', 'Siku-siku'],
   ['diamond', 'Belah ketupat'], ['parallelogram', 'Jajar genjang'], ['trapezoid', 'Trapesium'], ['hexagon', 'Segi enam'],
@@ -41,7 +53,6 @@ const SHAPE_PTS = {
   hexagon: [[0.25, 0], [0.75, 0], [1, 0.5], [0.75, 1], [0.25, 1], [0, 0.5]],
   tab: [[0, 0], [0.3948, 0], [0.4466, 0.613], [1, 0.613], [1, 1], [0, 1]]
 }
-// titik bentuk (0..1) untuk uji klik di editor; null = bentuk tanpa titik (bulat, kotak, kilau, siku)
 export function shapePoints(shape, b) {
   if (shape === 'poly') return b?.pts || null
   if (shape === 'star5') return Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 0.4 : 1, a = -PI / 2 + i * PI / 5; return [0.5 + Math.cos(a) * r / 2, 0.5 + Math.sin(a) * r / 2] })
@@ -51,75 +62,49 @@ const RECT_SHAPES = [...SHAPE_LIST.map((x) => x[0]), 'poly']
 const PHOTO_SHAPES = ['circle', 'square', 'rounded', 'rect', 'diamond', 'hexagon', 'star5', 'triangle']
 export const ICONS = [['group', 'Grup'], ['person', 'Orang'], ['heart', 'Hati'], ['star', 'Bintang']]
 
-// ---------------------------------------------------------------- desain welcome / goodbye
-// Template bawaan = kartu bawaan bot (lib/canvas.js, 2880x1440) yang diperkecil 0.444x, tiap bagiannya satu blok supaya semuanya bisa diedit.
 export const CARD_COLORS = {
-  bgTop: '#101113', bgBottom: '#020303', shape: '#2a2b2e', stripe: '#8b8c90', panel: '#0a0a0b', frame: '#d4d4d9', bracket: '#ffffff',
+  bgTop: '#0a0b0d', bgBottom: '#1f2024', shape: '#3a3c42', stripe: '#8b8c90', panel: '#0a0a0b', frame: '#d4d4d9', bracket: '#ffffff',
   photoBg: '#303135', placeholder: '#7d7e84', line: '#ffffff', title: '#ffffff', text: '#ffffff', subtext: '#b9b9bf', muted: '#7b7c82', member: '#e9e9ec'
 }
-const TITLE_CHAR_W = 187 // lebar rata-rata satu huruf judul (Archivo Black 232px)
+const TITLE_CHAR_W = 187
 export const CARD_TEXT = {
   welcome: { title: 'WELCOME', to: 'TO', tagline: 'ENJOY YOUR STAY!', member: 'MEMBER KE' },
   goodbye: { title: 'GOODBYE', to: 'TO', tagline: 'SEE YOU AGAIN!', member: 'MEMBER KE' }
 }
-// opts: { colors, text } = setting.cardColors / setting.cardText milik bot (boleh kosong)
 export function defaultDesign(kind = 'welcome', opts = {}) {
   const k = kind === 'goodbye' ? 'goodbye' : 'welcome'
   const C = { ...CARD_COLORS, ...(opts.colors && typeof opts.colors === 'object' ? opts.colors : {}) }
   const T = { ...CARD_TEXT[k], ...(opts.text?.[k] && typeof opts.text[k] === 'object' ? opts.text[k] : {}) }
   const col = (n) => hex(C[n], CARD_COLORS[n])
-  const S = 1280 / 2880
-  const q = (n) => Math.round(n * S * 10) / 10
-  const poly = (name, x0, y0, x1, y1, pts, extra) => ({ type: 'rect', name, x: q(x0), y: q(y0), w: q(x1 - x0), h: q(y1 - y0), shape: 'poly', pts: pts.map(([x, y]) => [(x - x0) / (x1 - x0), (y - y0) / (y1 - y0)]), ...extra })
-  const titleSize = q(Math.min(232, Math.floor(232 * 1130 / (Math.max(1, [...String(T.title)].length) * TITLE_CHAR_W))))
+  const z = (name, x, y, size, extra) => ({ type: 'rect', name, x, y, w: size, h: size, shape: 'poly', pts: Z_POINTS, ...extra })
+  const echo = (name, x, y, size, opacity) => z(name, x, y, size, { fill: col('shape'), alpha: 0, stroke: col('frame'), strokeW: 1.5, opacity, locked: true })
+  const line = (name, x, y, w, h, extra) => ({ type: 'rect', name, x, y, w, h, shape: 'rect', fill: col('line'), ...extra })
+  const text = (name, x, y, w, size, value, extra) => ({ type: 'text', name, x, y, w, h: size * 1.3, text: value, font: 'poppins', size, color: col('text'), align: 'left', ...extra })
+  // foto di kiri, teks di kanan (kebalikan dari gambar menu)
   const blocks = [
-    poly('Bidang miring 1', 0, 0, 1500, 1440, [[0, 900], [820, 0], [1500, 0], [560, 1440], [0, 1440]], { fill: col('shape'), opacity: 0.35, locked: true }),
-    poly('Bidang miring 2', 900, 0, 2300, 1440, [[1700, 0], [2300, 0], [1500, 1440], [900, 1440]], { fill: col('shape'), opacity: 0.18, locked: true }),
-    poly('Bidang miring 3', 2200, 380, 2880, 1440, [[2880, 380], [2880, 1440], [2200, 1440]], { fill: col('shape'), opacity: 0.3, locked: true })
+    echo('Garis Z luar', 700, 30, 600, 0.09),
+    echo('Garis Z tengah', 750, 80, 500, 0.15),
+    { type: 'rect', name: 'Cincin foto', x: 86, y: 130, w: 356, h: 356, shape: 'circle', fill: col('panel'), stroke: col('frame'), strokeW: 2, opacity: 0.85 },
+    { type: 'avatar', name: 'Foto member', x: 104, y: 148, w: 320, h: 320, shape: 'circle', stroke: col('line'), strokeW: 5, shadow: true, lockRatio: true, userFrame: true },
+    { type: 'group', name: 'Foto grup', x: 520, y: 428, w: 72, h: 72, shape: 'circle', stroke: col('frame'), strokeW: 2, lockRatio: true },
+    z('Logo Z', 1172, 56, 44, { fill: col('line') }),
+    text('Brand', 752, 62, 400, 24, 'ZETA API', { color: col('subtext'), spacing: 8, align: 'right' }),
+    text('Judul', 516, 176, 700, T.title.length > 9 ? 76 : 100, T.title, { font: 'poppinsb', color: col('title'), spacing: 4 }),
+    text('Nama member', 520, 314, 680, 44, '{name}', { color: col('subtext') }),
+    line('Garis aksen', 520, 396, 70, 5),
+    text('Nama grup', 612, 434, 604, 26, `${T.to} {group}`, { color: col('muted'), upper: true, spacing: 3 }),
+    text('Tagline', 612, 472, 604, 22, T.tagline, { color: col('muted'), spacing: 5, upper: true }),
+    line('Garis bawah', 64, 546, 1152, 2, { opacity: 0.18 }),
+    { type: 'icon', name: 'Ikon member', icon: 'group', x: 64, y: 574, w: 32, h: 32, color: col('member') },
+    text('Member ke', 110, 576, 500, 22, `${T.member} {count}`, { color: col('member'), spacing: 6, upper: true })
   ]
-  // garis-garis miring kiri atas (3) dan kanan bawah (6)
-  for (let i = 0; i < 3; i++) {
-    const xl = 270 - i * 165, yb = 270 + i * 90
-    blocks.push({ type: 'rect', name: `Garis kiri atas ${i + 1}`, x: q(xl - 0.4 * yb), y: 0, w: q(105), h: q(yb), shape: 'rect', skew: -38.66, fill: col('stripe'), opacity: 0.6 })
-  }
-  for (let i = 0; i < 6; i++) {
-    const x = 2440 + i * 72
-    blocks.push({ type: 'rect', name: `Garis kanan bawah ${i + 1}`, x: q(x + 30), y: q(1258), w: q(50), h: q(105), shape: 'rect', skew: -29.74, fill: col('stripe'), opacity: 0.6 })
-  }
-  blocks.push(
-    // dekor tengah: kilau + garis tipis, balok tebal + garis tipis
-    { type: 'rect', name: 'Kilau', x: q(1282 - 62), y: q(392 - 58), w: q(124), h: q(116), shape: 'star', fill: col('line') },
-    { type: 'rect', name: 'Garis tipis atas', x: q(1405), y: q(392), w: q(1075), h: q(3), shape: 'rect', fill: col('line'), fill2: col('line'), alpha2: 0, angle: 90, opacity: 0.8 },
-    { type: 'rect', name: 'Balok tebal', x: q(1209), y: q(887), w: q(290), h: q(15), shape: 'rect', fill: col('line') },
-    { type: 'rect', name: 'Garis tipis bawah', x: q(1440), y: q(898), w: q(960), h: q(3), shape: 'rect', fill: col('line'), fill2: col('line'), alpha2: 0, angle: 90, opacity: 0.7 },
-    // panel bar "Member ke"
-    { type: 'rect', name: 'Panel member', x: q(950), y: q(1241), w: q(1930), h: q(199), shape: 'tab', fill: col('panel'), alpha: 0, fill2: col('panel'), alpha2: 1, stop: 0.18, angle: 90, opacity: 0.9 },
-    poly('Garis panel', 950, 1241, 2880, 1363, [[950, 1241], [1712, 1241], [1812, 1363], [2880, 1363]], { open: true, fill: col('frame'), alpha: 0, stroke: col('frame'), strokeW: 1.4, opacity: 0.55 }),
-    // foto member: siku, foto, bingkai dalam
-    { type: 'rect', name: 'Siku foto member', x: q(581 - 402), y: q(732 - 402), w: q(804), h: q(804), rot: -5.3, shape: 'corners', radius: q(118), stroke: col('bracket'), strokeW: 3.1, fill: col('bracket'), alpha: 0 },
-    { type: 'avatar', name: 'Foto member', x: q(581 - 350), y: q(732 - 350), w: q(700), h: q(700), rot: -5.3, shape: 'square', radius: 0, stroke: col('frame'), strokeW: 3.6, shadow: false, lockRatio: true },
-    { type: 'rect', name: 'Bingkai dalam foto', x: q(581 - 340), y: q(732 - 340), w: q(680), h: q(680), rot: -5.3, shape: 'rect', fill: '#ffffff', alpha: 0, stroke: '#ffffff', strokeW: 1.3, opacity: 0.25 },
-    // foto grup: cincin luar, cincin dalam, foto
-    { type: 'rect', name: 'Cincin grup luar', x: q(2560 - 248), y: q(702 - 248), w: q(496), h: q(496), shape: 'circle', fill: '#000000', alpha: 0.65, stroke: col('frame'), strokeW: 2.7 },
-    { type: 'rect', name: 'Cincin grup dalam', x: q(2560 - 208), y: q(702 - 208), w: q(416), h: q(416), shape: 'circle', fill: '#000000', alpha: 0, stroke: col('frame'), strokeW: 1.3, opacity: 0.7 },
-    { type: 'group', name: 'Foto grup', x: q(2560 - 202), y: q(702 - 202), w: q(404), h: q(404), shape: 'circle', radius: 0, stroke: col('frame'), strokeW: 0, lockRatio: true },
-    // teks (judul menyusut otomatis kalau terlalu lebar, sama seperti di bot: ± 187px per huruf pada ukuran 232)
-    { type: 'text', name: 'Judul', x: q(1671 - 565), y: q(700) - 0.95 * titleSize, w: q(1130), h: titleSize * 1.2, text: T.title, font: 'archivo', size: titleSize, color: col('title'), align: 'center', italic: true, shadow: true },
-    { type: 'text', name: 'Nama grup', x: q(1671 - 565), y: q(803) - 0.35 * q(60) - q(60) * 0.6, w: q(1130), h: q(60) * 1.2, text: `${T.to} {group}`, font: 'poppins', size: q(60), color: col('text'), align: 'center', spacing: q(18), upper: true, italic: true },
-    { type: 'text', name: 'Tagline', x: q(1671 - 575), y: q(1027) - 0.35 * q(46) - q(46) * 0.6, w: q(1150), h: q(46) * 1.2, text: T.tagline, font: 'poppins', size: q(46), color: col('muted'), align: 'center', spacing: q(30), upper: true, italic: true },
-    // bar bawah: ikon | garis | MEMBER KE N
-    { type: 'icon', name: 'Ikon member', icon: 'group', x: 443.9, y: 570.3, w: 31, h: 31, color: col('member') },
-    { type: 'rect', name: 'Pemisah member', x: 483.3, y: 574.6, w: 1.8, h: 22.1, shape: 'rect', fill: col('member'), opacity: 0.8 },
-    { type: 'text', name: 'Member ke', x: 500, y: 592.7 - 0.95 * 18.8, w: 251, h: 18.8 * 1.2, text: `${T.member} {count}`, font: 'poppins', size: 18.8, color: col('member'), align: 'left', spacing: 9.8, upper: true, italic: true }
-  )
   return {
     v: 2,
-    bg: { type: 'gradient', c1: col('bgTop'), c2: col('bgBottom'), angle: 180, image: '', dim: 0 },
+    bg: { type: 'gradient', c1: col('bgTop'), c2: col('bgBottom'), angle: 90, image: '', dim: 0 },
     blocks: blocks.map((b, i) => ({ rot: 0, opacity: 1, id: 'd' + (i + 1), ...b }))
   }
 }
 
-// validasi & rapikan desain (dipakai server saat simpan dan bot saat menerapkan). Tidak pernah melempar error.
 export const FRAME_SCALE = (2.56 * 112) / 212
 
 export function sanitizeDesign(d, kind = 'welcome') {
@@ -184,7 +169,6 @@ export function sanitizeDesign(d, kind = 'welcome') {
   return { v: 2, bg, blocks }
 }
 
-// semua id gambar upload yang dipakai desain
 export const designImages = (d) => [...new Set([d.bg?.image, ...(d.blocks || []).map((b) => b.src)].filter(Boolean))]
 
 export function fillTemplate(t, data) {
@@ -192,7 +176,6 @@ export function fillTemplate(t, data) {
   return String(t ?? '').replace(/\{(name|number|group|count|date)\}/gi, (_, k) => String(map[k.toLowerCase()] ?? ''))
 }
 
-// ---------------------------------------------------------------- helper gambar
 function cover(ctx, img, x, y, w, h) {
   const s = Math.max(w / img.width, h / img.height)
   const dw = img.width * s, dh = img.height * s
@@ -209,7 +192,6 @@ function roundPath(ctx, x, y, w, h, r) {
   ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r)
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath()
 }
-// bentuk berpusat di (0,0). b = blok (untuk bentuk bebas: b.pts / b.open)
 function shapePath(ctx, shape, w, h, radius, b) {
   if (shape === 'circle') { ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, PI * 2) }
   else if (shape === 'rounded') roundPath(ctx, -w / 2, -h / 2, w, h, radius)
@@ -218,7 +200,7 @@ function shapePath(ctx, shape, w, h, radius, b) {
     ctx.beginPath()
     pts.forEach(([px, py], i) => (i ? ctx.lineTo(-w / 2 + px * w, -h / 2 + py * h) : ctx.moveTo(-w / 2 + px * w, -h / 2 + py * h)))
     if (!(shape === 'poly' && b.open)) ctx.closePath()
-  } else if (shape === 'star') { // kilau 4 sudut
+  } else if (shape === 'star') {
     const x = w / 2, y = h / 2, c = 0.08
     ctx.beginPath(); ctx.moveTo(0, -y); ctx.quadraticCurveTo(x * c, -y * c, x, 0); ctx.quadraticCurveTo(x * c, y * c, 0, y)
     ctx.quadraticCurveTo(-x * c, y * c, -x, 0); ctx.quadraticCurveTo(-x * c, -y * c, 0, -y); ctx.closePath()
@@ -226,7 +208,7 @@ function shapePath(ctx, shape, w, h, radius, b) {
     ctx.beginPath()
     for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.4 : 1, a = -PI / 2 + i * PI / 5; const px = Math.cos(a) * r * w / 2, py = Math.sin(a) * r * h / 2; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py) }
     ctx.closePath()
-  } else if (shape === 'corners') { // siku di empat sudut; panjang lengan = radius
+  } else if (shape === 'corners') {
     const L = Math.min(radius || 40, w / 2, h / 2), x = w / 2, y = h / 2
     ctx.beginPath()
     ctx.moveTo(-x, -y + L); ctx.lineTo(-x, -y); ctx.lineTo(-x + L, -y)
@@ -259,7 +241,6 @@ function starIcon(ctx, r, color) {
   ctx.closePath(); ctx.fill()
 }
 
-// gradasi bergaya CSS: 0 = ke atas, 90 = ke kanan, 180 = ke bawah
 function linear(ctx, x, y, w, h, angle, c1, c2, stop = 1) {
   const a = angle * PI / 180, dx = Math.sin(a), dy = -Math.cos(a)
   const half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2, cx = x + w / 2, cy = y + h / 2
@@ -268,7 +249,6 @@ function linear(ctx, x, y, w, h, angle, c1, c2, stop = 1) {
   return g
 }
 
-// ---------------------------------------------------------------- teks
 function lineWidth(ctx, s, spacing) {
   if (!spacing) return ctx.measureText(s).width
   return [...s].reduce((w, c) => w + ctx.measureText(c).width + spacing, -spacing)
@@ -318,11 +298,7 @@ function drawText(ctx, b, data) {
   })
 }
 
-// ---------------------------------------------------------------- render desain
-/**
- * env  : { createCanvas(w,h), image(id) -> Promise<img|null> }   (image = gambar upload desain)
- * data : { name, number, group, count, date, avatar: img|null, groupPic: img|null }
- */
+
 export async function renderDesign(env, design, data, { scale = 1, layers = null } = {}) {
   const { W, H } = LIMITS
   const fresh = () => {
@@ -347,7 +323,7 @@ export async function renderDesign(env, design, data, { scale = 1, layers = null
     ctx.globalAlpha = b.opacity
     ctx.translate(b.x + b.w / 2, b.y + b.h / 2)
     ctx.rotate(b.rot * PI / 180)
-    try { await drawBlock(ctx, b, env, data) } catch (e) { /* satu blok gagal tidak boleh menggagalkan kartu */ }
+    try { await drawBlock(ctx, b, env, data) } catch (e) {   }
     const framed = b.type === 'avatar' && b.shape === 'circle' && b.userFrame
     const fw = b.w * FRAME_SCALE, fh = b.h * FRAME_SCALE
     if (framed && !layers && data.userFrame) ctx.drawImage(data.userFrame, -fw / 2, -fh / 2, fw, fh)
@@ -385,7 +361,6 @@ async function drawBlock(ctx, b, env, data) {
     if (b.strokeW) { ctx.lineWidth = b.strokeW; ctx.strokeStyle = b.stroke; ctx.lineJoin = b.shape === 'corners' ? 'miter' : 'round'; ctx.lineCap = 'butt'; ctx.stroke() }
     return
   }
-  // image / avatar / group
   const img = b.type === 'image' ? await env.image(b.src) : b.type === 'avatar' ? data.avatar : data.groupPic
   shapePath(ctx, b.shape, b.w, b.h, b.radius)
   ctx.fillStyle = '#303135'
@@ -400,13 +375,12 @@ async function drawBlock(ctx, b, env, data) {
   if (b.strokeW) { shapePath(ctx, b.shape, b.w, b.h, b.radius); ctx.lineWidth = b.strokeW; ctx.strokeStyle = b.stroke; ctx.stroke() }
 }
 
-// ---------------------------------------------------------------- kartu profil (.profile)
-export const PROFILE = { W: 1280, H: 720, BANNER_H: 240, AV: { cx: 180, cy: 250, r: 112 }, BADGE_SLOTS: 6, BADGE_X: 52, BADGE_Y: 492 }
+export const PROFILE = { W: 1280, H: 720, BANNER_H: 240, AV: { cx: 180, cy: 250, r: 112 }, BADGE_SLOTS: 6, BADGE_X: 924, BADGE_Y: 270 }
 export const frameRect = () => { const { cx, cy, r } = PROFILE.AV, s = r * 2.56; return { x: cx - s / 2, y: cy - s / 2, w: s, h: s } }
 export const badgeRect = (i) => ({ x: PROFILE.BADGE_X + 32 + i * 48 - 19, y: PROFILE.BADGE_Y + 28 - 19, w: 38, h: 38 })
 export const maskNumber = (n) => (String(n).length > 7 ? `+${String(n).slice(0, 4)}••••${String(n).slice(-3)}` : '')
 
-const F_TITLE = 'wf-archivo', F_MED = 'wf-poppins'
+const F_TITLE = 'wf-poppinsb', F_MED = 'wf-poppins'
 
 function fit(ctx, t, maxW) {
   if (ctx.measureText(t).width <= maxW) return t
@@ -431,7 +405,7 @@ function ptext(ctx, s, x, y, { size = 24, font = F_MED, color = '#fff', maxW = 6
   }
   ctx.restore()
 }
-const plabel = (ctx, s, x, y) => ptext(ctx, s, x, y, { size: 17, color: '#8d8e94', spacing: 3, skew: -0.2 })
+const plabel = (ctx, s, x, y) => ptext(ctx, s, x, y, { size: 16, color: '#8d8e94', spacing: 4 })
 
 function pwrap(ctx, s, maxW, maxLines) {
   const lines = ['']
@@ -452,49 +426,45 @@ function pwrap(ctx, s, maxW, maxLines) {
 }
 function panel(ctx, x, y, w, h) {
   ctx.save()
-  roundPath(ctx, x, y, w, h, 14)
-  ctx.fillStyle = 'rgba(10,10,11,0.82)'; ctx.fill()
-  ctx.strokeStyle = 'rgba(212,212,217,0.22)'; ctx.lineWidth = 2; ctx.stroke()
+  roundPath(ctx, x, y, w, h, 10)
+  ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill()
+  ctx.strokeStyle = 'rgba(255,255,255,0.11)'; ctx.lineWidth = 1.5; ctx.stroke()
   ctx.restore()
 }
-function pbackground(ctx) {
-  const { W, H } = PROFILE
-  const g = ctx.createLinearGradient(0, 0, 0, H)
-  g.addColorStop(0, '#17181b'); g.addColorStop(1, '#030404')
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
-  ctx.fillStyle = '#2a2b2e'
-  ctx.globalAlpha = 0.35; poly(ctx, [[0, 520], [365, 0], [665, 0], [160, H], [0, H]]); ctx.fill()
-  ctx.globalAlpha = 0.2; poly(ctx, [[760, 0], [1030, 0], [670, H], [400, H]]); ctx.fill()
-  ctx.globalAlpha = 0.3; poly(ctx, [[W, 190], [W, H], [940, H]]); ctx.fill()
-  ctx.globalAlpha = 0.6; ctx.fillStyle = '#8b8c90'
-  for (let i = 0; i < 6; i++) { const x = 1075 + i * 34; poly(ctx, [[x + 24, 692], [x + 46, 692], [x + 24, H], [x + 2, H]]); ctx.fill() }
-  ctx.globalAlpha = 1
+
+// 1.000 ke atas disingkat (K / Jt / M / T), dipotong ke bawah
+export function shortNumber(value) {
+  const n = Number(value || 0)
+  for (const [min, unit] of [[1e12, 'T'], [1e9, 'M'], [1e6, 'Jt'], [1e3, 'K']]) {
+    if (n >= min) return `${(Math.floor(n / (min / 10)) / 10).toLocaleString('id-ID')} ${unit}`
+  }
+  return n.toLocaleString('id-ID')
 }
 
-/**
- * Gambar kartu profil 1280x720 ke ctx.
- * o: { user, avatar, banner, frame, badges:[img|null x6], skip:{banner,frame,badges:[bool]}, top: ctx2 }
- *   skip.* = bagian animasi yang TIDAK digambar (ditempel ffmpeg); banner yang di-skip dibiarkan transparan.
- *   top    = ctx lapisan atas (titik status) dipakai saat bingkai animasi, supaya titik tetap di atas bingkai.
- */
 export function drawProfile(ctx, o) {
   const { W, H, BANNER_H, AV, BADGE_SLOTS } = PROFILE
   const user = o.user || {}
   const skip = o.skip || {}
-  pbackground(ctx)
+  zBackground(ctx, W, H)
 
-  // banner
   if (skip.banner) ctx.clearRect(0, 0, W, BANNER_H)
+  else if (o.banner) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, BANNER_H); ctx.clip(); cover(ctx, o.banner, 0, 0, W, BANNER_H); ctx.restore() }
   else {
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, BANNER_H)
-    if (o.banner) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, BANNER_H); ctx.clip(); cover(ctx, o.banner, 0, 0, W, BANNER_H); ctx.restore() }
+    // banner bawaan bertema menu
+    ctx.fillStyle = '#141519'; ctx.fillRect(0, 0, W, BANNER_H)
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, BANNER_H); ctx.clip()
+    zMark(ctx, 900, -90, 400, { stroke: '#d4d4d9', alpha: 0.16 }); zMark(ctx, 850, -130, 480, { stroke: '#d4d4d9', alpha: 0.08 })
+    zMark(ctx, 1040, 52, 136)
+    ctx.restore()
+    zMark(ctx, 52, 44, 40)
+    ptext(ctx, 'ZETA API', 110, 72, { size: 22, color: '#c9cacf', spacing: 8 })
+    ptext(ctx, 'PROFIL MEMBER', 348, 170, { size: 34, font: F_TITLE, spacing: 6 })
   }
-  ctx.fillStyle = '#d4d4d9'; ctx.fillRect(0, BANNER_H, W, 4)
+  ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(0, BANNER_H, W, 2)
 
-  // foto + bingkai
   const { cx, cy, r } = AV
-  ctx.fillStyle = '#101113'; circle(ctx, cx, cy, r + 14); ctx.fill()
-  ctx.strokeStyle = '#d4d4d9'; ctx.lineWidth = 4; circle(ctx, cx, cy, r + 5); ctx.stroke()
+  ctx.fillStyle = '#0d0e10'; circle(ctx, cx, cy, r + 12); ctx.fill()
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; circle(ctx, cx, cy, r + 3); ctx.stroke()
   const ir = r - 6
   ctx.save(); circle(ctx, cx, cy, ir); ctx.clip()
   ctx.fillStyle = '#303135'; ctx.fillRect(cx - ir, cy - ir, ir * 2, ir * 2)
@@ -503,85 +473,47 @@ export function drawProfile(ctx, o) {
   ctx.restore()
   if (o.frame && !skip.frame) { const f = frameRect(); ctx.drawImage(o.frame, f.x, f.y, f.w, f.h) }
   const t = skip.frame && o.top ? o.top : ctx
-  const dx = cx + r * 0.72, dy = cy + r * 0.72
-  t.fillStyle = '#101113'; circle(t, dx, dy, 27); t.fill()
-  t.fillStyle = user.Afk ? '#f0b232' : '#23a55a'; circle(t, dx, dy, 18); t.fill()
+  t.fillStyle = '#0d0e10'; circle(t, cx + r * 0.72, cy + r * 0.72, 25); t.fill()
+  t.fillStyle = user.Afk ? '#f0b232' : '#23a55a'; circle(t, cx + r * 0.72, cy + r * 0.72, 17); t.fill()
 
-  if (user.Afk) {
-    const msg = cleanText(user.AfkReason) || 'Sedang AFK'
-    ctx.font = `22px "${F_MED}", sans-serif`
-    const w = Math.min(300, ctx.measureText(msg).width + 44)
-    panel(ctx, 320, 262, w, 52)
-    ptext(ctx, msg, 342, 296, { size: 22, maxW: w - 44 })
-  }
-
-  const nick = (cleanText(user.nickname) || cleanText(user.nama) || 'Member').toUpperCase()
-  ptext(ctx, nick, 52, 436, { size: 52, font: F_TITLE, maxW: 560, skew: -0.2 })
+  const nick = cleanText(user.nickname) || cleanText(user.nama) || 'Member'
+  ptext(ctx, nick, 348, 308, { size: 48, font: F_TITLE, maxW: 540 })
   const sub = [cleanText(user.nama), maskNumber(user.nomor)].filter(Boolean).join('  •  ')
-  ptext(ctx, sub, 52, 474, { size: 22, color: '#b9b9bf', maxW: 560 })
+  ptext(ctx, sub, 350, 346, { size: 21, color: '#9a9ba1', maxW: 540 })
+  if (user.Afk) ptext(ctx, `AFK: ${cleanText(user.AfkReason) || 'Sedang AFK'}`, 350, 376, { size: 18, color: '#f0b232', maxW: 540 })
 
-  // baris badge
   panel(ctx, PROFILE.BADGE_X, PROFILE.BADGE_Y, BADGE_SLOTS * 48 + 16, 56)
   for (let i = 0; i < BADGE_SLOTS; i++) {
     const b = badgeRect(i), img = o.badges?.[i]
     if (img) { if (!skip.badges?.[i]) ctx.drawImage(img, b.x, b.y, b.w, b.h); continue }
-    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); circle(ctx, b.x + 19, b.y + 19, 16); ctx.stroke(); ctx.restore()
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); circle(ctx, b.x + 19, b.y + 19, 15); ctx.stroke(); ctx.restore()
   }
 
-  // bio
-  panel(ctx, 52, 566, 570, 128)
-  plabel(ctx, 'BIO', 74, 596)
-  const bio = cleanText(user.bio)
-  ctx.font = `22px "${F_MED}", sans-serif`
-  pwrap(ctx, bio || 'Belum ada bio.', 526, 3).forEach((line, i) => ptext(ctx, line, 74, 628 + i * 27, { size: 22, color: bio ? '#ffffff' : '#7b7c82', maxW: 526 }))
-
-  const X = 660, PW = 568
-  const MW = (PW - 12) / 2
-  const money = [['SALDO', `Rp ${Number(user.saldo || 0).toLocaleString('id-ID')}`], ['COIN', Number(user.koin || 0).toLocaleString('id-ID')]]
-  money.forEach(([k, v], i) => {
-    const x = X + i * (MW + 12)
-    panel(ctx, x, 272, MW, 112)
-    plabel(ctx, k, x + 24, 308)
-    let size = 40
-    ctx.font = `${size}px "${F_TITLE}", sans-serif`
-    while (size > 20 && ctx.measureText(v).width > MW - 52) ctx.font = `${--size}px "${F_TITLE}", sans-serif`
-    ptext(ctx, v, x + 24, 360, { size, font: F_TITLE, maxW: MW - 48, skew: -0.2 })
-  })
-
   const premium = user.premium && (!user.premiumUntil || user.premiumUntil > Date.now())
-  const since = new Date(user.createdAt || Date.now()).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })
-  const cells = [['STATUS', premium ? 'Premium' : 'Free'], ['VERIFIKASI', user.verify ? 'Verified' : 'Belum'], ['BERGABUNG', since]]
-  const cw = (PW - 24) / 3
+  const cells = [['SALDO', `Rp ${shortNumber(user.saldo)}`], ['COIN', shortNumber(user.koin)], ['STATUS', premium ? 'Premium' : 'Free'], ['VERIFIKASI', user.verify ? 'Verified' : 'Belum']]
   cells.forEach(([k, v], i) => {
-    const x = X + i * (cw + 12)
-    panel(ctx, x, 398, cw, 96)
-    plabel(ctx, k, x + 16, 432)
-    ptext(ctx, v, x + 16, 470, { size: 24, maxW: cw - 28 })
+    const x = 52 + i * 297
+    panel(ctx, x, 400, 285, 112)
+    plabel(ctx, k, x + 24, 436)
+    ptext(ctx, v, x + 24, 486, { size: 36, font: F_TITLE, maxW: 240 })
   })
+
+  panel(ctx, 52, 528, 582, 134)
+  plabel(ctx, 'BIO', 76, 562)
+  const bio = cleanText(user.bio)
+  ctx.font = `20px "${F_MED}", sans-serif`
+  pwrap(ctx, bio || 'Belum ada bio.', 534, 3).forEach((line, i) => ptext(ctx, line, 76, 594 + i * 26, { size: 20, color: bio ? '#ffffff' : '#7b7c82', maxW: 534 }))
 
   const level = user.level || 1, exp = user.exp || 0, need = level * 100
   const ratio = Math.max(0, Math.min(1, exp / need))
-  panel(ctx, X, 508, PW, 170)
-  ptext(ctx, `LEVEL ${level}`, X + 28, 570, { size: 40, font: F_TITLE, skew: -0.2 })
-  ptext(ctx, `${exp.toLocaleString('id-ID')} / ${need.toLocaleString('id-ID')} EXP`, X + PW - 28, 568, { size: 22, color: '#b9b9bf', align: 'right' })
-  const bx = X + 28, by = 596, bw = PW - 56, bh = 28
-  const bar = (w) => poly(ctx, [[bx + 12, by], [bx + w, by], [bx + w - 12, by + bh], [bx, by + bh]])
-  ctx.fillStyle = '#303135'; bar(bw); ctx.fill()
-  if (ratio > 0) {
-    const g = ctx.createLinearGradient(bx, 0, bx + bw, 0)
-    g.addColorStop(0, '#8b8c90'); g.addColorStop(1, '#ffffff')
-    ctx.fillStyle = g; bar(Math.max(24, bw * ratio)); ctx.fill()
-  }
-  ptext(ctx, `${Math.floor(ratio * 100)}% menuju level ${level + 1}`, bx, 656, { size: 20, color: '#7b7c82' })
+  panel(ctx, 646, 528, 582, 134)
+  ptext(ctx, `Level ${level}`, 670, 578, { size: 36, font: F_TITLE })
+  ptext(ctx, `${shortNumber(exp)} / ${shortNumber(need)} EXP`, 1204, 576, { size: 20, color: '#c9cacf', align: 'right' })
+  ctx.fillStyle = 'rgba(255,255,255,0.1)'; roundPath(ctx, 670, 598, 534, 14, 7); ctx.fill()
+  if (ratio > 0) { ctx.fillStyle = '#ffffff'; roundPath(ctx, 670, 598, Math.max(14, 534 * ratio), 14, 7); ctx.fill() }
+  ptext(ctx, `${Math.floor(ratio * 100)}% menuju level ${level + 1}`, 670, 644, { size: 17, color: '#7b7c82' })
 
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4
-  const [l, tt, rr, b] = [X - 10, 498, X + PW + 10, 688]
-  ctx.beginPath()
-  ctx.moveTo(l, tt + 40); ctx.lineTo(l, tt); ctx.lineTo(l + 40, tt)
-  ctx.moveTo(rr - 40, b); ctx.lineTo(rr, b); ctx.lineTo(rr, b - 40)
-  ctx.stroke()
-  const sx = 1196, sy = 308
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(sx, sy - 24)
-  ctx.quadraticCurveTo(sx + 2, sy - 2, sx + 24, sy); ctx.quadraticCurveTo(sx + 2, sy + 2, sx, sy + 24)
-  ctx.quadraticCurveTo(sx - 2, sy + 2, sx - 24, sy); ctx.quadraticCurveTo(sx - 2, sy - 2, sx, sy - 24); ctx.fill()
+  const since = new Date(user.createdAt || Date.now()).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
+  zMark(ctx, 52, 684, 18, { alpha: 0.8 })
+  ptext(ctx, `Bergabung ${since}`, 82, 699, { size: 17, color: '#7b7c82' })
 }
