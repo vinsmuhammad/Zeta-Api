@@ -1633,7 +1633,7 @@
     void gk
   }
 
-  const api = { FORMS, FORM_KEYS, TACS, TAC_KEYS, setTactic, REACH, PX, PZ, GW, GHT, GD, BR, BOXX, BOXZ, SIXX, SIXZ, SPOT, CIRC, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, PCH, TAPP, V0, create, update, arrows, minute, clockText, skip, createPen, penUpdate, penShoot, penDive, shooter, kickoff, replaySkip }
+  const api = { side: (g) => { SIDE = g.side }, FORMS, FORM_KEYS, TACS, TAC_KEYS, setTactic, REACH, PX, PZ, GW, GHT, GD, BR, BOXX, BOXZ, SIXX, SIXZ, SPOT, CIRC, GX0, GX1, GBAR, GGND, ZONES, TEAMS, LV, CHARGE, PCH, TAPP, V0, create, update, arrows, minute, clockText, skip, createPen, penUpdate, penShoot, penDive, shooter, kickoff, replaySkip }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else root.FBGame = api
 })(typeof window !== 'undefined' ? window : globalThis)

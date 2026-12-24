@@ -211,3 +211,6 @@ button, .ov, .ov * { touch-action: manipulation }
 #watch button.pri { background: #f2f2f5; color: #0b0b0c }
 #watch .hide { display: none }
 #wchat { max-height: 40vh; min-height: 60px; overflow-y: auto; display: grid; gap: 4px; font-size: 13px; align-content: start } #wchat .sys { color: #8d8e94 }
+
+/* posisi tombol: jauhi poni / garis gestur HP, plus geseran pilihan pemain (--gx, --gy) */
+#pad > * { margin: 0 calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + var(--gx, 0) * var(--ub, 1px)) calc(env(safe-area-inset-bottom, 0px) + var(--gy, 0) * var(--ub, 1px)) }

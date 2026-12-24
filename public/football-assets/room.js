@@ -80,13 +80,21 @@
   function render() {
     if (!st) return
     const you = me.you, ended = st.status === 'over', owner = you === 0
-    R.level = st.level || 'sedang'; R.st = st; R.loggedIn = me.loggedIn; R.ended = ended
+    R.level = st.level || 'sedang'; R.st = st; R.you = you; R.pvp = st.mode !== 'bot'
+    const seated = you === 0 || you === 1
+    $('wjoin').classList.toggle('hide', !me.canJoin); R.loggedIn = me.loggedIn; R.ended = ended
     $('wrole').textContent = ended ? 'Selesai' : owner ? 'Kamu pemain' : 'Menonton'
     $('wowner').textContent = ended || owner ? '' : 'Pemain: ' + (st.owner || '')
     paintScore(); paintChat()
     $('wlogin').classList.toggle('hide', me.loggedIn || ended)
     $('wend').classList.add('hide')
-    if (ended) { setMsg(st.result ? st.result.text : 'Pertandingan selesai.'); if (!(owner && started)) setRole('watch'); R.emit('over', st.result); return }
+    if (R.pvp && !ended) {
+      if (st.status === 'waiting') { setMsg(seated ? (st.mode === 'public' ? 'Menunggu lawan acak… biarkan halaman ini terbuka.' : 'Kirim link halaman ini ke temanmu, lalu tunggu di sini.') : me.canJoin ? (st.owner + ' mengajakmu bermain.') : 'Login untuk ikut bermain.'); setRole('watch'); return }
+      if (seated && (!st.st || started)) { setRole('play'); R.emit('rtc', st.rtc); return }
+      if (!seated) { setMsg('Pertandingan sedang berlangsung. Kamu hanya bisa menonton.'); setRole('watch'); return }
+      setMsg('Koneksi pertandingan terputus karena halaman dimuat ulang.'); $('wend').classList.remove('hide'); setRole('watch'); return
+    }
+    if (ended) { setMsg(st.result ? st.result.text : 'Pertandingan selesai.'); if (!started) setRole('watch'); R.emit('over', st.result); return }
     if (owner && !st.st) { setRole('play'); return }
     if (owner && st.st) { // sudah pernah mulai di HP/tab ini?
       if (started) { setRole('play'); return }
@@ -113,7 +121,7 @@
     if (mine !== run) return
     if (j.ok) {
       paintViewers(j.viewers)
-      me = { you: j.you, loggedIn: j.loggedIn }
+      me = { you: j.you, loggedIn: j.loggedIn, canJoin: j.canJoin }
       if (j.state) { st = j.state; R.emit('chat', st.chat) }
       render()
       over = !!st && st.status === 'over'
@@ -125,7 +133,7 @@
   if (!valid) {
     over = true; R.role = 'none'
     $('wrole').textContent = 'Tidak ada ruang'
-    setMsg('Football dimainkan lewat ruang pribadi. Buka link ruang dari bot WhatsApp (ketik .football bot), bukan alamat umum.')
+    setMsg('Football dimainkan lewat ruang pribadi. Buka link ruang dari bot WhatsApp (ketik .football public, teman, atau bot), bukan alamat umum.')
     $('wlogin').classList.add('hide'); $('wend').classList.add('hide')
   } else {
     $('wlogin').onsubmit = async (e) => {
@@ -138,6 +146,7 @@
       if (j.needCode) { ticket = j.ticket; $('wcode').classList.remove('hide'); $('wlerr').textContent = 'Kode dikirim ke ' + j.email; return }
       ticket = ''; $('wpass').value = ''; $('wlerr').textContent = ''; over = false; poll()
     }
+    $('wjoin').onclick = () => act('join')
     $('wend').onclick = async () => { if (await act('resign')) setMsg('Diakhiri.') }
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !over) poll() })
     poll()

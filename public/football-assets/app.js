@@ -59,7 +59,7 @@
   let started = false
   const L = { left: 0, top: 0, bw: 1280, bh: 640, rot: false, iw: 1, k: 1 }
   function layout() {
-    const iw = innerWidth, ih = innerHeight, rot = false, SW = iw, SH = ih
+    const vv = window.visualViewport, iw = vv ? Math.round(vv.width * vv.scale) : innerWidth, ih = vv ? Math.round(vv.height * vv.scale) : innerHeight, rot = false, SW = iw, SH = ih
     stage.style.width = SW + 'px'; stage.style.height = SH + 'px'; stage.style.transform = rot ? `translate(${iw}px,0) rotate(90deg)` : 'none'
     const bw = Math.min(SW, SH * 2), bh = bw / 2
     Object.assign(L, { left: (SW - bw) / 2, top: (SH - bh) / 2, bw, bh, rot, iw })
@@ -73,7 +73,8 @@
     const need = started && portrait() && FbRoom.role === 'play'; $('rot').classList.toggle('hide', !need)
     if (need && S.run && !S.paused) setPause(true)
   }
-  addEventListener('resize', () => { layout(); rotCheck() }); addEventListener('orientationchange', () => setTimeout(() => { layout(); rotCheck() }, 150))
+  addEventListener('resize', () => { layout(); rotCheck() }); window.visualViewport?.addEventListener('resize', layout); document.addEventListener('fullscreenchange', () => setTimeout(layout, 250))
+  addEventListener('orientationchange', () => setTimeout(() => { layout(); rotCheck() }, 150))
   const toLogical = (e) => { const sx = L.rot ? e.clientY : e.clientX, sy = L.rot ? L.iw - e.clientX : e.clientY; return [(sx - L.left) / L.bw * W, (sy - L.top) / L.bh * H] }
   const toStage = (e) => (L.rot ? [e.clientY, L.iw - e.clientX] : [e.clientX, e.clientY])
 
@@ -90,19 +91,21 @@
     let m = KEYS[code]; if (!m) { if (code === 'Space' || code === 'KeyZ') m = [0, 'k']; else if (code === 'KeyX') m = [0, 'p']; else return null }
     return S.two ? m : [0, m[1]] // 1 pemain: kedua set tombol milik pemain 1
   }
-  const tacTeam = (p) => (S.two ? p : S.g && !S.g.human[0] && S.g.human[1] ? 1 : 0)
+  const tacTeam = (p) => (S.online ? S.me : S.two ? p : S.g && !S.g.human[0] && S.g.human[1] ? 1 : 0)
+  const meP = (p) => (S.online ? S.me : p)
   const paintAuto = () => {
     for (const b of pad.querySelectorAll('.pt')) {
       if (b.classList.contains('pk')) { if (S.g && S.g.tac) b.textContent = (TACN[S.g.tac[tacTeam(+b.dataset.p)]] || 'TAKTIK').toUpperCase(); continue }
-      const on = !S.g || S.g.autoSw[+b.dataset.p] !== false; b.classList.toggle('on2', on); b.textContent = on ? 'AUTO' : 'MANUAL'
+      const on = !S.g || S.g.autoSw[meP(+b.dataset.p)] !== false; b.classList.toggle('on2', on); b.textContent = on ? 'AUTO' : 'MANUAL'
     }
   }
   const cycleTac = (p) => {
     if (!S.g || S.mode !== 'match') return
+    if (S.online && S.me) return FbNet.send({ tac: 1 })
     const t = tacTeam(p), ks = F.TAC_KEYS, nx = ks[(ks.indexOf(S.g.tac[t]) + 1) % ks.length]
     F.setTactic(S.g, t, nx); paintAuto(); toast((S.two ? 'P' + (t + 1) + ' · ' : '') + 'Taktik: ' + TACN[nx], 1600)
   }
-  const toggleAuto = (p) => { if (!S.g || S.mode !== 'match') return; const i = S.two ? p : 0; S.g.autoSw[i] = !(S.g.autoSw[i] !== false); paintAuto(); toast((S.two ? 'P' + (i + 1) + ': ' : '') + (S.g.autoSw[i] ? 'Ganti pemain otomatis AKTIF' : 'Ganti pemain MANUAL'), 1400) }
+  const toggleAuto = (p) => { if (!S.g || S.mode !== 'match') return; if (S.online && S.me) return FbNet.send({ auto: 1 }); const i = S.two ? p : 0; S.g.autoSw[i] = !(S.g.autoSw[i] !== false); paintAuto(); toast((S.two ? 'P' + (i + 1) + ': ' : '') + (S.g.autoSw[i] ? 'Ganti pemain otomatis AKTIF' : 'Ganti pemain MANUAL'), 1400) }
   addEventListener('keydown', (e) => {
     if (S.run && !S.paused && S.mode === 'match' && !e.repeat && (e.code === 'KeyR' || e.code === 'KeyN')) { e.preventDefault(); cycleTac(e.code === 'KeyN' ? 1 : 0); return }
     if (S.run && !S.paused && S.mode === 'match' && !e.repeat && (e.code === 'KeyT' || e.code === 'KeyM')) { e.preventDefault(); toggleAuto(e.code === 'KeyM' ? 1 : 0); return }
@@ -157,7 +160,7 @@
     if (s.human[sh]) { if (s.phase === 'aim') { s.aim.x = clamp(x, F.GX0 - 60, F.GX1 + 60); s.aim.y = clamp(y, F.GBAR - 50, F.GGND) } }
     else if (down && s.human[1 - sh]) F.penDive(s, x, y)
   }
-  $('skip').onclick = () => { if (S.g) F.skip(S.g) }
+  $('skip').onclick = () => { if (S.online && S.me) FbNet.send({ skip: 1 }); else if (S.g) F.skip(S.g) }
   // ----- replay: tiap pemain manusia punya tombol LEWATI; replay berhenti lebih awal hanya bila semua pemain manusia sudah melewati (komputer otomatis setuju) -----
   function rSkip(p) {
     const g = S.g; if (!g || g.phase !== 'replay') return
@@ -208,11 +211,79 @@
   $('form').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.form = b.dataset.v; save(); paintMenu(); SFX.click() } }
   $('tac').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.tac = b.dataset.v; save(); paintMenu(); SFX.click() } }
   $('dur').onclick = (e) => { const b = e.target.closest('button'); if (b) { set.dur = +b.dataset.v; save(); paintMenu(); SFX.click() } }
-  $('mgo').onclick = () => { if (FbRoom.role !== 'play') return; SFX.click(); set.level = FbRoom.level || set.level; newMode('quick'); $('igo').onclick() }
-  FbRoom.on('role', (r) => { if (r === 'play') { paintMenu(); rotCheck() } else $('rot').classList.add('hide') })
-  FbRoom.on('over', () => { if (S.run && !S.done && S.mode === 'match') { S.done = true; $('pause').classList.add('hide'); chatShow(false); const c = cfg, sc = S.g.score; showResult({ kind: 'lose', title: 'Pertandingan berakhir', n0: c.teams[0].name, n1: c.teams[1].name, score: sc[0] + ' – ' + sc[1], sub: (FbRoom.st && FbRoom.st.result && FbRoom.st.result.text) || 'Ruang ditutup server.', next: { label: '', go() {} } }) } })
-  const beat = () => { const g = S.g; if (S.run && S.mode === 'match' && g) FbRoom.sync({ s: g.score.slice(), c: Math.floor(g.clock / g.T * 5400), p: !!S.paused, t: set.team, o: TEAMS.indexOf(cfg.teams[1]) }) }
+  $('mgo').onclick = () => { if (FbRoom.role !== 'play') return; if (FbRoom.pvp) return ready(); SFX.click(); set.level = FbRoom.level || set.level; newMode('quick'); $('igo').onclick() }
+  FbRoom.on('role', (r) => { if (r === 'play') { if (FbRoom.pvp) onlineMenu(); paintMenu(); rotCheck() } else $('rot').classList.add('hide') })
+  FbRoom.on('over', (res) => { if (S.online && S.run && !S.done) { S.done = true; chatShow(false); $('pause').classList.add('hide'); return onlineResult(res ? res.winner : null, res && res.text) } if (S.run && !S.done && S.mode === 'match') { S.done = true; $('pause').classList.add('hide'); chatShow(false); const c = cfg, sc = S.g.score; showResult({ kind: 'lose', title: 'Pertandingan berakhir', n0: c.teams[0].name, n1: c.teams[1].name, score: sc[0] + ' – ' + sc[1], sub: (FbRoom.st && FbRoom.st.result && FbRoom.st.result.text) || 'Ruang ditutup server.', next: { label: '', go() {} } }) } })
+  const beat = () => { const g = S.g; if (FbRoom.pvp) { FbRoom.sync({ ping: 1, lost: net.lost || undefined }); if (FbRoom.you) return } if (S.run && S.mode === 'match' && g) FbRoom.sync({ s: g.score.slice(), c: Math.floor(g.clock / g.T * 5400), p: !!S.paused && !S.online, t: set.team, o: TEAMS.indexOf(cfg.teams[1]) }) }
   setInterval(beat, 6000)
+
+  // ================= online 2 pemain =================
+  const net = { on: false, lost: 0, sdp: '', hello: null, q: [], last: '', sent: 0 }
+  function onlineMenu() {
+    $('menu').querySelector('.modes').style.display = 'none'; $('lvl').parentNode.style.display = 'none'
+    if (FbRoom.you) { $('dur').parentNode.style.display = 'none' } // lama main ditentukan pembuat ruang
+    $('mgo').textContent = 'Siap main'; beat()
+  }
+  const link = { open() { net.lost = 0; if (FbRoom.you) FbNet.send({ hello: { team: set.team, form: set.form, tac: set.tac } }) }, msg: onMsg, lost() { net.lost = S.run ? 1 : 0; if (S.run) toast('Koneksi ke lawan terputus. Bila lawan tidak kembali, kamu menang otomatis.', 6000); else { net.on = false; $('mgo').disabled = false; $('mgo').textContent = 'Gagal tersambung · coba lagi' } beat() } }
+  async function ready() {
+    SFX.click(); net.on = true; $('mgo').disabled = true; $('mgo').textContent = 'Menyambungkan ke lawan…'
+    if (FbRoom.you) { const sdp = await FbNet.offer(link); FbRoom.sync({ sdp }) } else onRtc(FbRoom.st.rtc)
+  }
+  async function onRtc(sdp) {
+    if (!net.on || !sdp || sdp === net.sdp) return
+    net.sdp = sdp
+    try { if (FbRoom.you) await FbNet.accept(sdp); else FbRoom.sync({ sdp: await FbNet.answer(sdp, link) }) } catch (e) { console.error(e); link.lost() }
+  }
+  FbRoom.on('rtc', onRtc)
+  function begin(teams, theme, extra) {
+    const c = { mode: 'online', online: true, label: 'Online', teams: teams.map((i) => TEAMS[i]), human: [true, true], theme, level: 'sedang', sub: [] }
+    cfg = Object.assign(c, extra); $('menu').classList.add('hide'); $('res').classList.add('hide'); dispatchEvent(new Event('game-start'))
+  }
+  function onMsg(m) {
+    const me = FbRoom.you
+    if (me === 0) {
+      const g = S.online ? S.g : null
+      if (m.hello && !g) {
+        const h = m.hello, n = TEAMS.length, t1 = TEAMS[h.team] && h.team !== set.team ? h.team : (set.team + 1) % n, theme = pickT()
+        begin([set.team, t1], theme, { forms: [set.form, h.form], tacs: [set.tac, h.tac] })
+        FbNet.send({ start: { teams: [set.team, t1], theme } }); startMatch(cfg)
+      } else if (!g) return
+      else if (m.c) net.q.push(m.c)
+      else if (m.tac) { const ks = F.TAC_KEYS; F.setTactic(g, 1, ks[(ks.indexOf(g.tac[1]) + 1) % ks.length]) }
+      else if (m.auto) g.autoSw[1] = g.autoSw[1] === false
+      else if (m.skip) F.skip(g)
+    } else if (m.start) {
+      begin(m.start.teams, m.start.theme); chatReset(); FX.clear(); FX.world = true; ART.init(cfg.theme, cfg.teams); hudNames(cfg)
+      S = { mode: 'match', g: null, wait: { map: {}, teams: cfg.teams }, online: true, me: 1, pen: null, run: true, paused: false, two: false, done: false, ui: '' }
+      FbRoom.started(); net.last = ''
+      $('marks').classList.add('hide'); pad.classList.remove('two'); $('who1').classList.add('hide'); camShow(false); $('bcam').classList.add('hide'); $('rskips').classList.add('hide'); SFX.crowd(.25)
+    } else if (S.online && m.s) {
+      const first = !S.g, m2 = S.g || S.wait
+      FbNet.state(m2, m.s); S.g = m2; F.side(m2); if (first) { syncUI(); paintAuto() }
+      for (const [i, v] of [...$('sb').querySelectorAll('.sc b')].entries()) v.textContent = m2.score[i]
+    } else if (S.online && S.g && m.e) evMatch(m.e, FbNet.value(S.g, m.d))
+  }
+  const BTN = ['sprint', 'shoot', 'pass', 'attack', 'swap']
+  function onlineFrame(dt) { // true = HP ini tidak menghitung pertandingan (tamu)
+    const g = S.g
+    if (!S.me) {
+      const q = net.q
+      while (q.length > 1 && BTN.every((k) => q[0][k] === q[1][k])) q.shift()
+      if (q.length) Object.assign(g.ctrl[1], q.shift())
+      return false
+    }
+    const c = ctl[0], [mx, mz] = vec(c), o = { mx: +mx.toFixed(2), mz: +mz.toFixed(2), sprint: !!c.s, shoot: !!c.k, pass: !!c.p, attack: !!c.a, swap: !!c.w }, str = JSON.stringify(o)
+    if (str !== net.last) { net.last = str; FbNet.send({ c: o }) }
+    for (const p of g.P) { p.x += (p.vx || 0) * dt; p.z += (p.vz || 0) * dt }
+    g.ball.x += g.ball.vx * dt; g.ball.z += g.ball.vz * dt
+    return true
+  }
+  function sendState(g) { const now = performance.now(); if (now - net.sent > 48) { net.sent = now; FbNet.send({ s: FbNet.pack(g, g) }, true) } }
+  function onlineResult(w, sub) {
+    const c = cfg, me = S.me, sc = S.g ? S.g.score : [0, 0]
+    const kind = w === null || w === undefined ? 'draw' : w === me ? 'win' : 'lose'
+    showResult({ kind, title: { draw: 'Seri', win: 'Kamu menang!', lose: 'Kamu kalah' }[kind], n0: c.teams[0].name, n1: c.teams[1].name, score: sc[0] + ' – ' + sc[1], sub: sub || '', next: { label: '', go() {} } })
+  }
   $('menu').querySelector('.modes').onclick = (e) => { const b = e.target.closest('.mode'); if (b) { SFX.click(); newMode(b.dataset.mode) } }
 
   // ================= kamera: mode + offset =================
@@ -271,8 +342,9 @@
   function startMatch(c, secs) {
     chatReset()
     FX.clear(); FX.world = true; ART.init(c.theme, c.teams); hudNames(c)
-    const g = F.create({ teams: c.teams, human: c.human, level: c.level, secs: secs || set.dur, theme: c.theme, forms: [0, 1].map((t) => (c.human[t] ? set.form : undefined)), tacs: [0, 1].map((t) => (c.human[t] ? set.tac : undefined)), replay: true, on: evMatch }); g.two = c.mode === 'two'
-    S = { mode: 'match', g, pen: null, run: true, paused: false, two: c.mode === 'two', done: false, ui: '' }
+    const g = F.create({ teams: c.teams, human: c.human, level: c.level, secs: secs || set.dur, theme: c.theme, forms: c.forms || [0, 1].map((t) => (c.human[t] ? set.form : undefined)), tacs: c.tacs || [0, 1].map((t) => (c.human[t] ? set.tac : undefined)), replay: !c.online, on: evMatch }); g.two = c.mode === 'two'
+    S = { mode: 'match', g, pen: null, run: true, paused: false, two: c.mode === 'two', online: !!c.online, me: 0, done: false, ui: '' }
+    net.q = []
     FbRoom.started(); beat()
     $('marks').classList.add('hide'); pad.classList.toggle('two', S.two); $('who1').classList.toggle('hide', !S.two); camShow(false); $('bcam').classList.add('hide'); stage.classList.remove('rp'); $('rskips').classList.add('hide'); $('rskips').classList.toggle('two', S.two); syncUI(); SFX.crowd(.25)
   }
@@ -291,7 +363,7 @@
   }
   function newDemo() { FX.world = true; ART.init('senja', [TEAMS[set.team], TEAMS[(set.team + 2) % 6]]); demo = F.create({ teams: [TEAMS[set.team], TEAMS[(set.team + 2) % 6]], human: [false, false], level: 'sedang', secs: 99999, intro: false, on: () => {} }) }
   function setPause(v) {
-    if (!S.run) return; S.paused = v; pausedAt = v ? Date.now() : 0; $('pwarn').textContent = ''; setTimeout(beat, 0); $('pause').classList.toggle('hide', !v); $('bpause').innerHTML = ico(v ? IC.play : IC.pause); if (v) SFX.crowd(0); else SFX.crowd(.25)
+    if (!S.run) return; S.paused = v; pausedAt = v ? Date.now() : 0; $('pwarn').textContent = S.online ? 'Pertandingan online tetap berjalan.' : ''; $('pause').querySelector('h2').textContent = S.online ? 'Menu' : 'Jeda'; setTimeout(beat, 0); $('pause').classList.toggle('hide', !v); $('bpause').innerHTML = ico(v ? IC.play : IC.pause); if (v) SFX.crowd(0); else SFX.crowd(.25)
     clr()
   }
   $('bpause').onclick = () => { SFX.click(); setPause(!S.paused) }
@@ -300,6 +372,13 @@
   const paintPS = () => { const k = PS.findIndex((v) => v[0] === set.ps); if (k < 0) set.ps = 1; const v = PS[PS.findIndex((v) => v[0] === set.ps)]; $('pad').style.setProperty('--ps', v[0]); $('pps').textContent = 'Ukuran tombol: ' + v[1] }
   $('pps').onclick = () => { SFX.click(); const k = PS.findIndex((v) => v[0] === set.ps); set.ps = PS[(k + 1) % PS.length][0]; save(); paintPS() }
   paintPS()
+  const GX = [[0, 'Normal'], [18, 'Agak ke tengah'], [36, 'Ke tengah'], [54, 'Paling tengah']], GY = [[0, 'Normal'], [16, 'Agak naik'], [32, 'Naik'], [48, 'Paling atas']]
+  for (const [id, key, list, label] of [['pgx', 'gx', GX, 'Tombol samping: '], ['pgy', 'gy', GY, 'Tinggi tombol: ']]) {
+    const b = document.createElement('button'); b.id = id; b.type = 'button'; $('pps').after(b)
+    const paint = () => { const v = list.find((x) => x[0] === set[key]) || list[0]; set[key] = v[0]; pad.style.setProperty('--' + key, v[0]); b.textContent = label + v[1] }
+    b.onclick = () => { SFX.click(); set[key] = list[(list.findIndex((x) => x[0] === set[key]) + 1) % list.length][0]; save(); paint() }
+    paint()
+  }
   $('pq').onclick = () => { SFX.click(); const order = ['auto', 0, 1, 2]; setQPref(order[(order.indexOf(Q.pref) + 1) % 4]) }
   $('psur').onclick = () => { SFX.back(); forfeit('menyerah') }
   // ===== jeda terlalu lama = kalah =====
@@ -309,6 +388,7 @@
     $('chatb').classList.toggle('hide', !(S.run && S.mode === 'match' && !S.paused && !(S.g && S.g.phase === 'intro')) || !chatp.classList.contains('hide'))
     if (!S.run || !S.paused || !pausedAt) return
     const left = PAUSE_MAX - Math.floor((Date.now() - pausedAt) / 1000)
+    if (S.online) return
     if (left <= 0) return forfeit('jeda')
     $('pwarn').textContent = left <= 30 ? `Jeda terlalu lama: kalah otomatis dalam ${left} dtk` : ''
   }
@@ -318,7 +398,7 @@
     const c = cfg, g = S.g, sc = g ? g.score : [0, 0]
     $('pause').classList.add('hide'); pausedAt = 0; chatShow(false)
     S.done = true; FbRoom.resign()
-    showResult({ kind: 'lose', title: why === 'jeda' ? 'Kalah: jeda terlalu lama' : 'Kamu menyerah', n0: c.teams[0].name, n1: c.teams[1].name, score: sc[0] + ' – ' + sc[1], sub: c.teams[1].name + ' dinyatakan menang.', next: { label: 'Main lagi', go: () => { newMode(c.mode === 'tourn' ? 'tourn' : c.mode); $('igo').onclick() } } })
+    showResult({ kind: 'lose', title: why === 'jeda' ? 'Kalah: jeda terlalu lama' : 'Kamu menyerah', n0: c.teams[0].name, n1: c.teams[1].name, score: sc[0] + ' – ' + sc[1], sub: c.teams[1 - (S.me || 0)].name + ' dinyatakan menang.', next: { label: 'Main lagi', go: () => { newMode(c.mode === 'tourn' ? 'tourn' : c.mode); $('igo').onclick() } } })
   }
   // ===== chat (pojok kanan tengah) =====
   const chatp = $('chatp'), chatlog = $('chatlog')
@@ -337,12 +417,13 @@
   $('chatq').onclick = (e) => { const b = e.target.closest('button'); if (b) { SFX.click(); chatSend(b.textContent) } }
   $('chatf').onsubmit = (e) => { e.preventDefault(); chatSend($('chati').value); $('chati').value = '' }
   $('chati').addEventListener('keydown', (e) => e.stopPropagation())
-  document.addEventListener('visibilitychange', () => { if (document.hidden && S.run && !S.paused) setPause(true); else pauseWatch() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden && S.run && !S.paused && !S.online) setPause(true); else pauseWatch() })
 
   // ================= kejadian pertandingan -> suara & efek =================
   const dnY = (y) => 560 - y // FX memakai y ke bawah dengan tanah di 560
   function evMatch(n, d) {
     const g = S.g || demo; if (!g || g !== S.g) return
+    if (S.online && !S.me) FbNet.send({ e: n, d: FbNet.pack(g, d) })
     switch (n) {
       case 'kick': FX.z = d.z; SFX.kick(Math.min(1, d.ch)); FX.kick(d.x, dnY(d.y), d.p.fc, Math.min(1, d.ch)); if (d.ch > .85) { FX.shake(3, .1); ART.punch(1) } break
       case 'swing': if (d.ch > .5) SFX.swing(); break
@@ -401,7 +482,7 @@
     $('trophy').innerHTML = ico(IC.cup); $('trophy').style.setProperty('--tc', o.kind === 'win' ? '#ffd45e' : o.kind === 'draw' ? '#c6cedc' : '#6b6c72')
     $('rt').textContent = o.title; $('rn0').textContent = o.n0; $('rn1').textContent = o.n1; $('rs').textContent = o.score; $('rsub').textContent = o.sub || ''
     $('rnext').textContent = o.next.label; $('rnext').onclick = () => { SFX.click(); o.next.go() }; $('rmenu').onclick = () => { SFX.back(); toMenu() }
-    $('rnext').classList.add('hide'); $('rmenu').classList.add('hide'); $('rsub').textContent = ((o.sub || '') + ' Ruang selesai — buat ruang baru lewat bot (.football bot).').trim() // satu ruang = satu pertandingan
+    $('rnext').classList.add('hide'); $('rmenu').classList.add('hide'); $('rsub').textContent = ((o.sub || '') + ' Ruang selesai — buat ruang baru lewat bot (.football public / teman / bot).').trim() // satu ruang = satu pertandingan
     $('res').classList.remove('hide'); o.kind === 'win' ? (SFX.win(), confetti()) : o.kind === 'lose' ? SFX.lose() : SFX.draw()
   }
   function confetti() {
@@ -411,9 +492,10 @@
   }
   const again = () => ({ label: 'Main lagi', go: () => setup(cfg) })
   function matchEnded() {
-    FbRoom.finish(S.g.score.slice())
+    if (!(S.online && S.me)) FbRoom.finish(S.g.score.slice())
     const g = S.g, [a, b] = g.score, c = cfg, n0 = c.teams[0].name, n1 = c.teams[1].name
     const ff = g.forfeit === 0 || g.forfeit === 1 ? c.teams[g.forfeit].name + ' tersisa 6 pemain karena kartu merah, dinyatakan kalah.' : ''
+    if (S.online) return onlineResult(a === b ? null : a > b ? 0 : 1, ff)
     if (c.mode === 'two') return showResult({ kind: 'win', title: a === b ? 'Seri' : (a > b ? 'Pemain 1' : 'Pemain 2') + ' menang!', n0, n1, score: a + ' – ' + b, sub: ff, next: again() })
     if (a === b) {
       if (c.mode === 'tourn') { toast('Seri! Lanjut adu penalti', 2400); return startPen(c, true) }
@@ -450,8 +532,8 @@
   function hudMatch(g) {
     $('clk').textContent = g.phase === 'half' ? 'HT' : g.phase === 'end' ? 'FT' : F.clockText(g)
     for (let t = 0; t < (S.two ? 2 : 1); t++) {
-      const a = g.act[t], el = $('who' + t); if (!a) continue
-      el.firstChild.textContent = `Stickman ${g.teams[t].code} ${a.num}`; el.lastChild.firstChild.style.width = Math.round(a.st * 100) + '%'
+      const a = g.act[meP(t)], el = $('who' + t); if (!a) continue
+      el.firstChild.textContent = `Stickman ${g.teams[meP(t)].code} ${a.num}`; el.lastChild.firstChild.style.width = Math.round(a.st * 100) + '%'
       el.lastChild.firstChild.style.background = a.st > .35 ? '#36e06a' : '#f04747'
     }
   }
@@ -466,11 +548,13 @@
     ctx.setTransform(L.k, 0, 0, L.k, 0, 0)
     if (S.run && S.mode === 'match') {
       const g = S.g
-      if (!S.paused) {
+      if (!g) return // tamu: menunggu data pertama
+      if (!S.paused || S.online) {
+        const remote = S.online && onlineFrame(dt)
         const yaw = S.two ? null : ART.chaseYaw(); ART.camInput(...vec(ctl[0]))
-        for (let t = 0; t < 2; t++) if (g.human[t]) { const c = ctl[S.two ? t : 0], q = g.ctrl[t]; let [mx, mz] = vec(c); if (yaw !== null) { const sx = mx, sy = mz; mx = sy * Math.cos(yaw) + sx * Math.sin(yaw); mz = sy * Math.sin(yaw) - sx * Math.cos(yaw) } /* kamera belakang kepala: stik relatif ke arah kamera (atas = maju) */ q.mx = mx; q.mz = mz; q.sprint = !!c.s; q.shoot = !!c.k; q.pass = !!c.p; q.attack = !!c.a; q.swap = !!c.w }
-        F.update(g, dt); FX.update(dt); syncUI()
-        for (const bp of pad.querySelectorAll('.bp')) { const t = S.two ? +bp.dataset.p : 0, a = g.human[t] ? g.act[t] : null; bp.style.setProperty('--pw', a ? Math.min(1, a.pchg / F.PCH).toFixed(3) : 0) }
+        for (let t = 0; t < 2; t++) if (!remote && g.human[t] && !(S.online && t)) { const c = ctl[S.two ? t : 0], q = g.ctrl[t]; let [mx, mz] = vec(c); if (yaw !== null) { const sx = mx, sy = mz; mx = sy * Math.cos(yaw) + sx * Math.sin(yaw); mz = sy * Math.sin(yaw) - sx * Math.cos(yaw) } /* kamera belakang kepala: stik relatif ke arah kamera (atas = maju) */ q.mx = mx; q.mz = mz; q.sprint = !!c.s; q.shoot = !!c.k; q.pass = !!c.p; q.attack = !!c.a; q.swap = !!c.w }
+        if (!remote) F.update(g, dt); if (S.online && !remote) sendState(g); FX.update(dt); syncUI()
+        for (const bp of pad.querySelectorAll('.bp')) { const t = meP(S.two ? +bp.dataset.p : 0), a = g.human[t] ? g.act[t] : null; bp.style.setProperty('--pw', a ? Math.min(1, a.pchg / F.PCH).toFixed(3) : 0) }
         if (g.phase === 'replay' && g.rp && S.rsi !== g.rp.si) { S.rsi = g.rp.si; if (S.rsi > 0) SFX.swing() }
         if (g.phase !== 'replay') for (const p of g.P) if (p.act === 'run' && Math.hypot(p.vx, p.vz) > 150 && Math.random() < dt * 7) FX.dust(p.x - p.fc * 6, 1, .6, p.z)
         SFX.crowd(clamp(.22 + g.excite * .78 + (Math.abs(g.ball.x) > 600 ? .1 : 0), 0, 1))
