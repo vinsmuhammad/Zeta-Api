@@ -1,0 +1,51 @@
+/* UNO — tema kayu & kain hijau, senada dengan catur / ular tangga / monopoli */
+@font-face { font-family: UnoNum; src: url(/fonts/ArchivoBlack-Regular.ttf); font-display: swap }
+:root { --ink: #22251f; --cream: #f3ecd2; --now: #22251f }
+#arena { position: relative; height: min(62vh, 470px); margin: 8px 0; overflow: hidden; border: 9px solid #5a371f; border-radius: 4px; box-shadow: 0 0 0 1px #b8975a, 0 14px 30px #0008; font-family: Klub, Georgia, serif;
+  background: radial-gradient(ellipse at 50% 45%, #3f7a52, #2a5a3b 55%, #173826) }
+#arena::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(92deg, #ffffff08 0 2px, #0000 2px 7px), radial-gradient(ellipse at 50% 50%, #0000 55%, #0007) }
+#arena::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 0 var(--now); transition: box-shadow .5s }
+#arena.myturn::after { box-shadow: inset 0 0 38px 2px color-mix(in srgb, var(--now) 75%, transparent) }
+#arena.won { animation: wonpulse 1.4s ease-in-out infinite alternate } #arena.lost { filter: grayscale(.85) brightness(.7); transition: filter 1s }
+@keyframes wonpulse { to { box-shadow: 0 0 0 1px #ffd45e, 0 0 40px #ffb02099 } }
+.ring { position: absolute; left: 50%; top: 50%; width: 250px; height: 250px; margin: -125px 0 0 -125px; color: var(--now); opacity: .55; animation: spin 14s linear infinite; transition: color .6s; pointer-events: none }
+#arena.rev .ring { animation-direction: reverse; scale: -1 1 } @keyframes spin { to { rotate: 360deg } }
+.center { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: flex; gap: 26px; align-items: center; z-index: 2 }
+#pile { position: relative; width: 66px; height: 98px } #pile .uc { position: absolute; inset: 0; animation: settle .22s } #pile .incoming { opacity: 0 } @keyframes settle { from { scale: 1.1 } }
+#deck { cursor: default; box-shadow: 0 0 0 1.5px var(--ink), 2px 2px 0 #171512, 4px 4px 0 var(--cream), 6px 6px 0 #171512, 8px 9px 12px #000b }
+#deck.blink { animation: pulse .6s infinite alternate; cursor: pointer } @keyframes pulse { to { scale: 1.07; box-shadow: 0 0 0 1.5px var(--ink), 0 0 18px #ffd45e } }
+/* kartu */
+.uc { position: relative; width: 66px; height: 98px; flex: none; padding: 0; display: block; overflow: hidden; border: 3px solid var(--cream); border-radius: 9px; background: var(--c); color: var(--c); box-shadow: 0 0 0 1.5px var(--ink), 1px 3px 0 #0005; font-family: UnoNum, Georgia, serif }
+.uc::before { content: ''; position: absolute; left: 12%; top: -6%; width: 76%; height: 112%; border-radius: 50%; background: var(--cream); rotate: 30deg }
+.uc .m { position: absolute; inset: 0; display: grid; place-items: center; font-size: 32px; font-style: italic; -webkit-text-stroke: 1.2px var(--ink); paint-order: stroke }
+.uc .m svg { width: 36px; height: 36px; overflow: visible }
+.uc .c { position: absolute; left: 4px; top: 2px; font-size: 11px; line-height: 1; color: #fff; font-style: normal } .uc .c.b { left: auto; right: 4px; top: auto; bottom: 2px; rotate: 180deg }
+.uc .c svg { width: 12px; height: 12px } .uc .c .k { display: none }
+.uc[data-c="4"] { --c: var(--ink) } .uc[data-c="4"] .m { color: #fff }
+.uc[data-c="4"]::before { background: conic-gradient(#b8432f 25%, #3a6ea5 0 50%, #4f8a46 0 75%, #d9a21b 0) }
+.uc.back::before { background: #b8432f } .uc.back::after { content: 'UNO'; position: absolute; inset: 0; display: grid; place-items: center; rotate: -30deg; color: var(--cream); font-size: 17px; font-style: italic; -webkit-text-stroke: .6px var(--ink); paint-order: stroke }
+#hand { position: relative; height: 134px; margin-top: 4px }
+#hand .uc { position: absolute; top: 16px; cursor: default; transition: left .32s cubic-bezier(.3, .9, .3, 1), rotate .32s, translate .25s, filter .25s, opacity .2s }
+#hand .uc.dim { filter: brightness(.62) } #hand .uc.hold, .hold { opacity: 0 }
+#hand .uc.ok { cursor: pointer; box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 4px #d9b56a99, 1px 6px 10px #000a }
+@media (hover: hover) { #hand .uc.ok:hover { translate: 0 -30px !important } }
+/* kursi lawan */
+.seat { position: absolute; z-index: 3; display: grid; justify-items: center; gap: 4px }
+.seat .nm { font: 700 12px Klub, Georgia, serif; padding: 1px 10px; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #17130f; border: 1px solid #3a2a18; border-radius: 99px }
+.seat .nm em { font-style: normal; color: #d9b56a; margin-left: 5px }
+.seat.turn .nm { border-color: #ffd45e; animation: glow 1.2s ease-in-out infinite alternate } .seat.out { filter: grayscale(1) opacity(.5) } .seat.hit { animation: hit .4s }
+@keyframes hit { 25% { translate: -5px 0 } 50% { translate: 5px 0 } 75% { translate: -3px 0 } }
+.seat .fan { display: flex; justify-content: center; height: 58px; width: 110px }
+.seat .fan .uc { width: 38px; height: 56px; margin-left: -22px; border-width: 2px; border-radius: 6px; rotate: var(--r) } .seat .fan .uc::after { font-size: 9px }
+.seat.top { left: calc(50% - 55px); top: 8px } .seat.left { left: -6px; top: 32% } .seat.right { right: -6px; top: 32% } .seat.left .fan { rotate: 90deg } .seat.right .fan { rotate: -90deg }
+/* pilih warna */
+#pick { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; z-index: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; background: #17130fe8; border: 1px solid #ffd45e88; border-radius: 16px; box-shadow: 0 10px 30px #000b; animation: card .35s cubic-bezier(.2, 1.5, .4, 1) both }
+#pick button { width: 56px; height: 56px; padding: 0; border-radius: 50%; background: var(--c); border: 3px solid var(--cream); box-shadow: 0 0 0 1.5px var(--ink); transition: scale .15s } #pick button:hover { scale: 1.14 }
+/* efek terbang & teks melayang */
+.fl3 { position: fixed; z-index: 18; pointer-events: none; perspective: 700px; filter: drop-shadow(0 8px 6px #0006) } .fl3 .in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d } .fl3 .uc { width: 100%; height: 100% }
+.fl3 .flip > .uc { position: absolute; inset: 0; backface-visibility: hidden } .fl3 .flip > .uc:first-child { transform: rotateY(180deg) }
+.ftxt { position: fixed; z-index: 30; translate: -50% -50%; pointer-events: none; font: 22px UnoNum, Georgia, serif; font-style: italic; color: var(--c); -webkit-text-stroke: 1px var(--ink); paint-order: stroke; text-shadow: 0 3px 0 #0006 }
+#fxc { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15 }
+#status { font-family: Klub, Georgia, serif; font-size: 15px }
+@media (prefers-reduced-motion: reduce) { .ring, .seat.turn .nm, #deck.blink, #arena.won, #pile .uc, #pick, .seat.hit { animation: none } #hand .uc { transition: none } }
+.seat.left .fan, .seat.right .fan { margin: 26px 0 } .seat .nm { position: relative; z-index: 2 }

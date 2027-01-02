@@ -1,0 +1,48 @@
+/* LUDO — tema kayu & kain hijau, senada dengan catur / ular tangga / uno / monopoli. Dasar tata letak dari /catur-assets/style.css */
+:root { --ink: #22251f; --cream: #f3ecd2; --now: #d9a21b }
+#players { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center }
+.chip { border: 1px solid #2a2b2f; border-radius: 99px; padding: 4px 10px; font-weight: 700; display: inline-flex; align-items: center; transition: border-color .3s, opacity .3s }
+.chip i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; border: 2px solid var(--cream); box-shadow: 0 0 0 1px var(--ink) }
+.chip em { font-style: normal; color: #8d8e94; margin-left: 6px; font-weight: 600 }
+.chip.turn { border-color: #ffd45e; animation: glow 1.2s ease-in-out infinite alternate }
+.chip.out { opacity: .4; text-decoration: line-through }
+@keyframes glow { to { box-shadow: 0 0 12px #ffb020aa } }
+
+/* papan: bingkai kayu seperti game lain */
+#field { position: relative; width: 100%; max-width: 560px; aspect-ratio: 1; margin: 8px auto; border: 9px solid #5a371f; border-radius: 4px; box-shadow: 0 0 0 1px #b8975a, 0 14px 30px #0008; background: var(--cream); line-height: 0; touch-action: manipulation }
+#field canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent }
+#field.quake { animation: quake .38s }
+@keyframes quake { 20% { translate: -5px 2px } 40% { translate: 5px -2px } 60% { translate: -4px -1px } 80% { translate: 3px 1px } }
+#field.won { animation: wonpulse 1.4s ease-in-out infinite alternate }
+#field.lost { filter: grayscale(.85) brightness(.7); transition: filter 1s }
+@keyframes wonpulse { to { box-shadow: 0 0 0 1px #ffd45e, 0 0 40px #ffb02099 } }
+
+/* meja dadu: kain hijau seperti arena Uno */
+#tray { position: relative; max-width: 560px; height: 164px; margin: 4px auto 6px; border: 9px solid #5a371f; border-radius: 4px; box-shadow: 0 0 0 1px #b8975a, 0 10px 22px #0007; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, #3f7a52, #2a5a3b 55%, #173826) }
+#tray::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(92deg, #ffffff08 0 2px, #0000 2px 7px), radial-gradient(ellipse at 50% 50%, #0000 55%, #0007) }
+#tray::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 0 var(--now); transition: box-shadow .5s }
+#tray.myturn::after { box-shadow: inset 0 0 34px 2px color-mix(in srgb, var(--now) 70%, transparent) }
+#dice { position: absolute; inset: 0; display: grid; place-items: center; perspective: 520px; padding-top: 18px }
+.dwrap { --now: #d9a21b; position: relative; width: 62px; height: 62px; margin-top: 18px }
+.dshade { position: absolute; left: 50%; bottom: -22px; width: 70px; height: 16px; margin-left: -35px; border-radius: 50%; background: radial-gradient(#000c, #0000 70%); opacity: .5 }
+.dtilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(-26deg) }
+.dcube { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform }
+.dface { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; padding: 8px; border-radius: 11px; backface-visibility: hidden;
+  background: linear-gradient(145deg, #fffaf0, #eadfbd 70%, #d6c79b); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--now) 70%, #22251f), inset 0 0 8px #8a6c3a88 }
+.dface s { display: block }
+.pip { width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4a4a44, var(--ink) 70%); box-shadow: inset 0 1px 2px #000a, 0 1px 0 #fff9 }
+.pip.big { width: 19px; height: 19px; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--now) 60%, #fff), var(--now) 65%) ; box-shadow: inset 0 -2px 3px #0005, 0 1px 0 #fff9 }
+.f1 { transform: translateZ(31px) } .f6 { transform: rotateY(180deg) translateZ(31px) }
+.f3 { transform: rotateY(90deg) translateZ(31px) } .f4 { transform: rotateY(-90deg) translateZ(31px) }
+.f2 { transform: rotateX(90deg) translateZ(31px) } .f5 { transform: rotateX(-90deg) translateZ(31px) }
+#tray.canroll #dice { cursor: pointer }
+#tray.canroll .dwrap { animation: bob 1s ease-in-out infinite alternate }
+@keyframes bob { to { translate: 0 -7px } }
+#tray .hint { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: 700 12px Klub, Georgia, serif; letter-spacing: .04em; color: #f3ecd2cc; text-shadow: 0 1px 2px #000; pointer-events: none }
+
+#status { font-family: Klub, Georgia, serif; font-size: 15px }
+#roll:not(.hide) { animation: call 1s ease-in-out infinite alternate }
+@keyframes call { to { scale: 1.05; box-shadow: 0 4px 0 #0006 } }
+#mute { padding: 4px 8px }
+@media (prefers-reduced-motion: reduce) { #field.quake, #field.won, .chip.turn, #roll:not(.hide), #tray.canroll .dwrap { animation: none } }
