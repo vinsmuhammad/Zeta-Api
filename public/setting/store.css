@@ -50,27 +50,3 @@ label{display:block;margin:8px 0}.check{display:flex;gap:8px;align-items:center}
 /* anti zoom: font isian >= 16px supaya iPhone tidak zoom otomatis */
 html,body{touch-action:pan-x pan-y}
 input,select,textarea{font-size:16px!important}
-
-.warn{border:1px solid var(--bad);border-radius:10px;padding:8px 12px;font-size:12px;margin:6px 0}
-
-h3{font-size:14px;margin:14px 0 8px}
-.ways{border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.way{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:12px}.way+.way{border-top:1px solid var(--line)}
-.way>span{display:grid}.way.off{opacity:.4}
-.way input{appearance:none;flex:none;width:44px;height:26px;margin:0;border-radius:20px;background:var(--line);position:relative;cursor:pointer}
-.way input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff}
-.way input:checked{background:var(--ok)}.way input:checked::after{left:21px}.way input:disabled{opacity:.4;cursor:default}
-.sum{margin:10px 0 0}.sum div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.sum dt{color:var(--mute)}.sum dd{margin:0}
-.sum div:last-child{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700}.sum div:last-child dt{color:var(--ink)}
-.qris{display:block;width:min(100%,280px);margin:0 auto;background:#fff;border-radius:10px;padding:8px}
-
-/* iPhone: isian tanggal jangan melebar keluar dialog */
-input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:46px}
-
-/* iPhone memberi garis fokus putih ke dialog setelah pop-up ditutup */
-dialog:focus,dialog:focus-visible{outline:none}
-
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-left:6px;vertical-align:middle}nav a{position:relative}nav a .dot{position:absolute;top:4px;right:calc(50% - 18px);margin:0}
-@media(min-width:641px){nav a .dot{right:2px}}
-
-.note{text-decoration:none}

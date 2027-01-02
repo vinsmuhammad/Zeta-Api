@@ -13,28 +13,9 @@ const BOT = 'toko:bot'          // { sewa:{price,desc}, premium:{price,desc} }
 const ORD = 'toko:orders'
 // profil kiriman bot: { pid, name, saldo, coin, frame, img }
 const PROF = (n) => 'toko:prof:' + n
-// 1 coin = berapa rupiah menurut seller; 0 = seller tidak menerima coin
-const coinRate = (p) => (p?.takeCoin ? p.coinRate || 1 : 0)
-// metode bayar diatur per produk; produk lama (belum punya methods) ikut pengaturan penjualan lama
-const WAYS = ['coin', 'saldo', 'qris', 'manual']
-const waysOf = (p, s) => (p.methods || ['saldo', 'qris', 'manual', ...(s?.takeCoin ? ['coin'] : [])]).filter((w) => w !== 'qris' || s?.qris)
-const rateOf = (p, s) => (p.methods ? (p.methods.includes('coin') ? p.coinRate || 1 : 0) : coinRate(s))
-// pesanan dompet (saldo dan/atau coin) dipotong & ditahan bot; 'saldo' dan 'coin' = pesanan lama
-const WALLET = ['dompet', 'saldo', 'coin']
-const isWallet = (o) => WALLET.includes(o.method)
-const parts = (o) => ({ saldo: o.method === 'saldo' ? o.total : o.saldo || 0, coin: o.coin || 0 })
-// pengaturan penjualan disimpan terpisah dari profil supaya tidak tertimpa sinkron bot
-const SALES = (n) => 'toko:sales:' + n
 const face = (p) => ({ ava: p?.img ? p.pid + '&v=' + p.img : '', frame: p?.frame || '' })
 const CATS = ['akun', 'voucher', 'item', 'joki', 'software', 'lainnya']
 const OPEN = ['potong', 'bayar', 'cek', 'proses', 'dikirim', 'komplain']
-// pesanan QRIS / transfer selesai sendiri 24 jam setelah dikirim; pesanan dompet lewat 'release' dari bot
-const due = (o) => o.status === 'dikirim' && !isWallet(o) && o.sentAt < Date.now() - 86400000
-const PAY_TTL = 86400000 // pesanan saldo / coin yang belum terpotong selama ini dibatalkan
-const NOTIFY_TTL = 8 * 86400000
-// kedaluwarsa: belum terpotong, atau saldo/coin sudah ditahan tapi sisa QRIS tidak dibayar
-const stale = (o) => (o.status === 'potong' && o.at < Date.now() - PAY_TTL) || (o.status === 'bayar' && o.money === 'held' && (o.changedAt || o.at) < Date.now() - PAY_TTL)
-const expire = (o) => Object.assign(o, { data: o.money === 'held' ? 'Sisa pembayaran tidak diselesaikan dalam 24 jam. Saldo / coin dikembalikan.' : 'Pembayaran tidak diproses dalam 24 jam. Tidak ada dana yang dipotong.', status: 'batal' })
 const MAX_PER_SELLER = 30, MAX_TOTAL = 400, MAX_IMG = 180 * 1024
 const BOT_ITEMS = [
   { id: 'sewa', name: 'Sewa Bot', desc: 'Pakai bot di grupmu selama masa sewa.' },
@@ -65,14 +46,10 @@ async function mutate(fn) {
     try {
       const list = await load()
       const orders = (await store.get(ORD)) || []
-      const before = new Map(orders.map((o) => [o.id, o.status]))
-      for (const o of orders) if (stale(o)) expire(o)
-      for (const o of orders) if (due(o)) Object.assign(o, { status: 'selesai', autoDone: true })
       const out = await fn(list, orders)
       if (out?.error) return out
-      for (const o of orders) if (before.get(o.id) !== o.status) { o.changedAt = Date.now(); if (o.status === 'selesai') o.tellDone = true }
-      // satu kali tulis: stok tidak boleh berubah tanpa pesanannya (atau sebaliknya)
-      if (!(await store.setManyIfLocked('toko', token, [[DB, out.list], [ORD, orders]], TTL))) continue
+      if (!(await store.setIfLocked('toko', token, DB, out.list, TTL))) continue
+      if (!(await store.setIfLocked('toko', token, ORD, orders, TTL))) continue
       return out
     } finally { await store.unlock('toko', token) }
   }
@@ -97,36 +74,28 @@ async function listing(req, res) {
     if (!pr?.pid) await store.set(PROF(n), (pr = { ...pr, pid: newId(8) }), TTL) // id publik seller, nomor HP tidak ikut tampil
     profs.set(n, pr)
   }
-  const sales = new Map()
-  for (const n of profs.keys()) sales.set(n, await store.get(SALES(n)))
-  for (const o of me ? (await store.get(ORD)) || [] : []) {
-    if (o.buyer !== me.number || o.status !== 'bayar') continue
-    if (!profs.has(o.seller)) profs.set(o.seller, await store.get(PROF(o.seller)))
-    if (!sales.has(o.seller)) sales.set(o.seller, await store.get(SALES(o.seller)))
-  }
   const sellers = new Map()
   for (const n of new Set(all.map((p) => p.owner))) sellers.set(n, await getAccount(n))
   const products = all
     .filter((p) => !p.bot && (sellers.get(p.owner)?.seller || p.owner === owner)) // status seller dicabut → produknya disembunyikan
     .filter((p) => !p.until || p.until > Date.now() || me?.number === p.owner) // waktu habis → hanya pemiliknya yang melihat
-    .map((p) => ({ id: p.id, name: p.name, price: p.price, desc: p.desc, qty: stockOf(p), until: p.until || 0, wa: p.wa, img: p.img, at: p.at, cat: p.cat || 'lainnya', instant: !!p.instant, sold: p.sold || 0, pay: p.pay || '', rev: p.rev || 0, items: me?.number === p.owner ? (p.items || []).join('\n') : undefined, seller: profs.get(p.owner)?.name || sellers.get(p.owner).name || 'Seller', mine: me?.number === p.owner, coin: rateOf(p, sales.get(p.owner)), ways: waysOf(p, sales.get(p.owner)), sid: profs.get(p.owner).pid, bio: profs.get(p.owner).bio || '', face: face(profs.get(p.owner)) }))
+    .map((p) => ({ id: p.id, name: p.name, price: p.price, desc: p.desc, qty: stockOf(p), until: p.until || 0, wa: p.wa, img: p.img, at: p.at, cat: p.cat || 'lainnya', instant: !!p.instant, sold: p.sold || 0, pay: p.pay || '', rev: p.rev || 0, items: me?.number === p.owner ? (p.items || []).join('\n') : undefined, seller: profs.get(p.owner)?.name || sellers.get(p.owner).name || 'Seller', mine: me?.number === p.owner, sid: profs.get(p.owner).pid, bio: profs.get(p.owner).bio || '', face: face(profs.get(p.owner)) }))
   // produk bot: yang sudah disimpan lewat editor lengkap ada di daftar produk (bot: true); sisanya masih data lama / bawaan
   const saved = all.filter((p) => p.bot)
   const old = [...BOT_ITEMS, ...Object.entries(botData || {}).filter(([, v]) => v.custom).map(([id, v]) => ({ id, ...v }))]
     .filter((b) => !saved.some((p) => p.id === b.id))
     .map((b) => ({ price: 0, desc: '', ...b, ...(botData?.[b.id] || {}), qty: null, until: 0, wa: owner || '' }))
-  const ownerSales = owner ? await store.get(SALES(owner)) : null
   const full = saved.filter((p) => !p.until || p.until > Date.now() || me?.owner)
-    .map((p) => ({ id: p.id, name: p.name, price: p.price, desc: p.desc, qty: stockOf(p), until: p.until || 0, wa: p.wa, img: p.img, at: p.at, instant: !!p.instant, sold: p.sold || 0, pay: p.pay || '', rev: p.rev || 0, items: me?.owner ? (p.items || []).join('\n') : undefined, mine: me?.number === p.owner, saved: true, coin: rateOf(p, ownerSales), ways: waysOf(p, ownerSales) }))
+    .map((p) => ({ id: p.id, name: p.name, price: p.price, desc: p.desc, qty: stockOf(p), until: p.until || 0, wa: p.wa, img: p.img, at: p.at, instant: !!p.instant, sold: p.sold || 0, pay: p.pay || '', rev: p.rev || 0, items: me?.owner ? (p.items || []).join('\n') : undefined, mine: me?.number === p.owner, saved: true }))
   const order = (id) => { const i = BOT_ITEMS.findIndex((x) => x.id === id); return i < 0 ? BOT_ITEMS.length : i }
   const bot = [...old, ...full].sort((a, b) => order(a.id) - order(b.id))
-    .map((p) => ({ ...p, coin: p.saved ? p.coin : 0, bot: true, custom: !BOT_ITEMS.some((x) => x.id === p.id), seller: config.BotName || 'Bot' }))
+    .map((p) => ({ ...p, bot: true, custom: !BOT_ITEMS.some((x) => x.id === p.id), seller: config.BotName || 'Bot' }))
   const orders = !me ? [] : ((await store.get(ORD)) || [])
     .filter((o) => o.buyer === me.number || o.seller === me.number)
-    .map(({ buyer, seller, notified, ...o }) => ({ ...o, qris: o.status === 'bayar' && o.ext !== 'manual' ? sales.get(seller)?.qris || undefined : undefined, qrisId: o.status === 'bayar' ? profs.get(seller)?.pid : undefined, buying: buyer === me.number, selling: seller === me.number, buyerWa: seller === me.number ? buyer : undefined,
+    .map(({ buyer, seller, notified, ...o }) => ({ ...o, buying: buyer === me.number, selling: seller === me.number, buyerWa: seller === me.number ? buyer : undefined,
       data: buyer === me.number || seller === me.number ? o.data : undefined })).reverse()
   const botWa = phone(config.botNumber || process.env.BOT_NUMBER) || owner || ''
-  return res.status(200).json({ ok: true, orders, botName: config.BotName || 'Bot', botWa, products, bot, me: me ? { name: me.name, number: maskNumber(me.number), seller: me.seller, owner: me.owner, wa: me.number, takeCoin: !!sales.get(me.number)?.takeCoin, qris: !!sales.get(me.number)?.qris, coinRate: sales.get(me.number)?.coinRate || 1, saldo: profs.get(me.number)?.saldo ?? null, coin: profs.get(me.number)?.coin ?? null, ...face(profs.get(me.number)) } : null })
+  return res.status(200).json({ ok: true, orders, botName: config.BotName || 'Bot', botWa, products, bot, me: me ? { name: me.name, number: maskNumber(me.number), seller: me.seller, owner: me.owner, wa: me.number, saldo: profs.get(me.number)?.saldo ?? null, coin: profs.get(me.number)?.coin ?? null, ...face(profs.get(me.number)) } : null })
 }
 
 function readImage(v) {
@@ -152,15 +121,6 @@ async function save(res, me, b) {
   let img = null
   if (b.image) { img = readImage(b.image); if (!img) return bad(res, 'Gambar tidak valid atau terlalu besar.') }
   const cat = CATS.includes(b.cat) ? b.cat : 'lainnya', instant = !!b.instant, items = instant ? lines(b.items) : [], pay = text(b.pay, 300)
-  const methods = Array.isArray(b.methods) ? WAYS.filter((w) => b.methods.includes(w)) : null
-  const rate = Math.floor(Number(b.coinRate))
-  if (methods) {
-    if (!methods.length) return bad(res, 'Aktifkan minimal satu metode pembayaran.')
-    if (methods.includes('coin') && !(rate >= 1 && rate <= 1e6)) return bad(res, 'Nilai 1 coin harus Rp 1 sampai Rp 1.000.000.')
-    if (methods.includes('coin') && b.agree !== true) return bad(res, 'Setujui dulu bahwa coin tidak bisa dicairkan.')
-    if (methods.includes('qris') && !(await store.get(SALES(me.number)))?.qris) return bad(res, 'Upload dulu gambar QRIS.')
-    if (methods.includes('manual') && !pay) return bad(res, 'Isi cara bayar untuk transfer manual.')
-  }
   const id = b.id ? text(b.id, 32) : newId(8)
   const ver = img ? Date.now() : null
   const out = await mutate(async (list) => {
@@ -177,7 +137,6 @@ async function save(res, me, b) {
     // stok instan berubah (ada penjualan) sejak form dibuka → jangan kembalikan kode yang sudah terkirim
     if (b.id && !first && (p.rev || 0) !== Number(b.rev || 0)) return { error: 'Stok baru saja berubah. Tutup form lalu buka lagi.', status: 409 }
     Object.assign(p, { name, desc, price, wa, ...lim, cat, instant, items, pay, rev: (p.rev || 0) + 1 })
-    if (methods) Object.assign(p, { methods, coinRate: methods.includes('coin') ? rate : 0 })
     if (bot) Object.assign(p, { bot: true, owner: me.number })
     if (instant) p.qty = null
     delete p.stock
@@ -211,16 +170,15 @@ async function handler(req, res) {
         const batch = gone.slice(0, 40), drop = new Set(batch), images = []
         const out = await mutate(async (items, orders) => {
           for (let i = items.length - 1; i >= 0; i--) if (drop.has(items[i].owner)) images.push(items.splice(i, 1)[0].id)
-          // pesanan yang dananya masih ditahan tidak boleh hilang
-          for (let i = orders.length - 1; i >= 0; i--) if (orders[i].money !== 'held' && (drop.has(orders[i].seller) || (drop.has(orders[i].buyer) && !OPEN.includes(orders[i].status)))) orders.splice(i, 1)
+          for (let i = orders.length - 1; i >= 0; i--) if (drop.has(orders[i].seller) || (drop.has(orders[i].buyer) && !OPEN.includes(orders[i].status))) orders.splice(i, 1)
           return { list: items }
         })
         if (out.error) return bad(res, out.error, out.status)
         for (const id of images) await store.del('toko:img:' + id)
         for (const n of batch) {
           const p = await store.get(PROF(n))
-          if (p?.pid) { await store.del('toko:ava:' + p.pid); await store.del('toko:qris:' + p.pid) }
-          await endAllSessions(n); await removeAccount(n); await store.del(PROF(n)); await store.del(SALES(n))
+          if (p?.pid) await store.del('toko:ava:' + p.pid)
+          await endAllSessions(n); await removeAccount(n); await store.del(PROF(n))
         }
         return res.status(200).json({ ok: true, removed: batch.length, left: gone.length - batch.length })
       }
@@ -242,43 +200,37 @@ async function handler(req, res) {
       }
       // notifikasi pesanan untuk bot: ambil yang belum dikirim, lalu tandai (ack) setelah terkirim
       if (b.action === 'events') {
-        if (((await store.get(ORD)) || []).some((o) => stale(o) || due(o))) await mutate(async (list) => ({ list }))
-        const fresh = Date.now() - NOTIFY_TTL
-        const events = ((await store.get(ORD)) || []).filter((o) => (o.changedAt || o.at) > fresh && o.notified !== o.status).flatMap((o) => {
-          // pembeli: barang dikirim (dan pembatalan); penjual: sudah dibayar, perlu dicek, komplain, selesai
-          const roles = o.status === 'dikirim' ? (o.auto ? ['buyer', 'seller'] : ['buyer'])
-            : o.status === 'batal' ? ['buyer']
-            : ['cek', 'komplain', 'proses'].includes(o.status) || (o.status === 'selesai' && o.tellDone) ? ['seller'] : []
-          return roles.map((role) => ({ id: o.id, status: o.status, role, to: o[role], auto: !!o.autoDone, name: o.name, n: o.n, total: o.total, method: o.method || 'manual', ...parts(o), rest: o.rest || 0, buyer: o.buyer, seller: o.seller }))
+        const fresh = Date.now() - 86400000
+        const events = ((await store.get(ORD)) || []).filter((o) => o.at > fresh && o.notified !== o.status).flatMap((o) => {
+          const to = ['cek', 'komplain'].includes(o.status) ? o.seller : ['proses', 'dikirim', 'batal'].includes(o.status) ? o.buyer : ''
+          return to ? [{ id: o.id, status: o.status, to, name: o.name, n: o.n, total: o.total, buyer: o.buyer }] : []
         }).slice(0, 10)
-        const all = (await store.get(ORD)) || []
-        const wallet = all.flatMap((o) => {
-          if (!isWallet(o)) return []
+        const money = ((await store.get(ORD)) || []).flatMap((o) => {
+          if (o.method !== 'saldo') return []
           const kind = o.status === 'potong' ? 'debit'
             : o.money !== 'held' ? ''
             : o.status === 'selesai' || (o.status === 'dikirim' && o.sentAt < Date.now() - 86400000) ? 'release'
             : o.status === 'batal' ? 'refund' : ''
-          return kind ? [{ id: o.id, kind, buyer: o.buyer, seller: o.seller, name: o.name, n: o.n, ...parts(o) }] : []
-        }).slice(0, 50)
-        return res.status(200).json({ ok: true, events, wallet })
+          return kind ? [{ id: o.id, kind, buyer: o.buyer, seller: o.seller, name: o.name, n: o.n, total: o.total }] : []
+        }).slice(0, 10)
+        return res.status(200).json({ ok: true, events, money })
       }
       if (b.action === 'money') {
         let result = 'ok'
         const out = await mutate(async (list, orders) => {
           result = 'ok'
-          const o = orders.find((x) => x.id === String(b.id) && isWallet(x))
+          const o = orders.find((x) => x.id === String(b.id) && x.method === 'saldo')
           if (!o) { result = 'refund'; return { list } }
-          if (b.kind === 'release') { if (o.money === 'held') Object.assign(o, { money: 'released', autoDone: o.status === 'dikirim', status: 'selesai' }) }
+          if (b.kind === 'release') { if (o.money === 'held') Object.assign(o, { money: 'released', status: 'selesai' }) }
           else if (b.kind === 'refund') { if (o.money === 'held') o.money = 'refunded' }
           else if (o.status !== 'potong') { if (o.money !== 'held' && o.money !== 'released') result = 'refund' }
           else if (b.fail) Object.assign(o, { status: 'batal', data: text(b.fail, 200) })
           else {
             const p = list.find((x) => x.id === o.pid)
             const have = p ? stockOf(p) : 0
-            if (!p || (have !== null && have < o.n) || !!p.instant !== o.instant) { Object.assign(o, { status: 'batal', data: 'Stok habis atau produk berubah. Saldo / coin dikembalikan.' }); result = 'refund' }
-            else if (o.rest > 0) Object.assign(o, { status: 'bayar', money: 'held' })
+            if (!p || (have !== null && have < o.n) || !!p.instant !== o.instant) { Object.assign(o, { status: 'batal', data: 'Stok habis atau produk berubah. Saldo dikembalikan.' }); result = 'refund' }
             else {
-              if (o.instant) { Object.assign(o, { data: p.items.splice(0, o.n).join('\n'), status: 'dikirim', auto: true, sentAt: Date.now() }); p.rev = (p.rev || 0) + 1 }
+              if (o.instant) { Object.assign(o, { data: p.items.splice(0, o.n).join('\n'), status: 'dikirim', sentAt: Date.now() }); p.rev = (p.rev || 0) + 1 }
               else { if (have !== null) p.qty = have - o.n; o.status = 'proses' }
               p.sold = (p.sold || 0) + o.n
               o.money = 'held'
@@ -289,7 +241,7 @@ async function handler(req, res) {
         return out.error ? bad(res, out.error, out.status) : res.status(200).json({ ok: true, result })
       }
       if (b.action === 'ack') {
-        const done = new Map((Array.isArray(b.done) ? b.done : []).slice(0, 20).map((x) => [String(x.id), String(x.status)]))
+        const done = new Map((Array.isArray(b.done) ? b.done : []).slice(0, 10).map((x) => [String(x.id), String(x.status)]))
         const out = await mutate(async (list, orders) => {
           for (const o of orders) if (done.has(o.id)) o.notified = done.get(o.id)
           return { list }
@@ -299,8 +251,6 @@ async function handler(req, res) {
       if (b.action !== 'moveSeller' || !from || !to) return bad(res, 'action tidak dikenal')
       const prof = await store.get(PROF(from))
       if (prof) { await store.set(PROF(to), prof, TTL); await store.del(PROF(from)) }
-      const sale = await store.get(SALES(from))
-      if (sale) { await store.set(SALES(to), sale, TTL); await store.del(SALES(from)) }
       const out = await mutate(async (list, orders) => {
         for (const o of orders) { if (o.buyer === from) o.buyer = to; if (o.seller === from) { o.seller = to; if (o.wa === from) o.wa = to } }
         for (const p of list) if (p.owner === from) { p.owner = to; if (p.wa === from) p.wa = to }
@@ -308,7 +258,7 @@ async function handler(req, res) {
       })
       return out.error ? bad(res, out.error, out.status) : res.status(200).json({ ok: true })
     }
-    if (a === 'ava' || a === 'img' || a === 'qris') {
+    if (a === 'ava' || a === 'img') {
       if (await limited(req, res, 'tkimg', 900, 60)) return
       const img = await store.get(`toko:${a}:` + String(req.query.id || '').replace(/[^a-z0-9]/g, '').slice(0, 32))
       if (!img) return bad(res, 'Gambar tidak ada', 404)
@@ -323,58 +273,19 @@ async function handler(req, res) {
     const me = await who(req, res)
     if (!me) return bad(res, 'Sesi berakhir, silakan masuk lagi.', 401)
     if (a === 'save') return await save(res, me, b)
-    if (a === 'setting') {
-      if (!me.seller) return bad(res, 'Akunmu bukan seller.', 403)
-      const take = b.takeCoin === true, rate = Math.floor(Number(b.coinRate))
-      if (take && !(rate >= 1 && rate <= 1e6)) return bad(res, 'Nilai 1 coin harus Rp 1 sampai Rp 1.000.000.')
-      if (take && b.agree !== true) return bad(res, 'Centang dulu persetujuan bahwa coin tidak bisa ditarik.')
-      const s = (await store.get(SALES(me.number))) || {}
-      if (b.takeCoin !== undefined) s.takeCoin = take
-      if (take) s.coinRate = rate
-      if (b.qris !== undefined) {
-        const pr = await store.get(PROF(me.number))
-        if (!pr?.pid) return bad(res, 'Profil belum siap, muat ulang halaman.')
-        if (b.qris) {
-          const img = readImage(b.qris)
-          if (!img) return bad(res, 'Gambar QRIS tidak valid atau terlalu besar.')
-          await store.set('toko:qris:' + pr.pid, img, TTL); s.qris = Date.now()
-        } else { await store.del('toko:qris:' + pr.pid); delete s.qris }
-      }
-      await store.set(SALES(me.number), s, TTL)
-      return res.status(200).json({ ok: true })
-    }
     if (a === 'order') {
       const n = Math.floor(Number(b.n || 1))
       if (!(n >= 1 && n <= 20)) return bad(res, 'Jumlah harus 1 sampai 20.')
-      const useSaldo = b.useSaldo === true, useCoin = b.useCoin === true
-      const have = useSaldo || useCoin ? (await store.get(PROF(me.number))) || {} : {}
+      const saldo = b.pay === 'saldo'
+      const have = saldo ? (await store.get(PROF(me.number)))?.saldo || 0 : 0
       const out = await mutate(async (list, orders) => {
-        const req = text(b.req, 40)
-        if (req && orders.some((o) => o.buyer === me.number && o.req === req)) return { list } // permintaan yang sama terkirim dua kali
         const p = list.find((x) => x.id === text(b.id, 32))
         if (!p || (p.until && p.until <= Date.now()) || (!p.bot && !(await getAccount(p.owner))?.seller && p.owner !== (await store.get('toko:owner')))) return { error: 'Produk tidak tersedia.', status: 404 }
         if (p.owner === me.number) return { error: 'Tidak bisa membeli produk sendiri.' }
         if (stockOf(p) !== null && stockOf(p) < n) return { error: 'Stok tidak cukup.', status: 409 }
         if (orders.filter((o) => o.buyer === me.number && OPEN.includes(o.status)).length >= 10) return { error: 'Selesaikan dulu pesananmu yang masih berjalan.', status: 409 }
-        const total = p.price * n
-        const sale = await store.get(SALES(p.owner))
-        const ways = waysOf(p, sale), rate = rateOf(p, sale)
-        if (useCoin && (!ways.includes('coin') || !rate)) return { error: 'Produk ini tidak menerima coin.', status: 409 }
-        if (useSaldo && !ways.includes('saldo')) return { error: 'Produk ini tidak menerima saldo.', status: 409 }
-        // urutan potong: coin dulu (tidak bisa dicairkan), lalu saldo, sisanya QRIS / transfer
-        const coin = useCoin ? Math.min(have.coin || 0, Math.ceil(total / rate)) : 0
-        const afterCoin = total - Math.min(total, coin * rate)
-        const saldo = useSaldo ? Math.min(have.saldo || 0, afterCoin) : 0
-        const rest = afterCoin - saldo
-        const method = coin || saldo ? 'dompet' : ''
-        let ext = ''
-        if (rest > 0) {
-          const open = ways.filter((w) => w === 'qris' || w === 'manual')
-          if (!open.length) return { error: 'Saldo / coin kamu belum cukup, dan produk ini tidak menerima QRIS / transfer.', status: 409 }
-          ext = String(b.ext || '') || (open.length === 1 ? open[0] : '')
-          if (!open.includes(ext)) return { error: 'Pilih QRIS atau transfer manual untuk membayar sisanya.', status: 409 }
-        }
-        orders.push({ ...(req ? { req } : {}), ...(method ? { method, rest } : {}), ...(coin ? { coin } : {}), ...(saldo ? { saldo } : {}), id: newId(8), pid: p.id, name: p.name, n, total, ext, instant: !!p.instant, pay: ext === 'manual' ? p.pay || '' : '', wa: p.wa, buyer: me.number, seller: p.owner, status: method ? 'potong' : 'bayar', data: '', at: Date.now() })
+        if (saldo && have < p.price * n) return { error: 'Saldo tidak cukup.', status: 409 }
+        orders.push({ ...(saldo ? { method: 'saldo' } : {}), id: newId(8), pid: p.id, name: p.name, n, total: p.price * n, instant: !!p.instant, pay: p.pay || '', wa: p.wa, buyer: me.number, seller: p.owner, status: saldo ? 'potong' : 'bayar', data: '', at: Date.now() })
         if (orders.length > 600) { const i = orders.findIndex((o) => !OPEN.includes(o.status) && o.money !== 'held'); if (i < 0) return { error: 'Antrean pesanan penuh.', status: 409 }; orders.splice(i, 1) }
         return { list }
       })
@@ -387,7 +298,7 @@ async function handler(req, res) {
         const is = (...s) => s.includes(o.status)
         if (!buy && !sell) return { error: 'Pesanan tidak ditemukan.', status: 404 }
         if (act === 'paid' && buy && is('bayar')) o.status = 'cek'
-        else if (act === 'cancel' && ((buy && is('bayar', 'potong')) || (sell && is('bayar', 'cek')) || (sell && isWallet(o) && is('proses', 'komplain')))) o.status = 'batal'
+        else if (act === 'cancel' && ((buy && is('bayar')) || (sell && is('bayar', 'cek')) || (sell && o.method === 'saldo' && is('proses', 'komplain')))) o.status = 'batal'
         else if (act === 'done' && buy && is('dikirim', 'komplain')) o.status = 'selesai'
         else if (act === 'complain' && buy && is('dikirim')) o.status = 'komplain'
         else if (act === 'send' && sell && is('proses', 'komplain')) {
@@ -398,7 +309,7 @@ async function handler(req, res) {
           const p = list.find((x) => x.id === o.pid)
           const have = p ? stockOf(p) : 0
           if (!p || (have !== null && have < o.n) || !!p.instant !== o.instant) return { error: 'Stok tidak cukup atau produk berubah. Tambah stok atau batalkan pesanan.', status: 409 }
-          if (o.instant) { o.data = p.items.splice(0, o.n).join('\n'); o.status = 'dikirim'; o.sentAt = Date.now(); p.rev = (p.rev || 0) + 1 }
+          if (o.instant) { o.data = p.items.splice(0, o.n).join('\n'); o.status = 'dikirim'; p.rev = (p.rev || 0) + 1 }
           else { if (have !== null) p.qty = have - o.n; o.status = 'proses' }
           p.sold = (p.sold || 0) + o.n
         } else return { error: 'Status pesanan sudah berubah. Muat ulang.', status: 409 }
